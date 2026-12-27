@@ -2277,7 +2277,7 @@
   "structural glazing": {"category": "glass", "color": "#aecbd9", "names": {"de": "Ganzglas", "en": "Structural glazing"}, "registered": true},
   "tiles": {"category": "ceramic", "color": "#d8dfe2", "names": {"de": "Fliesen", "en": "Tiles"}, "registered": true},
   "timber decking": {"category": "wood", "color": "#a98a68", "names": {"de": "Holzdielen, Terrasse", "en": "Timber decking"}, "registered": true},
-  "wood": {"category": "unknown", "color": null, "names": {"en": "wood"}, "registered": false},
+  "wood": {"category": "wood", "color": "#dccbb2", "names": {"de": "Holz", "en": "Wood"}, "registered": true},
   "zinc": {"category": "unknown", "color": null, "names": {"en": "zinc"}, "registered": false}
  },
  "objects": {

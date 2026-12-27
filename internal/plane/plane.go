@@ -93,6 +93,39 @@ func (r Ring) Perimeter() float64 {
 // Compare orders rings by their points.
 func (r Ring) Compare(other Ring) int { return slices.CompareFunc(r, other, P2.Compare) }
 
+// Weights express a point inside a ring by its corners: they add up to one, and the corners times their weights add up to
+// the point (mean value coordinates). On a side only its two ends count. With the corners of another ring they give the
+// point that lies there in the same place.
+func (r Ring) Weights(p P2) []float64 {
+	weights := make([]float64, len(r))
+	total := 0.0
+	for i, a := range r {
+		j := (i + 1) % len(r)
+		u, v := a.Sub(p), r[j].Sub(p)
+		du, dv := math.Hypot(u[0], u[1]), math.Hypot(v[0], v[1])
+		length := Dist(a, r[j])
+		if length == 0 {
+			continue
+		}
+		cross, dot := u.Cross(v), u.Dot(v)
+		if dot <= 0 && math.Abs(cross) <= 1e-3*length { // a thousandth of a mm off this side
+			clear(weights)
+			weights[i], weights[j] = dv/(du+dv), du/(du+dv)
+			return weights
+		}
+		if cross != 0 {
+			half := (du*dv - dot) / cross // the tangent of half the angle between both
+			weights[i] += half / du
+			weights[j] += half / dv
+			total += half/du + half/dv
+		}
+	}
+	for i := range weights {
+		weights[i] /= total
+	}
+	return weights
+}
+
 // Bounds returns the lower left and the upper right corner.
 func (r Ring) Bounds() (low, high P2) {
 	low, high = P2{math.Inf(1), math.Inf(1)}, P2{math.Inf(-1), math.Inf(-1)}

@@ -90,6 +90,7 @@ type work struct {
 	spans      map[string][]hole   // wall -> openings of a storey below that reach into it
 	recesses   map[string]*niche   // niches that were placed in a wall
 	slabCuts   map[string][]plane.Shape
+	sunk       map[string][]underside // by storey, see sunkFloors
 
 	plot *plot // nil without one
 
@@ -121,7 +122,7 @@ func Derive(ctx context.Context, b *building.Building, options Options) (result 
 		positions: map[string][]*observation.Observation{}, pointProvenance: map[string]Provenance{},
 		rings: map[string]plane.Ring{}, floors: map[string]*plane.Surface{}, ceilings: map[string]*plane.Surface{},
 		outlines: map[string][]plane.Ring{}, voids: map[string]float64{}, leaning: map[string][]leaningFace{},
-		placed: map[string]*position{}, on: map[string][]string{}, spans: map[string][]hole{}, recesses: map[string]*niche{}, slabCuts: map[string][]plane.Shape{},
+		placed: map[string]*position{}, on: map[string][]string{}, spans: map[string][]hole{}, recesses: map[string]*niche{}, slabCuts: map[string][]plane.Shape{}, sunk: map[string][]underside{},
 		objects: map[string]string{}, variants: map[string]int{},
 		out: &Geometry{},
 	}
@@ -450,8 +451,8 @@ func (w *work) storeys() {
 	for _, s := range w.out.Stairs {
 		stairs[s.ID] = plane.Polygon(s.Footprint)
 	}
-	for _, s := range w.b.Storeys {
-		surfaces := map[string][2]*Surface{}
+	surfaces := map[string][2]*Surface{}
+	for _, s := range w.b.Storeys { // all floors first: a wall ends below that of the storey above
 		for _, room := range s.Rooms {
 			w.At(room.ID)
 			if !w.known(room.Boundary...) {
@@ -489,6 +490,8 @@ func (w *work) storeys() {
 				return
 			}
 		}
+	}
+	for _, s := range w.b.Storeys {
 		w.walls(s)
 		var rooms []*Room
 		for _, room := range s.Rooms {
