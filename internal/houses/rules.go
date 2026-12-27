@@ -496,7 +496,7 @@ func inWindows(g *geometry.Geometry, view kinds) (result []string) {
 }
 
 // NoSheets looks for pieces of a roof a few millimetres thick, which nobody could build. A narrow part of a longer piece is
-// none. Also with a planned roof that cuts through the house.
+// none, nor one that is no longer than a piece is thick: there an edge only just comes out of a wall. Also with a planned roof that cuts through the house.
 func NoSheets(_ Design, g *geometry.Geometry) (result []string) {
 	kit := plane.NewKit(context.Background())
 	seen := map[string]bool{}
@@ -508,7 +508,7 @@ func NoSheets(_ Design, g *geometry.Geometry) (result []string) {
 		}
 		for i, x := range pieces {
 			thin := func(s plane.Shape) bool { return kit.Offset(s, -4).Empty() }
-			if seen[x.id] || !thin(shapes[i]) || slices.ContainsFunc(shapes, func(s plane.Shape) bool { return !thin(s) && s.Near(shapes[i], 1) }) {
+			if seen[x.id] || plane.Dist(x.from, x.to) < 110 || !thin(shapes[i]) || slices.ContainsFunc(shapes, func(s plane.Shape) bool { return !thin(s) && s.Near(shapes[i], 1) }) {
 				continue
 			}
 			seen[x.id] = true
