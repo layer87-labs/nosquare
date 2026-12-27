@@ -222,7 +222,7 @@
   "versions.download": "Herunterladen",
   "error.E_VERSION_KEPT": "Diese Version lässt sich nicht löschen",
   "next.E_VERSION_KEPT": "Die aktuelle Version und festgehaltene Versionen bleiben.",
-  "error.E_BUSY": "Der Server ist gerade ausgelastet oder überträgt schon mehrere Gebäude für dich",
+  "error.E_BUSY": "Der Server ist gerade ausgelastet oder arbeitet schon an mehreren Sachen für dich",
   "error.E_TOO_SLOW": "Die Übertragung war zu langsam und wurde abgebrochen",
   "next.E_TOO_SLOW": "Versuch es mit einer besseren Verbindung noch einmal.",
   "error.E_LENGTH": "Die Größe der Anfrage fehlt",

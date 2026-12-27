@@ -35,7 +35,7 @@ const (
 	dashCells = 7  // pixels of the fine grid
 	faintly   = 0.42
 	// maxEffort is how many pixels may be worked on, also those that something nearer hides, and what comes with every face.
-	// It is counted and not timed, so the same scene is always drawn or always refused.
+	// It is counted and not timed, so a scene beyond it is refused on every machine.
 	maxEffort = 100_000_000
 )
 

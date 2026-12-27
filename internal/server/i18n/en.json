@@ -222,7 +222,7 @@
   "versions.download": "Download",
   "error.E_VERSION_KEPT": "This version cannot be deleted",
   "next.E_VERSION_KEPT": "The current version and versions you keep stay.",
-  "error.E_BUSY": "The server is busy, or it is already transferring several buildings for you",
+  "error.E_BUSY": "The server is busy, or it is already working on several things for you",
   "error.E_TOO_SLOW": "The transfer was too slow and has been cut off",
   "next.E_TOO_SLOW": "Try again with a better connection.",
   "error.E_LENGTH": "The size of the request is missing",
