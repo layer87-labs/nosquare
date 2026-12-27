@@ -275,6 +275,7 @@ func (w *work) cheeks(planned bool) (result map[*Roof][]Solid, lost map[*Roof]bo
 		before := len(result[upper.owner])
 		if !w.addition(ClosingsMissing, upper.owner.ID, func() { close(upper) }) {
 			result[upper.owner], lost[upper.owner] = result[upper.owner][:before], true
+			delete(shared, upper.owner) // it can be half finished
 		}
 	}
 	return result, lost

@@ -489,7 +489,7 @@ func (w *work) roofsThrough() {
 		lower, upper := w.undersides[x.low], w.undersides[x.high]
 		if key := (pair{x.storey, lower.roof, upper.roof}); lower.roof != upper.roof && !seen[key] {
 			seen[key] = true
-			if floor, known := w.heights.values[heightVar{level, x.storey}]; known && w.goesThrough(x.storey, floor, lower, upper) {
+			if floor, known := w.heights.values[heightVar{level, x.storey}]; known && w.goesThrough(x.storey, floor, lower, upper) && w.Err() == nil {
 				w.skip(lower.roof, "roof_through_storey", x.storey, lower.roof, upper.roof)
 			}
 		}
