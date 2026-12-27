@@ -83,12 +83,15 @@ What is there stays as it is; the new one is planned over it. Everything goes in
    ```
 
    A place is a point or `x,y` in mm, and may have a `width` or `radius` of its own; the width changes evenly from one place to
-   the next. `between` ends the surface exactly at two places, such as both sides of a garage door. A point you name needs its
+   the next. `between` ends the surface exactly at two places, such as both sides of a garage door. `G1` and `G2` stand for these two
+   here: take the points of this plot, or two places `x,y`, that lie left and right of the door, not one behind the other. A point you name needs its
    place before: enter a new one in a change of its own. The radius is that of the middle line; without one the edges have a corner.
    `type` can be `path` or `terrace` too. Any other shape: `add` a `point` in `plot` for every corner, each with an observation
    `coordinate` (with `sigma`, and `source: statement`), and an `element` with `type`, `state: planned` and `outline`.
    `courses` in the preview has the smallest inner and outer radius, the width at each place, and `nearby` at both ends: what is
-   missing to the boundary, the house or a garage, negative where the surface goes past it. Pass these numbers on. Whether a
+   missing to the boundary, the house or a garage, negative where the surface goes past it. `boundary` there says whether the boundary is recorded, only guessed or not
+   known, `guessed` in `nearby` that a place is assumed, and `without_a_place` names garages nobody has placed: pass that on too. Corners on which something else stands do not move with a new course; `points_that_stay` names them,
+   so ask whether that thing is to move as well. Pass these numbers on. Whether a
    car gets round is not among them: the person compares them with the vehicle, or tries it out.
 3. The fall: `fall_percent` runs from the first place straight to the last, negative when the surface rises that way, and
    `height_mm` is that of the new surface at the first place, above the floor from which heights count, so mostly negative.

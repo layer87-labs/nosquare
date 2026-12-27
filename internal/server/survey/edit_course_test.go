@@ -2,6 +2,7 @@ package survey
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -41,7 +42,12 @@ func TestACourseThroughTools(t *testing.T) {
 			rows += string(data)
 		}
 	}
-	for _, id := range points[6 : len(points)-1] {
+	// p-new-1 carries the kerb and stays, so the new outline has the six after it
+	if now, _ := pick(read(t, p, r.Files, thing("e-new")), "values.outline").([]any); len(now) != 6 || slices.Contains(now, any("p-new-1")) || !strings.Contains(model, `"p-new-1"`) {
+		t.Errorf("the kerb does not move with the surface: %v", now)
+	}
+	expect(t, answer, "courses.0.points_that_stay", []any{"p-new-1", last})
+	for _, id := range points[7 : len(points)-1] {
 		if quoted := `"` + id.(string) + `"`; strings.Contains(model, quoted) || strings.Contains(rows, quoted) {
 			t.Errorf("%s is needed by nothing any more", id)
 		}

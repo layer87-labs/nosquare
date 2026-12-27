@@ -41,6 +41,10 @@ type CourseLaid struct {
 const courseIs = "The outline was worked out from the middle line, width and radius that were given, and stored as ordinary corners, marked as assumed. " +
 	"middle_radius_mm is the radius of the middle line, inner_radius_mm and outer_radius_mm those of the edges where they are smallest in that bend; an inner radius of 0 is a corner. " +
 	"width_mm is square to the way. nearby says what lies within 5 m of each end: gap_left_mm and gap_right_mm are what is missing at its two corners, negative where the surface reaches past it. " +
+	"boundary says what a gap to the boundary rests on: recorded, guessed (then the gap is a guess too), not_known (a corner of the boundary has no place, so nothing can be said about it) or none. " +
+	"guessed: true in nearby: the place of the boundary, the house, the building or of a point the surface ends at is assumed, so the gaps are a guess. planned: true: it is not there yet. " +
+	"without_a_place are garages and sheds of which nobody knows where they stand, and the house without an outline: they may be there without nearby naming them. " +
+	"points_that_stay are corners of the outline before that something else stands on or that were measured: they are where they were, and the surface has new ones. " +
 	"Nobody has recorded on which side of the boundary the road is. " +
 	"None of this says that a car, a trailer or a lorry gets round: compare the radii with those of the vehicle, or try it out on the ground."
 

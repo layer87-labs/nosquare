@@ -11,6 +11,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
+	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
 )
@@ -25,6 +26,7 @@ const (
 	sharpestTurn = 150.0  // degrees; beyond it the outer corner of a bend without a radius lies too far out
 	leastTurn    = 0.5    // degrees, less is straight on
 	bendError    = 25.0   // mm between a bend and the straight pieces it is made of
+	samePlace    = 2.0    // mm, corners of one edge that are closer are one
 	courseSigma  = 20.0   // mm of a corner that was worked out
 	meetsWithin  = 20.0   // mm
 	looksWithin  = 5000.0 // mm from an end to what it may lead to
@@ -58,15 +60,28 @@ type Way struct {
 
 // Laid is what became of a course. Lengths are mm.
 type Laid struct {
-	ID       string        `json:"id"`
-	Length   float64       `json:"middle_line_mm"`
-	Narrow   float64       `json:"smallest_width_mm"`
-	Inner    *float64      `json:"smallest_inner_radius_mm,omitempty"` // 0 where it turns without a radius
-	Outer    *float64      `json:"smallest_outer_radius_mm,omitempty"`
-	Places   []CoursePlace `json:"places"`
-	Ends     [2]CourseEnd  `json:"ends"` // the first place and the last one
-	Leftover []string      `json:"-"`    // points of the outline before that it does not need any more
+	ID     string        `json:"id"`
+	Length float64       `json:"middle_line_mm"`
+	Narrow float64       `json:"smallest_width_mm"`
+	Inner  *float64      `json:"smallest_inner_radius_mm,omitempty"` // 0 where it turns without a radius
+	Outer  *float64      `json:"smallest_outer_radius_mm,omitempty"`
+	Places []CoursePlace `json:"places"`
+	Ends   [2]CourseEnd  `json:"ends"` // the first place and the last one
+	// Boundary says what the gaps to it rest on, one of the constants below.
+	Boundary string   `json:"boundary"`
+	Stay     []string `json:"points_that_stay,omitempty"` // of the outline before, because something stands on them or was measured there
+	// Unknown are garages and sheds that have no place yet, and the house when nobody knows its outline: nearby cannot name them.
+	Unknown  []string `json:"without_a_place,omitempty"`
+	Leftover []string `json:"-"` // points of the outline before that it does not need any more
 }
+
+// What is known about the boundary where a course begins or ends.
+const (
+	BoundaryRecorded = "recorded"
+	BoundaryGuessed  = "guessed"   // from an estimate, or its corners rest on one
+	BoundaryUnknown  = "not_known" // it is there, but a corner has no place, or two
+	BoundaryMissing  = "none"      // nobody has entered one
+)
 
 // CoursePlace is one place of the course.
 type CoursePlace struct {
@@ -94,9 +109,11 @@ type Met struct {
 	Name    string    `json:"name,omitempty"`
 	Between [2]string `json:"between,omitzero"` // points of the boundary
 	// Left and Right are what is missing at the two corners of the end, negative for what lies beyond.
-	Left  float64 `json:"gap_left_mm"`
-	Right float64 `json:"gap_right_mm"`
-	Meets bool    `json:"meets"`
+	Planned bool    `json:"planned,omitempty"` // a building that is not there yet
+	Guessed bool    `json:"guessed,omitempty"` // its place, or that of a point the course ends at, is assumed: so the gaps are a guess
+	Left    float64 `json:"gap_left_mm"`
+	Right   float64 `json:"gap_right_mm"`
+	Meets   bool    `json:"meets"`
 }
 
 // node is a place while the outline is worked out.
@@ -136,23 +153,15 @@ func (c *Change) Lay(k Course) (*Laid, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := bends(nodes); err != nil {
+	left, right, err := sides(nodes)
+	if err != nil {
 		return nil, err
 	}
-	left, right := edges(nodes)
-	if len(left)+len(right) > mostCorners {
-		return nil, fault.New(fault.Usage, "along", "this course needs more than %d corners; plan it in two parts", mostCorners)
-	}
-	ring := slices.Clone(right)
-	for _, p := range slices.Backward(left) {
-		ring = append(ring, p)
-	}
-	if !ring.Simple() || ring.DoubleArea() <= 0 {
-		return nil, fault.New(fault.Usage, "along", "with this width the two edges cross each other: two places lie too close together for it, or the course runs into itself")
-	}
+	ring := around(left, right)
 
 	stem := "p-" + strings.TrimPrefix(k.ID, "e-") + "-"
 	before := itemsOf(entry, "outline")
+	taken := c.taken(entry)
 	var ids []string
 	n := 0
 	for i, p := range ring {
@@ -167,19 +176,23 @@ func (c *Change) Lay(k Course) (*Laid, error) {
 			}
 		}
 		if id == "" {
-			id, n = c.worked(func(n int) string { return stem + strconv.Itoa(n) }, n, p, k.ID)
+			id, n = c.worked(taken, func(n int) string { return stem + strconv.Itoa(n) }, n, p, k.ID)
 		}
 		ids = append(ids, id)
 	}
-	laid := &Laid{ID: k.ID}
+	laid := &Laid{ID: k.ID, Boundary: c.boundaryIs()}
 	for _, x := range before {
-		if _, ours := c.usable(x.Text); ours && strings.HasPrefix(x.Text, stem) && !slices.Contains(ids, x.Text) {
+		switch {
+		case !strings.HasPrefix(x.Text, stem) || slices.Contains(ids, x.Text):
+		case taken.usable(x.Text):
 			laid.Leftover = append(laid.Leftover, x.Text)
+		default:
+			laid.Stay = append(laid.Stay, x.Text)
 		}
 	}
 	entry.Set("outline", texts(ids))
 	c.model = true
-	if err := c.falls(k, entry, nodes, stem); err != nil {
+	if err := c.falls(k, entry, nodes, stem, taken); err != nil {
 		return nil, err
 	}
 
@@ -200,8 +213,9 @@ func (c *Change) Lay(k Course) (*Laid, error) {
 		}
 	}
 	last := len(right) - 1
-	laid.Ends[0] = c.end(ids[len(ids)-1], ids[0], left[0], right[0])
-	laid.Ends[1] = c.end(ids[last+1], ids[last], left[len(left)-1], right[last])
+	laid.Unknown = c.withoutPlace()
+	laid.Ends[0] = c.end(nodes[0], ids[len(ids)-1], ids[0], left[0], right[0])
+	laid.Ends[1] = c.end(nodes[len(nodes)-1], ids[last+1], ids[last], left[len(left)-1], right[last])
 	return laid, nil
 }
 
@@ -332,6 +346,89 @@ func (c *Change) nodes(k Course) ([]*node, error) {
 	return nodes, nil
 }
 
+// around is the ring between both sides.
+func around(left, right plane.Ring) plane.Ring {
+	ring := slices.Clone(right)
+	for _, p := range slices.Backward(left) {
+		ring = append(ring, p)
+	}
+	return ring
+}
+
+// sides are both edges of the surface from its start to its end, or why there can be none.
+func sides(nodes []*node) (left, right plane.Ring, err error) {
+	if err := bends(nodes); err != nil {
+		return nil, nil, err
+	}
+	if left, right, err = edges(nodes); err != nil {
+		return nil, nil, err
+	}
+	if len(left)+len(right) > mostCorners {
+		return nil, nil, fault.New(fault.Usage, "along", "this course needs more than %d corners; plan it in two parts", mostCorners)
+	}
+	if ring := around(left, right); !ring.Simple() || ring.DoubleArea() <= 0 {
+		return nil, nil, fault.New(fault.Usage, "along", "with this width the two edges cross each other: the course runs into itself")
+	}
+	return left, right, nil
+}
+
+// inside is how much of a straight piece a corner without a radius takes up on its inner side: up to where the edges meet,
+// and up to where one stands square to the next piece with the whole width.
+func (x *node) inside(width float64) float64 {
+	if x.turn == 0 || x.r > 0 {
+		return 0
+	}
+	return width / 2 * max(math.Tan(math.Abs(x.turn)/2), math.Abs(math.Sin(x.turn)))
+}
+
+func tooClose(i int) error {
+	return fault.New(fault.Usage, fmt.Sprintf("along %d", i+1), "with this width there is no room for an edge between this place and the one before: move the two apart, or give the bends a radius")
+}
+
+// largest is the greatest radius that no bend may go beyond for all of them to have room, 0 when there is none.
+func largest(nodes []*node) float64 {
+	capped := func(r float64) []*node {
+		all := make([]*node, len(nodes))
+		for i, x := range nodes {
+			y := *x
+			y.r = min(y.r, r)
+			y.t = y.r * math.Tan(math.Abs(y.turn)/2)
+			all[i] = &y
+		}
+		return all
+	}
+	low, high := 0.0, 0.0
+	for _, x := range nodes {
+		high = max(high, x.r)
+	}
+	for range 60 {
+		middle := (low + high) / 2
+		if roomFor(capped(middle)) < 0 {
+			low = middle
+		} else {
+			high = middle
+		}
+	}
+	r := math.Floor(low)
+	if r < 1 {
+		return 0
+	}
+	if _, _, err := sides(capped(r)); err != nil { // too small for the width, or its edges have no room
+		return 0
+	}
+	return r
+}
+
+// roomFor returns the first piece of the middle line that is shorter than the bends at its ends need, -1 without one.
+func roomFor(nodes []*node) int {
+	for i := 1; i < len(nodes); i++ {
+		if plane.Dist(nodes[i-1].at, nodes[i].at)-nodes[i-1].t-nodes[i].t < -0.5 {
+			return i
+		}
+	}
+	return -1
+}
+
 // bends works out where every bend begins and ends, and how far along the course each place lies.
 func bends(nodes []*node) error {
 	arc := func(x *node) float64 { return x.r * math.Abs(x.turn) }
@@ -355,24 +452,30 @@ func bends(nodes []*node) error {
 			x.To = "right"
 		}
 	}
+	if i := roomFor(nodes); i > 0 {
+		if nodes[i-1].t > nodes[i].t {
+			i--
+		}
+		place := fmt.Sprintf("along %d", i+1)
+		if r := largest(nodes); r > 0 {
+			return fault.New(fault.Usage, place, "a radius of %.0f mm has no room here: the next place is too close for it. With no radius above %.0f mm all bends fit, or move the places apart", nodes[i].r, r)
+		}
+		return fault.New(fault.Usage, place, "a radius of %.0f mm has no room here: the next place is too close for it, and a smaller one is too small for this width. Move the places apart, or give 0 for a corner without a radius", nodes[i].r)
+	}
 	for i := 1; i < len(nodes); i++ {
 		a, b := nodes[i-1], nodes[i]
-		straight := plane.Dist(a.at, b.at) - a.t - b.t
-		if straight < 0 {
-			tight := b
-			if a.t > b.t {
-				tight = a
-			}
-			k := slices.Index(nodes, tight)
-			room := plane.Dist(a.at, b.at)
-			if a.t > 0 && b.t > 0 {
-				room /= 2
-			}
-			return fault.New(fault.Usage, fmt.Sprintf("along %d", k+1),
-				"a radius of %.0f mm has no room here: the next place is too close for it. %.0f mm would fit, or move the places apart",
-				tight.r, math.Floor(room/math.Tan(math.Abs(tight.turn)/2)))
+		b.station = a.station + arc(a)/2 + max(plane.Dist(a.at, b.at)-a.t-b.t, 0) + arc(b)/2
+	}
+	for i := 1; i < len(nodes); i++ {
+		a, b := nodes[i-1], nodes[i]
+		wide := max(a.Width, b.Width)
+		need := a.inside(wide) + b.inside(wide)
+		if a.turn*b.turn < 0 { // on the two sides of the surface
+			need = max(a.inside(wide), b.inside(wide))
 		}
-		b.station = a.station + arc(a)/2 + max(straight, 0) + arc(b)/2
+		if plane.Dist(a.at, b.at)-a.t-b.t < need {
+			return tooClose(i)
+		}
 	}
 	for i, x := range nodes {
 		if x.turn == 0 {
@@ -407,37 +510,100 @@ func widthAt(nodes []*node, station float64) float64 {
 	return 0
 }
 
-// edges are both sides of the surface from its start to its end.
-func edges(nodes []*node) (left, right plane.Ring) {
-	add := func(at, out plane.P2, half float64) {
-		left, right = append(left, whole(at.Add(half, out))), append(right, whole(at.Add(-half, out)))
+// edges are both sides of the surface from its start to its end. Every piece of them has to run the way the middle line
+// does; where one runs back, two corners lie too close together for the width.
+func edges(nodes []*node) (left, right plane.Ring, err error) {
+	sides := [2]plane.Ring{}
+	last := len(nodes) - 1
+	add := func(i int, way plane.P2, points [2]plane.P2) {
+		for n, p := range points {
+			ring := sides[n]
+			if len(ring) > 0 {
+				before := ring[len(ring)-1]
+				if plane.Dist(before, p) <= samePlace {
+					if i == last && len(ring) > 1 { // the end stays where it is
+						ring[len(ring)-1] = p
+					}
+					continue
+				}
+				if p.Sub(before).Dot(way) <= 0 && err == nil {
+					err = tooClose(i)
+				}
+			}
+			sides[n] = append(ring, p)
+		}
 	}
-	for i, x := range nodes {
+	beside := func(at, out plane.P2, width float64) [2]plane.P2 {
+		return [2]plane.P2{at.Add(width/2, out), at.Add(-width/2, out)}
+	}
+	rounded := func(points [2]plane.P2) [2]plane.P2 { return [2]plane.P2{whole(points[0]), whole(points[1])} }
+	ends := func(x *node, out plane.P2) [2]plane.P2 {
 		if x.left != x.right {
-			left, right = append(left, x.left), append(right, x.right)
-			continue
+			return [2]plane.P2{x.left, x.right}
 		}
+		return beside(x.at, out, x.Width)
+	}
+	half := func(x *node) float64 { return x.r * math.Abs(x.turn) / 2 }
+	var from [2]plane.P2 // where the edges of a straight piece begin
+	for i, x := range nodes {
 		if i == 0 {
-			add(x.at, plane.Left(plane.Unit(x.at, nodes[1].at)), x.Width/2)
+			from = ends(x, plane.Left(plane.Unit(x.at, nodes[1].at)))
+			add(i, plane.P2{}, rounded(from))
 			continue
 		}
-		out := plane.Left(plane.Unit(nodes[i-1].at, x.at))
-		if x.r == 0 {
-			// where the edges of both pieces meet
-			add(x.at, turned(out, x.turn/2), x.Width/2/math.Cos(x.turn/2))
+		way := plane.Unit(nodes[i-1].at, x.at)
+		out := plane.Left(way)
+		if i == last {
+			add(i, way, rounded(ends(x, out)))
+			continue
+		}
+		next := nodes[i+1]
+		on := plane.Unit(x.at, next.at)
+		if x.r == 0 { // where the edges of both straight pieces meet
+			to := beside(x.at, out, x.Width)
+			begin := beside(x.at, plane.Left(on), x.Width)
+			end := beside(next.at.Add(-next.t, on), plane.Left(on), widthAt(nodes, next.station-half(next)))
+			if i+1 == last {
+				end = ends(next, plane.Left(on))
+			}
+			// Where the width changes, that is not where they would meet with the width of this place. The one further
+			// out counts, so that the surface is nowhere narrower than it says.
+			outwards := turned(out, x.turn/2)
+			corner := beside(x.at, outwards, x.Width/math.Cos(x.turn/2))
+			for n, far := range []float64{1, -1} {
+				p, ok := meet(from[n], to[n], begin[n], end[n])
+				if ok && plane.Dist(p, corner[n]) < x.Width && far*p.Sub(corner[n]).Dot(outwards) > 0 {
+					corner[n] = p
+				}
+			}
+			add(i, way, rounded(corner))
+			from = begin
 			continue
 		}
 		side := math.Copysign(1, x.turn)
-		start := x.at.Add(-x.t, plane.Unit(nodes[i-1].at, x.at))
-		centre := start.Add(side*x.r, out)
-		reach := x.r + x.Width/2
-		pieces := max(2, math.Ceil(math.Abs(x.turn)/(2*math.Acos(1-min(bendError/reach, 1)))))
+		centre := x.at.Add(-x.t, way).Add(side*x.r, out)
+		// an even number, so that a corner lies in the middle, where the width begins to change in another way
+		pieces := 2 * math.Ceil(math.Abs(x.turn)/(4*math.Acos(1-min(bendError/(x.r+x.Width/2), 1))))
 		for n := 0.0; n <= pieces; n++ {
 			outwards := turned(out, x.turn*n/pieces)
-			add(centre.Add(-side*x.r, outwards), outwards, widthAt(nodes, x.station+x.r*math.Abs(x.turn)*(n/pieces-0.5))/2)
+			from = beside(centre.Add(-side*x.r, outwards), outwards, widthAt(nodes, x.station+half(x)*(2*n/pieces-1)))
+			if n > 0 {
+				way = turned(plane.Unit(nodes[i-1].at, x.at), x.turn*(n-0.5)/pieces)
+			}
+			add(i, way, rounded(from))
 		}
 	}
-	return left, right
+	return sides[0], sides[1], err
+}
+
+// meet is where the line through a and b meets the one through c and d; ok is false when they are nearly parallel.
+func meet(a, b, c, d plane.P2) (p plane.P2, ok bool) {
+	u, v := b.Sub(a), d.Sub(c)
+	across := u.Cross(v)
+	if math.Abs(across) <= 1e-3*plane.Dist(a, b)*plane.Dist(c, d) {
+		return p, false
+	}
+	return a.Add(c.Sub(a).Cross(v)/across, u), true
 }
 
 func whole(p plane.P2) plane.P2 { return plane.P2{math.Round(p[0]) + 0, math.Round(p[1]) + 0} }
@@ -447,38 +613,79 @@ func turned(v plane.P2, angle float64) plane.P2 {
 	return plane.P2{v[0]*cos - v[1]*sin, v[0]*sin + v[1]*cos}
 }
 
-// usable reports whether a course may put its point with this id somewhere else: nobody has it yet, or it is there and
-// nothing but the place that was worked out is known of it. A height that was measured there stays where it is.
-func (c *Change) usable(id string) (there, usable bool) {
-	for _, x := range itemsOf(c.root, "points") {
-		there = there || x.Get("id").Text == id
+// taken is what is known about the points of a building while a course looks for some of its own.
+type taken struct {
+	points map[string]bool // those of the plot
+	other  map[string]bool // ids that something besides the surface and the point itself names
+	laid   map[string]bool // a course has worked out their place
+	known  func(id string) bool
+}
+
+func (c *Change) taken(surface *canon.Node) *taken {
+	t := &taken{points: map[string]bool{}, other: map[string]bool{}, laid: map[string]bool{},
+		known: func(id string) bool { _, category := c.b.Kind(id); return category != "" }}
+	var walk func(*canon.Node)
+	walk = func(n *canon.Node) {
+		if n == surface {
+			return
+		}
+		if n.Kind == canon.String {
+			t.other[n.Text] = true
+		}
+		for _, x := range n.Items {
+			walk(x)
+		}
 	}
-	if !there {
-		_, category := c.b.Kind(id)
-		return false, category == ""
+	for i, key := range c.root.Keys {
+		if key != "points" {
+			walk(c.root.Items[i])
+		}
+	}
+	for _, x := range itemsOf(c.root, "points") {
+		t.points[x.Get("id").Text] = true
+		for i, key := range x.Keys {
+			if key != "id" {
+				walk(x.Items[i])
+			}
+		}
+	}
+	for _, f := range c.b.Files {
+		if f.Path != File {
+			walk(f.Root)
+		}
 	}
 	for _, o := range c.b.Rows() {
-		if !slices.Contains(o.Mentioned(), id) {
-			continue
+		for _, id := range o.Mentioned() {
+			if o.Kind == observation.Coordinate && strings.HasPrefix(o.Note, computedNote) {
+				t.laid[id] = true
+			} else {
+				t.other[id] = true
+			}
 		}
-		if o.Kind != observation.Coordinate || !strings.HasPrefix(o.Note, computedNote) {
-			return true, false
-		}
-		usable = true
 	}
-	return true, usable
+	return t
+}
+
+// usable reports whether a course may put its point with this id somewhere else: nobody has it yet, or it is there and
+// nothing but the place that was worked out is known of it. Whatever stands on a point, and a height that was measured
+// there, stay where they are.
+func (t *taken) usable(id string) bool {
+	if !t.points[id] {
+		return !t.known(id)
+	}
+	return t.laid[id] && !t.other[id]
 }
 
 // worked records a place that was worked out, for the first usable of the points id(1), id(2) and so on that comes after
 // a number, and adds the point when it is not there yet.
-func (c *Change) worked(id func(int) string, after int, at plane.P2, of string) (string, int) {
+func (c *Change) worked(t *taken, id func(int) string, after int, at plane.P2, of string) (string, int) {
 	n := after + 1
-	there, usable := c.usable(id(n))
-	for ; !usable; there, usable = c.usable(id(n)) {
+	for !t.usable(id(n)) {
 		n++
 	}
 	point := id(n)
-	if !there {
+	if !t.points[point] {
+		t.points[point] = true
 		entry := &canon.Node{Kind: canon.Map}
 		entry.Set("id", canon.NewString(point))
 		entry.Set("kind", canon.NewString("site"))
@@ -497,7 +704,7 @@ func (c *Change) worked(id func(int) string, after int, at plane.P2, of string) 
 }
 
 // falls gives the surface its fall from one end to the other. One that is there keeps it, and its ends move along.
-func (c *Change) falls(k Course, entry *canon.Node, nodes []*node, stem string) error {
+func (c *Change) falls(k Course, entry *canon.Node, nodes []*node, stem string, taken *taken) error {
 	if k.Fall == nil && k.Height != nil {
 		return fault.New(fault.Usage, "height", "a height needs a fall, 0 for a level surface")
 	}
@@ -524,7 +731,7 @@ func (c *Change) falls(k Course, entry *canon.Node, nodes []*node, stem string) 
 		if k.Fall == nil && key == "" {
 			continue
 		}
-		if ends[i], _ = c.worked(called, 0, whole(x.at), k.ID); k.Fall == nil {
+		if ends[i], _ = c.worked(taken, called, 0, whole(x.at), k.ID); k.Fall == nil {
 			grade.Set(key, canon.NewString(ends[i]))
 		}
 	}
@@ -542,10 +749,45 @@ func (c *Change) falls(k Course, entry *canon.Node, nodes []*node, stem string) 
 	return err
 }
 
+func (c *Change) boundaryIs() string {
+	if c.b.Plot == nil || len(c.b.Plot.Boundary) == 0 {
+		return BoundaryMissing
+	}
+	site := c.g.Site
+	switch {
+	case site == nil || site.Boundary == nil:
+		return BoundaryUnknown
+	case site.Boundary.Provenance == observation.Assumed || !site.Boundary.Determined:
+		return BoundaryGuessed
+	}
+	return BoundaryRecorded
+}
+
+// withoutPlace lists what could stand at an end of the course, but nobody knows where it is.
+func (c *Change) withoutPlace() (ids []string) {
+	if house, _ := House(c.g); len(house) == 0 {
+		ids = append(ids, "house")
+	}
+	for _, e := range c.b.Plot.Elements {
+		placed := c.g.Site != nil && slices.ContainsFunc(c.g.Site.Objects, func(o *geometry.SiteObject) bool { return o.ID == e.ID })
+		if e.Type == "site:outbuilding" && e.State != building.Removed && !placed {
+			ids = append(ids, e.ID)
+		}
+	}
+	return ids
+}
+
 // end looks what lies at an end of the course.
-func (c *Change) end(leftID, rightID string, left, right plane.P2) CourseEnd {
+func (c *Change) end(place *node, leftID, rightID string, left, right plane.P2) CourseEnd {
 	end := CourseEnd{Left: leftID, Right: rightID, Nearby: []Met{}}
+	assumed := func(ids ...string) bool {
+		return slices.ContainsFunc(c.g.Points, func(p *geometry.Point) bool {
+			return slices.Contains(ids, p.ID) && (p.Provenance == observation.Assumed || !p.Determined)
+		})
+	}
+	uncertain := assumed(place.id, place.ends[0], place.ends[1]) // points somebody named; a place in numbers is where it is
 	look := func(m Met, ring plane.Ring, within bool) {
+		m.Guessed = m.Guessed || uncertain
 		gap := func(p plane.P2) float64 {
 			_, away := ring.Nearest(p)
 			if ring.Contains(p) != within {
@@ -559,9 +801,9 @@ func (c *Change) end(leftID, rightID string, left, right plane.P2) CourseEnd {
 		}
 	}
 	site := c.g.Site
-	if site != nil && site.Boundary != nil {
+	if is := c.boundaryIs(); is == BoundaryRecorded || is == BoundaryGuessed {
 		ring := plane.PlanRing(site.Boundary.Ring)
-		m, middle, least := Met{What: "boundary"}, plane.Mid(left, right), math.Inf(1)
+		m, middle, least := Met{What: "boundary", Guessed: is == BoundaryGuessed}, plane.Mid(left, right), math.Inf(1)
 		for i, p := range ring {
 			n := (i + 1) % len(ring)
 			if away := plane.SegmentDistance(middle, p, ring[n]); away < least && len(ring) == len(site.Boundary.Points) {
@@ -570,14 +812,14 @@ func (c *Change) end(leftID, rightID string, left, right plane.P2) CourseEnd {
 		}
 		look(m, ring, true)
 	}
-	house, _ := House(c.g)
+	house, corners := House(c.g)
 	for _, ring := range house {
-		look(Met{What: "house"}, ring, false)
+		look(Met{What: "house", Guessed: slices.ContainsFunc(corners, func(k Corner) bool { return slices.Contains(ring, k.At) && assumed(k.Point) })}, ring, false)
 	}
 	if site != nil {
 		for _, o := range site.Objects {
 			if o.Type == "site:outbuilding" && o.State != building.Removed && len(o.Ring) > 2 {
-				m := Met{What: "building", ID: o.ID}
+				m := Met{What: "building", ID: o.ID, Planned: o.State == building.Planned, Guessed: o.Provenance == observation.Assumed || !o.Determined}
 				if o.Name != nil {
 					m.Name = *o.Name
 				}

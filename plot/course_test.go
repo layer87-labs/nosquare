@@ -1,6 +1,7 @@
 package plot_test
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -79,7 +80,7 @@ func TestACourseWithoutARadiusHasCorners(t *testing.T) {
 		t.Errorf("%+v with %d corners", laid, len(area.Ring))
 	}
 	ring := plane.PlanRing(area.Ring)
-	for _, p := range []plane.P2{{5200, -20000}, {9200, -20000}, {9200, -12000}, {5200, -8000}, {17200, -8500}, {17200, -11500}} {
+	for _, p := range []plane.P2{{5200, -20000}, {9200, -20000}, {9200, -12000}, {5200, -7900}, {17200, -8500}, {17200, -11500}} {
 		if !slices.Contains(ring, p) {
 			t.Errorf("no corner at %v: %v", p, ring)
 		}
@@ -105,6 +106,125 @@ func TestWhereACourseEnds(t *testing.T) {
 	house := slices.IndexFunc(laid.Ends[1].Nearby, func(m plot.Met) bool { return m.What == "house" })
 	if house < 0 || laid.Ends[1].Nearby[house].Meets {
 		t.Errorf("it ends before the house: %+v", laid.Ends[1])
+	}
+}
+
+// Which side of the boundary the surface begins on decides the sign of what is missing.
+func TestWhatIsMissingToTheBoundary(t *testing.T) {
+	for _, x := range []struct {
+		at  string
+		gap float64
+	}{{"7200,-6400", 600}, {"7200,-7400", -400}} {
+		laid, _ := lay(t, houses.Slope(t), plot.Course{Width: 3000, Along: []plot.Way{{At: x.at}, {At: "7200,-1500"}}})
+		if m := laid.Ends[0].Nearby[0]; m.What != "boundary" || m.Left != x.gap || m.Right != x.gap || m.Meets || m.Guessed || laid.Boundary != plot.BoundaryRecorded {
+			t.Errorf("from %s: %+v, %s", x.at, m, laid.Boundary)
+		}
+	}
+}
+
+// A bend needs room for the greatest width in it, and its edges have the width of every place in it.
+func TestABendWithAnotherWidth(t *testing.T) {
+	k := quarter()
+	k.Along[0].Width, k.Along[2].Width = 2000, 6000
+	laid, area := lay(t, houses.Slope(t), k)
+	centre, widths := plane.P2{14200, -17000}, []float64{}
+	ring := plane.PlanRing(area.Ring)
+	for i := range len(ring) / 2 {
+		right, left := ring[i], ring[len(ring)-1-i]
+		if right[0] < 14100 && right[1] > -16900 {
+			widths = append(widths, plane.Dist(left, centre)-plane.Dist(right, centre))
+		}
+	}
+	if len(widths) < 4 || !slices.IsSorted(widths) || widths[len(widths)-1]-widths[0] < 1200 {
+		t.Errorf("it gets wider all the way through the bend: %v", widths)
+	}
+	if *laid.Inner >= 5000 {
+		t.Errorf("%v at the widest place of the bend", *laid.Inner)
+	}
+	k.Radius = 2100
+	b, r := houses.Slope(t).Derive()
+	c, err := plot.Begin(b, r.Geometry, furniture.Origin{Source: "statement"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if laid, err := c.Lay(k); err == nil || !strings.Contains(err.Error(), "has to be at least") {
+		t.Errorf("4 m in the middle and more after it need more than 2.1 m: %+v, %v", laid, err)
+	}
+}
+
+// Where a bend begins at the start, or where the one before ends, there is one corner on each side and not two.
+func TestABendWithoutAStraightPieceBefore(t *testing.T) {
+	for _, along := range [][]plot.Way{
+		{{At: "0,-40000"}, {At: "5000,-40000"}, {At: "5000,-30000"}},
+		{{At: "0,-40000"}, {At: "10000,-40000"}, {At: "10000,-30000"}, {At: "20000,-30000"}},
+	} {
+		_, area := lay(t, houses.Slope(t), plot.Course{Width: 3000, Radius: 5000, Along: along})
+		ring := plane.PlanRing(area.Ring)
+		for i, p := range ring {
+			if plane.Dist(p, ring[(i+1)%len(ring)]) < 100 {
+				t.Errorf("twice at %v", p)
+			}
+		}
+	}
+}
+
+// What stands at an end is there, planned, only assumed, or somewhere nobody knows; the answer tells them apart.
+func TestACourseSaysHowSureItIsOfABuilding(t *testing.T) {
+	shed := func(points, state string) *houses.House {
+		h := houses.Slope(t)
+		h.Edit("model/plot.yaml", "\nelements:\n", "\n  - {id: \"p-g1\", kind: \"site\"}\n  - {id: \"p-g2\", kind: \"site\"}\n  - {id: \"p-g3\", kind: \"site\"}\nelements:\n  - {id: \"e-garage\", type: \"site:outbuilding\", outline: [p-g1, p-g2, p-g3]"+state+"}\n")
+		for id, at := range map[string][]float64{"p-g1": {5000, -14000}, "p-g2": {9000, -14000}, "p-g3": {9000, -10000}} {
+			if points != "" {
+				h.Add(houses.Row{"kind": "coordinate", "at": id, "value": at, "source": points})
+			}
+		}
+		return h
+	}
+	k := plot.Course{ID: "e-new", Width: 3000, Along: []plot.Way{{At: "7200,-20000"}, {At: "7200,-14300"}}}
+	for _, x := range []struct {
+		points, state    string
+		planned, guessed bool
+	}{{"survey", "", false, false}, {"survey", ", state: planned", true, false}, {"assumption", "", false, true}} {
+		laid, _ := lay(t, shed(x.points, x.state), k)
+		near := laid.Ends[1].Nearby
+		i := slices.IndexFunc(near, func(m plot.Met) bool { return m.ID == "e-garage" })
+		if i < 0 || near[i].Planned != x.planned || near[i].Guessed != x.guessed || near[i].Left != 300 || laid.Unknown != nil {
+			t.Errorf("%+v: %+v, %v", x, near, laid.Unknown)
+		}
+	}
+	if laid, _ := lay(t, shed("", ""), k); !slices.Equal(laid.Unknown, []string{"e-garage"}) {
+		t.Errorf("nobody knows where it is: %+v", laid)
+	}
+	if laid, _ := lay(t, shed("", ", state: removed"), k); laid.Unknown != nil {
+		t.Errorf("it is gone: %+v", laid.Unknown)
+	}
+	files := houses.Slope(t)
+	again := plot.Course{ID: "e-new", Width: 3000, Along: []plot.Way{{At: "7200,-6400"}, {At: "7200,-1500"}}}
+	for range 2 {
+		laid, _ := lay(t, files, again)
+		if near := laid.Ends[0].Nearby; len(near) == 0 || near[0].What != "boundary" || near[0].Guessed {
+			t.Errorf("its own corners are where the course puts them, also the second time: %+v", near)
+		}
+	}
+	for _, measured := range []bool{true, false} {
+		h := houses.Slope(t)
+		if !measured {
+			h.Edit("observations/2026-01-10-a.jsonl", `"source": "survey"`, `"source": "assumption"`)
+		}
+		laid, _ := lay(t, h, plot.Course{ID: "e-new", Width: 1500, Along: []plot.Way{{At: "2600,-5000"}, {At: "2600,-300"}}})
+		near := laid.Ends[1].Nearby
+		if i := slices.IndexFunc(near, func(m plot.Met) bool { return m.What == "house" }); i < 0 || near[i].Guessed == measured {
+			t.Errorf("the house is measured: %v, %+v", measured, near)
+		}
+	}
+	// it ends at two points whose place is assumed, so what is missing to the measured boundary is a guess too
+	files = houses.Slope(t)
+	files.Edit("model/plot.yaml", "\nelements:\n", "\n  - {id: \"p-g1\", kind: \"site\"}\n  - {id: \"p-g2\", kind: \"site\"}\nelements:\n")
+	files.Add(houses.Row{"kind": "coordinate", "at": "p-g1", "value": []float64{5700, -6400}, "source": "assumption"},
+		houses.Row{"kind": "coordinate", "at": "p-g2", "value": []float64{8700, -6400}, "source": "assumption"})
+	laid, _ := lay(t, files, plot.Course{ID: "e-new", Width: 3000, Along: []plot.Way{{At: "7200,-1500"}, {Between: [2]string{"p-g1", "p-g2"}}}})
+	if near := laid.Ends[1].Nearby; len(near) == 0 || near[0].What != "boundary" || !near[0].Guessed || laid.Boundary != plot.BoundaryRecorded {
+		t.Errorf("where the course ends is assumed: %+v", near)
 	}
 }
 
@@ -159,7 +279,8 @@ func TestACourseThatCannotBe(t *testing.T) {
 		"has no room here":           bend(4000, 7000, "0,-20000", "0,-15000", "9000,-15000"),
 		"at least 2100 mm":           bend(4000, 2000, "0,-20000", "0,-10000", "9000,-10000"),
 		"turns back here by 180":     bend(4000, 0, "0,-20000", "0,-10000", "0,-15000"),
-		"the two edges cross":        bend(4000, 0, "0,-20000", "0,-10000", "1000,-10000", "1000,-20000"),
+		"no room for an edge":        bend(4000, 0, "0,-20000", "0,-10000", "1000,-10000", "1000,-20000"),
+		"an edge between this place": bend(3500, 0, "0,-40000", "1500,-40000", "-4000,-36000"),
 		"2 to 50 places":             bend(4000, 0, "0,-20000"),
 		"the width is missing":       bend(0, 0, "0,-20000", "0,-10000"),
 		"less than 30 cm":            bend(4000, 0, "0,-20000", "0,-20100"),
@@ -175,6 +296,61 @@ func TestACourseThatCannotBe(t *testing.T) {
 		if laid, err := c.Lay(k); err == nil || !strings.Contains(err.Error(), why) {
 			t.Errorf("%s: %v, %+v", why, err, laid)
 		}
+	}
+}
+
+// A wall on two corners of the surface does not move with it, neither does what ends at one of them.
+func TestACourseLeavesPointsAloneThatSomethingStandsOn(t *testing.T) {
+	straight := func(x string) plot.Course {
+		return plot.Course{ID: "e-new", Width: 3000, Along: []plot.Way{{At: x + ",-20000"}, {At: x + ",-14000"}}}
+	}
+	files := houses.Slope(t)
+	_, before := lay(t, files, straight("7200"))
+	files.Edit("model/plot.yaml", "\nelements:\n", "\nelements:\n  - {id: \"e-new-wall\", type: \"site:garden_wall\", line: [\"p-new-1\", \"p-new-2\"]}\n")
+	laid, after := lay(t, files, straight("10200"))
+	_, r := files.Derive()
+	for id, y := range map[string]float64{"p-new-1": -20000, "p-new-2": -14000} {
+		p := houses.By(t, r.Geometry.Points, func(p *geometry.Point) string { return p.ID }, id)
+		if *p.X != 8700 || *p.Y != y {
+			t.Errorf("the wall has moved: %s at %v,%v", id, *p.X, *p.Y)
+		}
+	}
+	if len(before.Points) != 4 || !slices.Equal(laid.Stay, []string{"p-new-1", "p-new-2"}) || slices.Contains(after.Points, "p-new-1") || slices.Contains(after.Points, "p-new-2") {
+		t.Errorf("%v, %+v", after.Points, laid)
+	}
+}
+
+// Without a place for one corner of the boundary, or with a guessed one, the answer says so.
+func TestACourseSaysWhatIsKnownAboutTheBoundary(t *testing.T) {
+	k := plot.Course{ID: "e-new", Width: 3000, Along: []plot.Way{{At: "7200,-6400"}, {At: "7200,-1500"}}}
+	const bound = "boundary: [p-s1, p-s2, p-s3, p-s4]"
+	none := houses.Slope(t)
+	unplaced := houses.Slope(t)
+	unplaced.Edit("model/plot.yaml", "points:\n", "points:\n  - {id: \"p-nowhere\", kind: \"boundary_stone\"}\n")
+	unplaced.Edit("model/plot.yaml", bound, "boundary: [p-s1, p-s2, p-s3, p-s4, p-nowhere]")
+	none.Edit("model/plot.yaml", ", "+bound, "")
+	half := houses.Slope(t)
+	half.DropLines("observations/slope.jsonl", `"at": "p-s3"`)
+	half.Add(houses.Row{"kind": "distance", "from": "p-s2", "to": "p-s3", "value": 31000})
+	for files, want := range map[*houses.House]string{unplaced: plot.BoundaryUnknown, half: plot.BoundaryUnknown, none: plot.BoundaryMissing} {
+		laid, _ := lay(t, files, k)
+		if laid.Boundary != want || slices.ContainsFunc(laid.Ends[0].Nearby, func(m plot.Met) bool { return m.What == "boundary" }) {
+			t.Errorf("%s: %s, %+v", want, laid.Boundary, laid.Ends[0].Nearby)
+		}
+	}
+	guessed := houses.Example(t, "terraced-house")
+	_, r := guessed.Derive()
+	wall := plot.Walls(r.Geometry)[0]
+	p, err := propose(t, guessed, plot.Rough{Area: 900, Width: 25000, Street: 6000, Wall: [2]string{wall.From, wall.To}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := p.Corners[0].Add(0.5, p.Corners[1].Sub(p.Corners[0]))
+	to := from.Add(4000, plane.Unit(p.Corners[1], p.Corners[2]))
+	at := func(p plane.P2) plot.Way { return plot.Way{At: fmt.Sprintf("%.0f,%.0f", p[0], p[1])} }
+	laid, _ := lay(t, guessed, plot.Course{Width: 3000, Along: []plot.Way{at(from), at(to)}})
+	if near := laid.Ends[0].Nearby; laid.Boundary != plot.BoundaryGuessed || len(near) == 0 || near[0].What != "boundary" || !near[0].Guessed {
+		t.Errorf("%s, %+v", laid.Boundary, near)
 	}
 }
 
