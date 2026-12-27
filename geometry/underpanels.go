@@ -23,7 +23,8 @@ type Rafters struct {
 	// Along is 0 when the rafters run up the slope and their places are counted along the roof, and 1 when it is the other
 	// way round.
 	Along int `json:"along"`
-	// Recorded is false when nobody has entered rafters on this side. Then nobody knows whether there are any.
+	// Recorded is false when nobody has entered rafters on this side. Then nobody knows whether there are any. One at an
+	// angle beside the panels, such as at a valley, does not count: it says nothing about those below them.
 	Recorded bool     `json:"recorded"`
 	Under    []Rafter `json:"under"` // from the left, or from below; pieces with one number follow each other
 	// Askew names those below the panels that run in another direction, such as at a hip. They have no distance.
@@ -50,6 +51,14 @@ type Rafter struct {
 	State building.State `json:"state"`
 }
 
+// place is where its middle lies at a point of its length.
+func (r *Rafter) place(at float64) float64 {
+	if r.Ends == nil || r.To <= r.From {
+		return r.At
+	}
+	return r.Ends[0] + (r.Ends[1]-r.Ends[0])*(at-r.From)/(r.To-r.From)
+}
+
 // RoofOpening is a roof window.
 type RoofOpening struct {
 	Element string     `json:"element"`
@@ -60,10 +69,15 @@ type RoofOpening struct {
 
 const (
 	belowRoof  = 1200.0 // mm: what lies deeper below the covering does not carry it
-	sameLine   = 10.0   // mm between the middles of two pieces of one rafter
 	otherPitch = 0.1    // by which the depth of a rafter may change per length: more has another pitch than the roof
-	crooked    = 5.0    // mm between the places of the two ends of a rafter, from which on both are told
-	together   = 100.0  // mm of the length of two rafters for which they are beside each other
+	skewPitch  = 0.36   // the same for a rafter that belongs to no other side: about 20 degrees
+
+	// Lengths are entered in whole mm and rounded to tenths once the building is turned. So the limits lie between two mm:
+	// the viewer, which rounds at other places, comes to the same answer.
+	overlap  = 0.5  // mm by which a rafter reaches below a panel: less only touches its edge
+	sameLine = 9.5  // mm between the middles of two pieces of one rafter
+	crooked  = 4.5  // mm between the places of the two ends of a rafter, from which on both are told
+	together = 99.5 // mm of the length of two rafters for which they are beside each other
 )
 
 // RaftersUnder finds the recorded rafters below a field of panels, or nil when nobody knows where its side of the roof
@@ -74,12 +88,12 @@ func RaftersUnder(g *Geometry, field string) *Rafters {
 		return nil
 	}
 	f := g.Solar[i]
-	r, x := g.roofPlane(f.OnRoof)
+	r, x := g.RoofSide(f.OnRoof)
 	if x == nil || len(x.Ring) < 3 {
 		return nil
 	}
-	s := newSlope(r, x)
-	low, _ := gridRing(&s).Bounds()
+	s := bounded(newSlope(r, x))
+	low, _ := gridRing(&s.slope).Bounds()
 	box := func(points []Point3) (a, b [2]float64) {
 		ring := make(plane.Ring, len(points))
 		for i, p := range points {
@@ -100,6 +114,7 @@ func RaftersUnder(g *Geometry, field string) *Rafters {
 		}
 	}
 	var found [2][]Rafter
+	others := othersThan(g, x)
 	for _, e := range g.Elements {
 		if e.State == building.Removed {
 			continue
@@ -125,20 +140,25 @@ func RaftersUnder(g *Geometry, field string) *Rafters {
 				points = append(points, y.Bottom...)
 				points = append(points, y.Top...)
 			}
-			if !s.carries(e.Solids[k]) {
+			if !s.carries(e.Solids[k], others) {
 				continue
 			}
-			result.Recorded = true
 			a, b := box(points)
 			along, straight := s.runs(e.Direction)
 			if straight {
+				result.Recorded = true
 				result.apart[along] = append(result.apart[along], Rafter{At: plane.R1((a[along] + b[along]) / 2), From: a[1-along], To: b[1-along]})
 			}
-			if !slices.ContainsFunc(panels, func(p [2][2]float64) bool {
-				return a[0] < p[1][0] && b[0] > p[0][0] && a[1] < p[1][1] && b[1] > p[0][1]
+			if !slices.ContainsFunc(e.Solids[k:k+pieces], func(y Solid) bool {
+				ring := make([]Point2, len(y.Bottom))
+				for i, p := range y.Bottom {
+					ring[i] = s.of(p.Plan()).Sub(low)
+				}
+				return slices.ContainsFunc(panels, func(p [2][2]float64) bool { return reachesBelow(ring, p) })
 			}) {
 				continue
 			}
+			result.Recorded = true
 			if !straight {
 				if !slices.Contains(result.Askew, e.ID) {
 					result.Askew = append(result.Askew, e.ID)
@@ -179,7 +199,10 @@ func RaftersUnder(g *Geometry, field string) *Rafters {
 		}
 		result.Under = append(result.Under, x)
 	}
-	slices.SortStableFunc(result.Under, func(a, b Rafter) int { return cmp.Or(cmp.Compare(a.Number, b.Number), cmp.Compare(a.From, b.From)) })
+	slices.SortStableFunc(result.Under, func(a, b Rafter) int {
+		return cmp.Or(cmp.Compare(a.Number, b.Number), cmp.Compare(math.Floor(a.From+0.5), math.Floor(b.From+0.5)),
+			cmp.Compare(math.Floor(a.At+0.5), math.Floor(b.At+0.5)), cmp.Compare(a.Element, b.Element))
+	})
 	return result
 }
 
@@ -238,6 +261,38 @@ type Step struct {
 	Basis  Provenance `json:"basis"`
 	// Between counts recorded rafters that lie between the two but below no panel.
 	Between int `json:"between,omitempty"`
+}
+
+// Spacing are the distances between neighbours below the panels, each once, without those between which more rafters lie.
+// Wide are the few that are much wider than the usual ones, such as at a dormer: they are told apart, so that nobody takes
+// them for a spacing that changes.
+func (r *Rafters) Spacing() (usual, wide []Step) {
+	told := map[[2]int]bool{}
+	for _, row := range r.Rows() {
+		for i, s := range row.Steps[1 : len(row.Steps)-1] {
+			if pair := [2]int{row.Numbers[i], row.Numbers[i+1]}; s.Between == 0 && !told[pair] {
+				told[pair], usual = true, append(usual, s)
+			}
+		}
+	}
+	if len(usual) == 0 {
+		return nil, nil
+	}
+	lengths := make([]float64, len(usual))
+	for i, s := range usual {
+		lengths[i] = s.Length
+	}
+	slices.Sort(lengths)
+	limit := 1.5 * lengths[(len(lengths)-1)/2]
+	for _, s := range usual {
+		if s.Length > limit {
+			wide = append(wide, s)
+		}
+	}
+	if 3*len(wide) > len(usual) { // not a few: the spacing does change
+		return usual, nil
+	}
+	return slices.DeleteFunc(usual, func(s Step) bool { return s.Length > limit }), wide
 }
 
 // RafterRow are rafters that lie beside each other. There is a second row where some lie further up than others and have
@@ -334,7 +389,8 @@ func basis(p Provenance, determined bool) Provenance {
 	return p
 }
 
-func (g *Geometry) roofPlane(on OnRoof) (*Roof, *RoofPlane) {
+// RoofSide finds the roof and the side of it that something lies on, or nothing.
+func (g *Geometry) RoofSide(on OnRoof) (*Roof, *RoofPlane) {
 	for _, r := range g.Roofs {
 		if r.ID != on.Roof {
 			continue
@@ -348,11 +404,86 @@ func (g *Geometry) roofPlane(on OnRoof) (*Roof, *RoofPlane) {
 	return nil, nil
 }
 
-// carries tells whether a rafter lies close below the slope and with its pitch, along all of its part that is on it: those
-// of the other side, of a roof further down and of the main roof below a dormer do not.
-func (s *slope) carries(rafter Solid) bool {
-	if len(rafter.Bottom) != 4 || len(rafter.Top) != 4 {
+// Compass has the directions a side of a roof can face, an eighth of a circle each, from north on over the east.
+var Compass = []string{"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"}
+
+// Faces is the direction out of Compass that a side of a roof faces, -1 when it is flat or nobody knows where north is.
+func (g *Geometry) Faces(x *RoofPlane) int {
+	if x.Azimuth == nil || x.Pitch < 1 || g.Building.North == nil {
+		return -1
+	}
+	turn := math.Mod(math.Round((*g.Building.North-*x.Azimuth)*10)/10+720+22.5, 360)
+	return int(turn / 45)
+}
+
+// reachesBelow tells whether an outline without inward corners lies below a panel by more than a touch. Of a rafter at an
+// angle the box around it says nothing: that of a valley rafter covers half the roof.
+func reachesBelow(ring []Point2, panel [2][2]float64) bool {
+	corners := []Point2{{panel[0][0], panel[0][1]}, {panel[1][0], panel[0][1]}, {panel[1][0], panel[1][1]}, {panel[0][0], panel[1][1]}}
+	axes := []Point2{{1, 0}, {0, 1}}
+	for i, p := range ring {
+		if q := ring[(i+1)%len(ring)]; plane.Dist(p, q) > 1 {
+			axes = append(axes, plane.Left(plane.Unit(p, q)))
+		}
+	}
+	reach := func(points []Point2, axis Point2) (low, high float64) {
+		low, high = math.Inf(1), math.Inf(-1)
+		for _, p := range points {
+			low, high = min(low, p.Dot(axis)), max(high, p.Dot(axis))
+		}
+		return low, high
+	}
+	return !slices.ContainsFunc(axes, func(axis Point2) bool {
+		a, b := reach(ring, axis)
+		c, d := reach(corners, axis)
+		return min(b, d)-max(a, c) <= overlap
+	})
+}
+
+// boundedSlope knows the box around its side of the roof, so that rafters elsewhere are told apart at once.
+type boundedSlope struct {
+	slope
+	low, high Point2
+}
+
+func bounded(s slope) boundedSlope {
+	low, high := s.ring.Bounds()
+	return boundedSlope{s, low, high}
+}
+
+// othersThan are the other sides of all roofs, on which a rafter could lie instead.
+func othersThan(g *Geometry, x *RoofPlane) (others []boundedSlope) {
+	for _, r := range g.Roofs {
+		if r.State == building.Removed || r.Type == RoofWindowType {
+			continue
+		}
+		for i := range r.Planes {
+			if y := &r.Planes[i]; y != x && len(y.Ring) >= 3 {
+				others = append(others, bounded(newSlope(r, y)))
+			}
+		}
+	}
+	return others
+}
+
+// carries tells whether a rafter lies below the slope along all of its part that is on it, and belongs to it: one with the
+// pitch of another side that lies closer above it belongs there. So the rafters of the main roof do not count for a dormer.
+func (s *boundedSlope) carries(rafter Solid, others []boundedSlope) bool {
+	deep, follows, near := s.depth(rafter)
+	if !near {
 		return false
+	}
+	return !slices.ContainsFunc(others, func(o boundedSlope) bool {
+		other, its, _ := o.depth(rafter)
+		return its && (!follows || other < deep-sameLine)
+	})
+}
+
+// depth is how deep a rafter lies below the slope, along its part that is on it. It follows the slope when it lies close
+// below the covering and has its pitch; near is less strict, for a rafter that was entered with another pitch.
+func (s *boundedSlope) depth(rafter Solid) (mean float64, follows, near bool) {
+	if len(rafter.Bottom) != 4 || len(rafter.Top) != 4 {
+		return 0, false, false
 	}
 	end := func(i, j int) (p Point3) { // the middle of one end
 		for n := range p {
@@ -361,7 +492,10 @@ func (s *slope) carries(rafter Solid) bool {
 		return p
 	}
 	a, c := end(0, 1), end(2, 3)
-	inside, least, most := 0, math.Inf(1), math.Inf(-1)
+	if min(a[0], c[0]) > s.high[0] || max(a[0], c[0]) < s.low[0] || min(a[1], c[1]) > s.high[1] || max(a[1], c[1]) < s.low[1] {
+		return 0, false, false // on another roof
+	}
+	inside, sum, least, most := 0, 0.0, math.Inf(1), math.Inf(-1)
 	const samples = 20
 	for k := range samples {
 		t := (float64(k) + 0.5) / samples
@@ -369,15 +503,14 @@ func (s *slope) carries(rafter Solid) bool {
 		if !s.ring.Contains(at) {
 			continue
 		}
-		inside++
 		deep := (s.top.Z(at) - a[2] - t*(c[2]-a[2])) / s.slant
-		if deep < -50 || deep > belowRoof {
-			return false
-		}
-		least, most = min(least, deep), max(most, deep)
+		inside, sum, least, most = inside+1, sum+deep, min(least, deep), max(most, deep)
+	}
+	if inside < 2 || most > belowRoof || least < -50 {
+		return 0, false, false
 	}
 	length := math.Sqrt(math.Pow(c[0]-a[0], 2)+math.Pow(c[1]-a[1], 2)+math.Pow(c[2]-a[2], 2)) * float64(inside) / samples
-	return inside > 1 && most-least <= otherPitch*length+sameLine
+	return sum / float64(inside), most-least <= otherPitch*length+sameLine, most-least <= skewPitch*length+sameLine
 }
 
 // runs is the direction in the grid in which the places of members are counted: 0 when they run up the slope.

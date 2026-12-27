@@ -19,7 +19,7 @@ export interface Rafter {
 /** `between` counts recorded rafters in between that lie below no panel. */
 export interface Step { length: number; basis: Provenance; between: number }
 export interface Rafters {
-  /** Somebody has entered rafters on this side of the roof. */
+  /** Somebody has entered rafters on this side of the roof. One at an angle beside the panels, such as at a valley, does not count. */
   recorded: boolean;
   /** Counted from the lower edge, because they run along the roof. */
   upwards: boolean;
@@ -40,28 +40,18 @@ export function raftersUnder(model: Model, field: SolarField): Rafters | null {
   if (!ring || ring.length < 3 || !field.panels.length) return null;
   const grid = slope(ring);
   if (!grid) return null;
-  const { of, up, along, top, slant } = grid;
+  const { of, up, along, slant } = grid;
   const low = bounds(ring.map(of))[0];
-  const box = (points: P3[]) => bounds(points.map(of)).map((p) => [p[0] - low[0], p[1] - low[1]]);
+  const box = (points: P3[]) => bounds(points.map(of)).map((p) => [p[0] - low[0], p[1] - low[1]]) as [P2, P2];
   const panels = field.panels.map((p) => box(p.solid.bottom));
   const edges = bounds(panels.flat() as P2[]);
-  /** Close below the covering and with its pitch, along all of the part that is on this side. */
+  /** Below this side along all of its part that is on it, and not a rafter of another side that lies closer above it, such as the main roof below a dormer. */
+  const own = depthBelow(ring, grid);
+  const others = model.geo.roofs.filter((r) => r.state !== 'removed' && r.type !== 'core:roof_window').flatMap((r) => r.planes.map((x) => x.ring)).filter((r) => r !== ring && r.length >= 3)
+    .flatMap((r) => { const s = slope(r); return s ? [depthBelow(r, s)] : []; });
   const carries = (s: Solid): boolean => {
-    if (s.bottom.length !== 4 || s.top.length !== 4) return false;
-    const end = (i: number, j: number) => [0, 1, 2].map((k) => (s.bottom[i][k] + s.bottom[j][k] + s.top[i][k] + s.top[j][k]) / 4);
-    const [a, c] = [end(0, 1), end(2, 3)];
-    let [inside, least, most] = [0, Infinity, -Infinity];
-    for (let i = 0; i < 20; i++) {
-      const t = (i + 0.5) / 20;
-      const [x, y, z] = a.map((v, k) => v + t * (c[k] - v));
-      if (!within(ring, x, y)) continue;
-      inside++;
-      const deep = (top(x, y) - z) / slant;
-      if (deep < -50 || deep > 1200) return false;
-      [least, most] = [Math.min(least, deep), Math.max(most, deep)];
-    }
-    const length = (Math.hypot(...a.map((v, k) => c[k] - v)) * inside) / 20;
-    return inside > 1 && most - least <= 0.1 * length + SAME;
+    const mine = own(s);
+    return !!mine?.near && !others.some((o) => { const x = o(s); return x?.follows && (!mine.follows || x.mean < mine.mean - SAME); });
   };
   let recorded = false;
   const found: [Rafter[], Rafter[]] = [[], []];
@@ -73,11 +63,11 @@ export function raftersUnder(model: Model, field: SolarField): Rafters | null {
     for (let k = 0; k + pieces <= e.solids.length; k += pieces) {
       const solids = e.solids.slice(k, k + pieces);
       if (!carries(solids[0])) continue;
-      recorded = true;
       const [a, b] = box(solids.flatMap((s) => [...s.bottom, ...s.top]));
       const run: P2 = [e.direction[0] * along[0] + e.direction[1] * along[1], e.direction[0] * up[0] + e.direction[1] * up[1]];
       const axis = Math.abs(run[1]) > 0.999 ? 0 : Math.abs(run[0]) > 0.999 ? 1 : null;
-      const under = panels.some(([p, q]) => a[0] < q[0] && b[0] > p[0] && a[1] < q[1] && b[1] > p[1]);
+      const under = solids.some((s) => { const outline = s.bottom.map((p): P2 => { const q = of(p); return [q[0] - low[0], q[1] - low[1]]; }); return panels.some((p) => reachesBelow(outline, p)); });
+      recorded ||= under || axis !== null;
       if (axis === null) {
         if (under) askew.add(e.id);
         continue;
@@ -89,7 +79,7 @@ export function raftersUnder(model: Model, field: SolarField): Rafters | null {
       }
       const real: P2 = [run[0], run[1] * slant];
       const off = ((real[axis] / real[1 - axis]) * (span.to - span.from)) / 2;
-      found[axis].push({ number: 0, element: e.id, ...span, ...(2 * Math.abs(off) >= 5 ? { ends: [span.at - off, span.at + off] as [number, number] } : {}), provenance: source(e), planned: e.state === 'planned', solids });
+      found[axis].push({ number: 0, element: e.id, ...span, ...(2 * Math.abs(off) >= CROOKED ? { ends: [span.at - off, span.at + off] as [number, number] } : {}), provenance: source(e), planned: e.state === 'planned', solids });
     }
   }
   const upwards = found[1].length > found[0].length;
@@ -102,16 +92,69 @@ export function raftersUnder(model: Model, field: SolarField): Rafters | null {
     if (x.at - first >= SAME) [first, number] = [x.at, number + 1];
     x.number = number;
   }
-  under.sort((a, b) => a.number - b.number || a.from - b.from);
+  under.sort((a, b) => a.number - b.number || whole(a.from) - whole(b.from) || whole(a.at) - whole(b.at) || (a.element < b.element ? -1 : a.element > b.element ? 1 : 0));
   const roof = model.geo.roofs.find((r) => r.id === field.roof)!;
   return { recorded, upwards, under, askew: [...askew], rows: rowsOf(under, apart[axis], [edges[0][axis], edges[1][axis]], [edges[0][1 - axis], edges[1][1 - axis]], source(roof)) };
 }
 
 interface Span { at: number; from: number; to: number }
-/** mm between the middles of two pieces of one rafter. */
-const SAME = 10;
-/** mm of the length of two rafters for which they are beside each other. */
-const TOGETHER = 100;
+const whole = (v: number) => Math.floor(v + 0.5);
+// Limits in mm. They lie between two mm so that what is rounded at other places in geometry/underpanels.go gives the same.
+/** By which a rafter reaches below a panel: less only touches its edge. */
+const TOUCHING = 0.5;
+/** Between the middles of two pieces of one rafter. */
+const SAME = 9.5;
+/** Between the places of the two ends of a rafter, from which on both are told. */
+const CROOKED = 4.5;
+/** Of the length of two rafters for which they are beside each other. */
+const TOGETHER = 99.5;
+
+/** Whether an outline without inward corners lies below a panel by more than a touch. Of a rafter at an angle the box around it says nothing. */
+function reachesBelow(ring: P2[], [p, q]: [P2, P2]): boolean {
+  const corners: P2[] = [p, [q[0], p[1]], q, [p[0], q[1]]];
+  const axes: P2[] = [[1, 0], [0, 1]];
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l > 1) axes.push([(a[1] - b[1]) / l, (b[0] - a[0]) / l]);
+  });
+  return axes.every((n) => {
+    const [r, c] = [ring, corners].map((points) => points.map((x) => x[0] * n[0] + x[1] * n[1]));
+    return Math.min(Math.max(...r), Math.max(...c)) - Math.max(Math.min(...r), Math.min(...c)) > TOUCHING;
+  });
+}
+
+/** How deep a rafter lies below a side of a roof. It follows it when it lies close below the covering with its pitch; near is less strict, for one entered with another pitch. */
+function depthBelow(ring: P3[], { top, slant }: NonNullable<ReturnType<typeof slope>>) {
+  const [low, high] = bounds(ring.map((p): P2 => [p[0], p[1]]));
+  return (s: Solid): { mean: number; follows: boolean; near: boolean } | null => {
+    if (s.bottom.length !== 4 || s.top.length !== 4) return null;
+    const end = (i: number, j: number) => [0, 1, 2].map((k) => (s.bottom[i][k] + s.bottom[j][k] + s.top[i][k] + s.top[j][k]) / 4);
+    const [a, c] = [end(0, 1), end(2, 3)];
+    if ([0, 1].some((k) => Math.min(a[k], c[k]) > high[k] || Math.max(a[k], c[k]) < low[k])) return null; // on another roof
+    let [inside, sum, least, most] = [0, 0, Infinity, -Infinity];
+    for (let i = 0; i < 20; i++) {
+      const t = (i + 0.5) / 20;
+      const [x, y, z] = a.map((v, k) => v + t * (c[k] - v));
+      if (!within(ring, x, y)) continue;
+      const deep = (top(x, y) - z) / slant;
+      [inside, sum, least, most] = [inside + 1, sum + deep, Math.min(least, deep), Math.max(most, deep)];
+    }
+    if (inside < 2 || most > 1200 || least < -50) return null;
+    const length = (Math.hypot(...a.map((v, k) => c[k] - v)) * inside) / 20;
+    return { mean: sum / inside, follows: most - least <= 0.1 * length + SAME, near: most - least <= 0.36 * length + SAME };
+  };
+}
+
+/** The distances between neighbours, each once; `wide` are the few that are much wider than the usual ones, such as at a dormer. As Spacing in geometry/underpanels.go. */
+export function spacing(rows: Rafters['rows']): { usual: Step[]; wide: Step[] } {
+  const told = new Map<string, Step>();
+  for (const r of rows) r.steps.slice(1, -1).forEach((s, i) => { const pair = `${r.numbers[i]} ${r.numbers[i + 1]}`; if (!s.between && !told.has(pair)) told.set(pair, s); });
+  const all = [...told.values()];
+  const limit = 1.5 * (all.map((s) => s.length).sort((a, b) => a - b)[Math.floor((all.length - 1) / 2)] ?? 0);
+  const wide = all.filter((s) => s.length > limit);
+  return 3 * wide.length > all.length ? { usual: all, wide: [] } : { usual: all.filter((s) => s.length <= limit), wide };
+}
 
 /** Rafters by their numbers, each with the middle of its pieces and their weakest source. */
 export function linesOf(under: Rafter[]): { number: number; at: number; basis: Provenance; planned: boolean; pieces: Rafter[] }[] {
@@ -147,7 +190,7 @@ function rowsOf(under: Rafter[], apart: Span[], [left, right]: P2, [low, high]: 
   });
 }
 
-const bounds = (points: P2[]): [P2, P2] => [
+export const bounds = (points: P2[]): [P2, P2] => [
   [Math.min(...points.map((p) => p[0])), Math.min(...points.map((p) => p[1]))],
   [Math.max(...points.map((p) => p[0])), Math.max(...points.map((p) => p[1]))],
 ];
@@ -162,7 +205,7 @@ function within(ring: P3[], x: number, y: number): boolean {
 }
 
 /** A grid on a side of a roof: to the right along it, and straight up the slope in true length. */
-function slope(ring: P3[]) {
+export function slope(ring: P3[]) {
   const n = [0, 0, 0];
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length];
@@ -186,6 +229,11 @@ function slope(ring: P3[]) {
   return {
     up, along, slant,
     of: (p: P3): P2 => [p[0] * along[0] + p[1] * along[1], (p[0] * up[0] + p[1] * up[1]) * slant],
+    /** A place of the grid, a true distance below the covering. */
+    at: ([a, b]: P2, deep: number): P3 => {
+      const [x, y] = [0, 1].map((k) => a * along[k] + (b / slant) * up[k]);
+      return [x, y, middle[2] + ga * (x - middle[0]) + gb * (y - middle[1]) - deep * slant];
+    },
     top: (x: number, y: number) => middle[2] + ga * (x - middle[0]) + gb * (y - middle[1]),
   };
 }

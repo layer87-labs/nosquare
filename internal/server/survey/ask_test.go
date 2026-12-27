@@ -36,6 +36,7 @@ var cases = map[string][]string{
 	ToolHeat: {`{}`, `{"typical":"wall"}`, `{"try":[{"kind":"windows","objects":["window/A"],"u":0.9},{"kind":"outside_wall","objects":["wall/A/outside"],"thickness":140,"conductivity":0.035}]}`,
 		`{"try":[{"kind":"floor_on_top","objects":["r-living/floor"],"thickness":40,"conductivity":0.04},{"kind":"ceiling_below","objects":["r-kitchen/ceiling"],"thickness":60,"conductivity":0.04}]}`,
 		`{"try":[{"kind":"top_ceiling","objects":["r-kitchen/ceiling"],"thickness":160,"conductivity":0.04,"rafter_share":0.1,"rafter_conductivity":0.13},{"kind":"cellar_ceiling","objects":["r-living/floor"],"thickness":60,"conductivity":0.04}]}`},
+	ToolShow:  {`{}`, `{"storey":"s-ground","planned":"without"}`, `{"room":"r-living","from":"above"}`, `{"room":"nothing"}`},
 	ToolRadio: {`{}`, `{"storey":"s-ground","band":"wlan_24","at":[2000,2000],"try":[{"storey":"s-ground","x":2000,"y":2000,"height":1000,"bands":[{"band":"wlan_24","power_dbm":20,"gain_dbi":2}],"power_is":"radiated","radio_source":"data sheet"}]}`},
 }
 
@@ -96,9 +97,9 @@ func ends(t *testing.T, p *Pool) {
 	left := ""
 	for range 5000 {
 		p.mu.Lock()
-		left = fmt.Sprint(len(p.account), p.waiting, p.queued, p.fresh, len(p.young), len(p.slots))
+		left = fmt.Sprint(len(p.account), p.waiting, p.queued, p.fresh, len(p.young), len(p.pictures), len(p.slots))
 		p.mu.Unlock()
-		if left == "0 0 0 0 0 0" {
+		if left == "0 0 0 0 0 0 0" {
 			return
 		}
 		time.Sleep(time.Millisecond)
@@ -234,13 +235,19 @@ func sameTogether(t *testing.T, files map[string][]byte) {
 	count := started(t, &l, whole)
 	p := pool(l)
 	var list []Question
+	var pictures []Question // they share a process only with each other
 	for i, name := range shared {
 		for k, args := range cases[name] {
-			list = append(list, question("v1", files, name, args, []string{"en", "de"}[(i+k)%2]))
+			q := question("v1", files, name, args, []string{"en", "de"}[(i+k)%2])
+			if name == ToolShow {
+				pictures = append(pictures, q)
+			} else {
+				list = append(list, q)
+			}
 		}
 	}
 	runs := 0
-	for part := range slices.Chunk(list, 8) {
+	for _, part := range slices.Concat(slices.Collect(slices.Chunk(list, 8)), slices.Collect(slices.Chunk(pictures, picturesTogether))) {
 		for i, got := range together(t, p, "ada", part...) {
 			tool := part[i].Tool
 			want, err := alone.Derive(t.Context(), "ada", Input{Files: files, Tool: &tool})

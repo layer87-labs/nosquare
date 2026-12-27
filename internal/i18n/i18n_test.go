@@ -20,7 +20,7 @@ import (
 
 // position of the format in the arguments of a call
 var calls = map[string]int{"fault.New": 2, "i18n.M": 0, "i18n.T": 1, "a.t": 0, "d.fail": 1, "d.remark": 0,
-	"r.t": 0, "f.t": 0, "f.missing": 0, "f.add": 3, "r.say": 0}
+	"r.t": 0, "f.t": 0, "f.missing": 0, "f.add": 3, "r.say": 0, "s.t": 0, "s.remark": 0, "s.missing": 3, "s.guessed": 3}
 
 // tables whose string values are texts
 var tables = []string{"rules", "grades", "nextAfterError"}
@@ -36,6 +36,8 @@ var words = []string{
 	"no field values, flattened or photographed", "no field values, but ink annotations",
 	"Please say whether the distance goes to the near or the far side of it.",
 	"next:",
+	"What is missing is entered with the layers of the roof.", "%s mm thick (%s)", "thickness not entered", "%s mm wide (%s)", "width not entered",
+	"%s mm from one to the next (%s)", "spacing not entered",
 }
 
 func literal(e ast.Expr) (string, bool) {

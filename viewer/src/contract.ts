@@ -188,6 +188,8 @@ export interface Roof extends Status {
     underside: P3[];
     thickness: Quantity;
     pitch_deg: number;
+    /** Downhill, counter-clockwise from the x axis; null: flat. */
+    azimuth_deg?: number | null;
     area: number;
     material: string | null;
     /** Since 1.7: roof windows in it, on the top surface. */
@@ -289,7 +291,11 @@ export interface SolarField extends Status {
   plane: string;
   /** Of a panel as it lies: along the roof and up the slope. */
   size: P2;
+  /** Between the panels. */
+  gap: number;
   power?: number;
+  /** kWh a year for one kWp here, when somebody has entered it. */
+  yield?: number;
   pitch_deg: number;
   panels: { row: number; column: number; solid: Solid }[];
   props: Props;

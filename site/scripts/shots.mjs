@@ -20,7 +20,7 @@ const SHOTS = [
   { name: 'office-whole', building: 'office', view: '', size: WIDE },
   { name: 'detached-house-card', building: 'detached-house', view: 'layers=plumb:cold_water,plumb:hot_water,plumb:waste_water&mode=xray', size: CARD, zoom: [0.14, 0.1, 0.72, 0.72] },
   { name: 'terraced-house-card', building: 'terraced-house', view: 'cutv=y,5400', size: CARD, zoom: [0.22, 0.1, 0.52, 0.52] },
-  { name: 'office-card', building: 'office', view: 'cutv=y,11500', size: { width: 720, height: 640 }, zoom: [0, 0.01, 1, 0.703] },
+  { name: 'office-card', building: 'office', view: 'scope=house&cutv=y,11500', size: { width: 720, height: 640 }, zoom: [0, 0.01, 1, 0.703] },
   { name: 'viewer', building: 'detached-house', view: 'scope=house&group=water&sel=n-basin-bath', size: { width: 1280, height: 800 }, ui: true },
   { name: 'provenance', building: 'terraced-house', view: 'color=provenance&cover=0&storey=s-ground', size: { width: 1280, height: 720 }, ui: true },
 ];

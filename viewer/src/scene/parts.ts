@@ -8,6 +8,7 @@ import { foundShape, pieces } from './found.ts';
 import { type Entity, inGarden, inRing, type Model } from '../model.ts';
 import { above, type Cover, coverOf, heightOn, onRim, part as partGround, partLine, splits } from '../geometry/cover.ts';
 import { bentRing, closedSides, groundAndStrip, groundBeside, groundEnds, outwards, runsOf, terrainAt } from '../ground.ts';
+import { battensUnder } from '../battens.ts';
 import { raftersUnder } from '../rafters.ts';
 import { GUTTER, hangsOnRoof, RAIN_PIPE } from '../water.ts';
 import type { PartInput, Role } from './batch.ts';
@@ -15,6 +16,7 @@ import { BELOW_FLOOR, Covered } from './covered.ts';
 import { type FixturePart, fixtureParts } from './fixtures.ts';
 import { wallOutline } from './front.ts';
 import { bars, tree } from './garden.ts';
+import { UNDER } from './styles.ts';
 
 /** Tops of cut walls are drawn darker, which makes a storey seen from above read like a plan. */
 export const CUT_SHADE = 0.34;
@@ -41,6 +43,17 @@ export function finishColor(model: Model, surface: Surface, fallback: string): s
 
 /** What a slab is made of, when its floor names it. */
 export const slabMaterial = (model: Model, s: Slab): string | undefined => model.geo.rooms.find((r) => r.id === s.room)?.floor.layers.find((l) => l.function === 'structure')?.material;
+
+/** What is only drawn in addition never keeps the building from opening. */
+function attempt<T>(work: () => T): T | null {
+  try {
+    return work();
+  } catch (error) {
+    console.warn('left out of the 3D view:', error);
+    return null;
+  }
+}
+
 const slabColor = (model: Model, s: Slab): string => {
   const material = slabMaterial(model, s);
   return material ? materialColor(model, material, 'concrete') : 'concrete';
@@ -558,11 +571,14 @@ export function buildParts(model: Model): PartInput[] {
         parts.push({ ...common, color: 'solar', mesh: cross, solids: [], panel, cross: true });
       }
     }
-    const below = raftersUnder(model, f)?.under.flatMap((r) => r.solids) ?? [];
-    if (below.length) {
+    const rafters = attempt(() => raftersUnder(model, f));
+    const laths = rafters && attempt(() => battensUnder(model, f, rafters));
+    const below = { rafters: rafters?.under.flatMap((r) => r.solids), counter: laths?.counter?.solids, battens: laths?.battens?.solids };
+    for (const kind of ['rafters', 'counter', 'battens'] as const) { // the outer ones are drawn over the others
+      if (!below[kind]?.length) continue;
       const mesh = emptyMesh();
-      for (const s of below) pushPrism(mesh, s);
-      parts.push({ ...common, color: 'under', mesh, solids: [], below: true });
+      for (const s of below[kind]) pushPrism(mesh, s);
+      parts.push({ ...common, color: UNDER[kind], mesh, solids: [], below: kind });
     }
     if (!single) parts.push({ ...common, color: 'solar', mesh: glass, cells, solids: f.panels.map((p) => p.solid) });
     parts.push({ ...common, color: 'solar_frame', mesh: frame, edges: f.panels.flatMap((p) => ringEdges(p.solid.top)), dashed: dashedOf(e) });

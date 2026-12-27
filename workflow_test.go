@@ -17,7 +17,7 @@ import (
 )
 
 // A fuzz target or a job that nobody adds to the lists in ci.yml would never run or never count, and neither would a
-// test of the server that no part of its job picks.
+// test of the server or a package that no part of its job picks.
 func TestNothingIsMissingInCI(t *testing.T) {
 	data, err := os.ReadFile(".github/workflows/ci.yml")
 	if err != nil {
@@ -62,13 +62,19 @@ func TestNothingIsMissingInCI(t *testing.T) {
 	}
 
 	// Where a test of the job race runs alone. All other steps leave it out, so it has to be found there and only there.
-	alone := map[string][]string{}
-	for _, each := range workflow.Jobs["race"].Strategy.Matrix.Include {
+	alone, partOf := map[string][]string{}, map[string]int{}
+	var packages []part // of the job race
+	for i, each := range workflow.Jobs["race"].Strategy.Matrix.Include {
+		option, pattern, _ := strings.Cut(each.Pick, " /")
+		if option != "grep -E" && option != "grep -vE" {
+			t.Fatalf("a part of the job race picks its packages with %q", each.Pick)
+		}
+		packages = append(packages, part{option == "grep -E", regexp.MustCompile("/" + pattern)})
 		for _, name := range strings.Split(each.Alone, "|") {
 			if alone[name] != nil {
 				t.Errorf("%s runs alone in two parts of the job race", name)
 			}
-			alone[name] = strings.Fields(each.In)
+			alone[name], partOf[name] = strings.Fields(each.In), i
 		}
 	}
 	timed := map[string]int{}
@@ -107,12 +113,25 @@ func TestNothingIsMissingInCI(t *testing.T) {
 				}
 			}
 		} else {
+			dir := filepath.ToSlash(filepath.Dir(path))
+			in, times := 0, 0
+			for i, p := range packages {
+				if p.pattern.MatchString("/"+dir) == p.runs {
+					in, times = i, times+1
+				}
+			}
+			if times != 1 {
+				t.Errorf("%s runs in %d parts of the job race", dir, times)
+			}
 			for _, m := range body.FindAllStringSubmatch(string(code), -1) {
-				packages, known := alone[m[1]]
+				where, known := alone[m[1]]
 				if known {
 					timed[m[1]]++
-					if dir := "./" + filepath.ToSlash(filepath.Dir(path)); !slices.Contains(packages, dir) {
-						t.Errorf("%s would not run in the job race, because %s is not among %q", m[1], dir, packages)
+					if !slices.Contains(where, "./"+dir) {
+						t.Errorf("%s would not run in the job race, because %s is not among %q", m[1], dir, where)
+					}
+					if partOf[m[1]] != in {
+						t.Errorf("%s runs alone in part %d of the job race and with others in part %d", m[1], partOf[m[1]]+1, in+1)
 					}
 				} else if limited.MatchString(m[0]) {
 					t.Errorf("%s in %s has to be through in time, so the job race has to run it alone", m[1], path)

@@ -301,7 +301,10 @@ func astray(r *arrange.Room, id string, p PieceAt) (x, y, turn string, off bool)
 
 func (j *job) pieceOf(b *building.Building, r *arrange.Room, walls []arrange.Wall, room *survey.Room, p PieceAt, place string, movable func(place, id string) error) (piece furniture.Piece, err error) {
 	c := furniture.Change{Name: strings.TrimSpace(p.Name), Mirror: p.Mirror, Colors: p.Colors, Params: map[string]furniture.Measure{}, Middle: true, Told: true,
-		Origin: furniture.Origin{Source: "survey", By: j.Input.Tool.By, Date: j.Input.Tool.Time[:10]}}
+		Origin: furniture.Origin{Source: "survey", By: j.Input.Tool.By, Date: j.Input.Tool.Time[:10]}, Planned: p.Planned}
+	if wished(b, p.ID, p.Planned) {
+		c.Origin.Source = "statement"
+	}
 	for _, name := range slices.Sorted(maps.Keys(p.Sizes)) {
 		m, err := furniture.ParseMeasure(p.Sizes[name])
 		if err != nil {
@@ -365,7 +368,7 @@ func (j *job) pieceOf(b *building.Building, r *arrange.Room, walls []arrange.Wal
 		c.Above = &m
 	}
 	if !moved { // a place that somebody has measured stays one
-		return furniture.Piece{ID: p.ID, Planned: p.Planned, Change: c}, nil
+		return furniture.Piece{ID: p.ID, Change: c}, nil
 	}
 	wall, along, out, rest := r.Hang(walls, x, y, turn, depth)
 	c.Room = r.ID
@@ -373,5 +376,5 @@ func (j *job) pieceOf(b *building.Building, r *arrange.Room, walls []arrange.Wal
 		return piece, at(err, place)
 	}
 	c.Along, c.Out, c.Turn = &furniture.Measure{Value: along}, &furniture.Measure{Value: out}, &rest
-	return furniture.Piece{ID: p.ID, Template: p.Template, Planned: p.Planned, Change: c}, nil
+	return furniture.Piece{ID: p.ID, Template: p.Template, Change: c}, nil
 }
