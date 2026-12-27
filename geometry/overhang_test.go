@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/internal/plane"
@@ -674,6 +676,14 @@ func TestARoofThroughAStorey(t *testing.T) {
 			}
 		})
 	}
+	for name, c := range map[string]cottage{"new one higher": two(`state: "removed", `, `state: "planned", `), "new one lower": two(`state: "planned", `, `state: "removed", `)} {
+		_, r := c.build(t).Derive()
+		for _, s := range houses.By(t, r.Geometry.Walls, func(x *geometry.Wall) string { return x.ID }, "w-att-3").Solids {
+			if top := s.Top[0][2]; top < 7800 {
+				t.Errorf("a roof is renewed, the %s: the wall that is there ends at %.0f", name, top)
+			}
+		}
+	}
 	past := dormer(func(c *cottage) { // its underside meets that of the main roof at about 2500
 		c.change = func(h *houses.House) {
 			h.Edit("observations/test.jsonl", "2250,5650]", "2850,5770]")
@@ -696,5 +706,38 @@ func TestARoofThroughAStorey(t *testing.T) {
 		if _, r := c.build(t).Derive(); slices.ContainsFunc(r.Report.Skipped, func(s geometry.Skipped) bool { return s.Rule == "roof_through_storey" }) {
 			t.Errorf("%s: a roof goes through a storey", name)
 		}
+	}
+}
+
+// When what closes the roof with the plan cannot be computed, that is said, and the pieces of the house as it is stay.
+func TestClosingsOfThePlanFailAlone(t *testing.T) {
+	b, whole := dormer(func(c *cottage) { c.state = "planned" }).build(t).Derive()
+	roof := func(r *geometry.Result) *geometry.Roof {
+		return houses.By(t, r.Geometry.Roofs, func(x *geometry.Roof) string { return x.ID }, "e-dormer")
+	}
+	if roof(whole).CheeksPlanned == nil {
+		t.Fatal("the plan changes nothing")
+	}
+	derive := func(fails func(n int) bool) (*geometry.Result, int) {
+		n := 0
+		r, err := geometry.Derive(t.Context(), b, geometry.Spoiled(func(k *plane.Kit, rule, id string) {
+			if rule == geometry.ClosingsMissing && id == "e-dormer" {
+				if n++; fails(n) {
+					k.Broken(fault.New(fault.Geometry, id, "spoiled"))
+				}
+			}
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r, n
+	}
+	_, all := derive(func(int) bool { return false })
+	r, _ := derive(func(n int) bool { return n > all/2 })
+	if x := roof(r); !reflect.DeepEqual(x.Cheeks, roof(whole).Cheeks) || x.CheeksPlanned != nil {
+		t.Errorf("%d pieces, %d in the whole house, with the plan %v", len(x.Cheeks), len(roof(whole).Cheeks), x.CheeksPlanned)
+	}
+	if !slices.ContainsFunc(r.Geometry.Broken, func(x *geometry.Broken) bool { return x.ID == "e-dormer" && x.Rule == geometry.ClosingsMissing }) {
+		t.Error("nothing says so")
 	}
 }

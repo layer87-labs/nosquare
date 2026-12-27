@@ -3,6 +3,7 @@ package geometry
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -169,7 +170,13 @@ func (w *work) walls(s *building.Storey) {
 			w.skip(wall.ID, "undetermined", wall.ID)
 			continue
 		}
-		shape := w.wallShape(wall)
+		var shape *wallShape
+		if !w.part(NotComputed, wall.ID, func() { shape = w.wallShape(wall) }) {
+			if w.Err() != nil {
+				return
+			}
+			continue
+		}
 		if shape == nil {
 			w.skip(wall.ID, "wall_impossible", wall.ID)
 			continue
@@ -193,13 +200,16 @@ func (w *work) walls(s *building.Storey) {
 		}
 		leans[wall.ID] = found
 	}
-	junctions := w.junctions(s, shapes)
+	var junctions map[string][]plane.Shape
+	if !w.addition(JunctionsMissing, s.ID, func() { junctions = w.junctions(s, shapes) }) {
+		junctions = nil
+	}
 	for _, shape := range shapes {
 		w.At(shape.wall.ID)
 		if w.Err() != nil {
 			return
 		}
-		w.wall(s, shape, junctions[shape.wall.ID], leans[shape.wall.ID])
+		w.part(NotComputed, shape.wall.ID, func() { w.wall(s, shape, junctions[shape.wall.ID], leans[shape.wall.ID]) })
 	}
 }
 
@@ -373,7 +383,10 @@ func (w *work) endsAt(storey string, state building.State, shape, above plane.Sh
 	// The upper roof is that of a storey above this one, as over the front of a dormer or a wing below the eaves of the house.
 	next, ok := w.storeyBelowRoof(storey, floor, upper.roof)
 	if !ok || upper.plane.Z(shape.Inside()) <= next || w.onlyReachesIn(storey, lower.roof) {
-		w.goesThrough(storey, floor, lower, upper)
+		if w.through == nil {
+			w.through = map[through]bool{}
+		}
+		w.through[through{storey, low, high}] = true
 		return map[int]plane.Shape{high: shape}
 	}
 	if above.Empty() {
@@ -410,8 +423,11 @@ func (w *work) roofPlan(roof string) plane.Shape {
 	if w.roofPlans == nil {
 		w.roofPlans = map[string]plane.Shape{}
 	}
-	w.roofPlans[roof] = w.Union(shapes...)
-	return w.roofPlans[roof]
+	all := w.Union(shapes...)
+	if w.Err() == nil { // what a failure has left is not kept
+		w.roofPlans[roof] = all
+	}
+	return all
 }
 
 // roofOver is a roof and a storey below it.
@@ -432,7 +448,9 @@ func (w *work) storeyBelowRoof(storey string, floor float64, roof string) (float
 		if w.nextBelow == nil {
 			w.nextBelow = map[roofOver]float64{}
 		}
-		w.nextBelow[key] = next
+		if w.Err() == nil {
+			w.nextBelow[key] = next
+		}
 	}
 	return next, !math.IsInf(next, 1)
 }
@@ -446,35 +464,50 @@ func (w *work) onlyReachesIn(storey, roof string) bool {
 		if w.reachesIn == nil {
 			w.reachesIn = map[roofOver]bool{}
 		}
-		w.reachesIn[key] = reaches
+		if w.Err() == nil {
+			w.reachesIn[key] = reaches
+		}
 	}
 	return reaches
 }
 
 func (w *work) thin(shape plane.Shape) bool { return w.Offset(shape, -leansTo/2).Empty() }
 
-type through struct{ storey, lower, upper string }
+// through are two roof planes one over the other, by their number, of which a storey ends at the upper one.
+type through struct {
+	storey    string
+	low, high int
+}
 
-// goesThrough reports a roof that goes on through a storey whose walls end at the roof above it, as below a tower that
+// roofsThrough looks at them once everything stands.
+func (w *work) roofsThrough() {
+	type pair struct{ storey, lower, upper string }
+	seen := map[pair]bool{}
+	for _, x := range slices.SortedFunc(maps.Keys(w.through), func(a, b through) int {
+		return cmp.Or(cmp.Compare(a.storey, b.storey), cmp.Compare(a.low, b.low), cmp.Compare(a.high, b.high))
+	}) {
+		lower, upper := w.undersides[x.low], w.undersides[x.high]
+		if key := (pair{x.storey, lower.roof, upper.roof}); lower.roof != upper.roof && !seen[key] {
+			seen[key] = true
+			if floor, known := w.heights.values[heightVar{level, x.storey}]; known && w.goesThrough(x.storey, floor, lower, upper) {
+				w.skip(lower.roof, "roof_through_storey", x.storey, lower.roof, upper.roof)
+			}
+		}
+	}
+}
+
+// goesThrough finds a roof that goes on through a storey whose walls end at the roof above it, as below a tower that
 // stands in a flat roof. It keeps silent unless that is plain: the lower roof lies below the upper one in all of the
 // storey, and one could stand between them. So a dormer, the eaves above a garage or two shells of a roof are none, and
 // neither is a roof that a planned one takes the place of.
-func (w *work) goesThrough(storey string, floor float64, lower, upper underside) {
+func (w *work) goesThrough(storey string, floor float64, lower, upper underside) bool {
 	const (
 		standing = 2200.0 // mm
 		clear    = 500.0  // mm above the floor, a flat roof is not the one that the storey stands on
 		level    = 0.1    // gradient; no main roof of a dormer is so flat
 	)
-	key := through{storey, lower.roof, upper.roof}
-	if _, known := w.through[key]; known || lower.roof == upper.roof {
-		return
-	}
-	if w.through == nil {
-		w.through = map[through]bool{}
-	}
-	w.through[key] = false
 	if lower.state.Or() != upper.state.Or() || lower.state.Or() == building.Removed {
-		return
+		return false
 	}
 	outline := union(w, w.outlines[storey])
 	var covered []plane.Shape
@@ -497,7 +530,7 @@ func (w *work) goesThrough(storey string, floor float64, lower, upper underside)
 			for _, ring := range common.Rings() {
 				for _, p := range ring {
 					if u.plane.Z(p) < least {
-						return
+						return false
 					}
 					between = max(between, o.plane.Z(p)-u.plane.Z(p))
 				}
@@ -505,11 +538,7 @@ func (w *work) goesThrough(storey string, floor float64, lower, upper underside)
 			covered = append(covered, common)
 		}
 	}
-	if between < standing || !w.thin(w.Difference(outline, w.Union(covered...))) {
-		return
-	}
-	w.through[key] = true
-	w.skip(lower.roof, "roof_through_storey", storey, lower.roof, upper.roof)
+	return between >= standing && w.thin(w.Difference(outline, w.Union(covered...)))
 }
 
 // belowRoof cuts a part of a storey into pieces that end at the underside of the roof or, if lower, at the limit. Where
