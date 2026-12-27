@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/solve"
 )
@@ -235,6 +236,7 @@ func TestOuterWallsMeasuredAsWellLeaveTheRoomsKnown(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			houses.Sound(t, r)
 			result := map[string]bool{}
 			for _, x := range r.Geometry.Rooms {
 				result[x.ID] = x.Area.Determined

@@ -13,6 +13,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/draft"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/registry"
@@ -41,6 +42,7 @@ func courtyard(t *testing.T) *geometry.Geometry {
 	if err != nil {
 		t.Fatal(err)
 	}
+	houses.Sound(t, r)
 	return r.Geometry
 }
 

@@ -108,6 +108,7 @@ func TestEveryKindAtEveryHost(t *testing.T) {
 					t.Errorf("%s: %v", name, err)
 					continue
 				}
+				houses.Sound(t, r)
 				fine[at]++
 				if _, err := check.Run(ctx, b, r, ""); err != nil {
 					t.Errorf("%s: %v", name, err)
