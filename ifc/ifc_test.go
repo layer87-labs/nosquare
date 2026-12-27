@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
 // testdata/check.py reads the files with a foreign program and compares sizes and relations; CI runs it.
@@ -36,7 +38,10 @@ func export(t *testing.T, g *geometry.Geometry, o Options) (string, Count) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return out.String(), count
+	if len(count.Lost) > 0 {
+		t.Errorf("lost: %+v", count.Lost)
+	}
+	return out.String(), count.Count
 }
 
 func TestTextsAreASCII(t *testing.T) {
@@ -218,6 +223,38 @@ func TestBrokenGeometryIsRefused(t *testing.T) {
 		change(g)
 		if _, err := Write(context.Background(), &bytes.Buffer{}, g, Options{}); err == nil {
 			t.Errorf("%s was written", name)
+		}
+	}
+}
+
+// Every operation fails once. The file is there, and says which shape is missing.
+func TestOneShapeThatFailsLeavesTheRestOfTheFile(t *testing.T) {
+	g := load(t, "detached-house")
+	whole, all := export(t, g, Options{})
+	places := 0
+	if _, err := Write(plane.Probed(t.Context(), func() { places++ }), io.Discard, g, Options{}); err != nil || places == 0 {
+		t.Fatal(err, places)
+	}
+	for chosen := 0; chosen < places; chosen += 1 + places/60 {
+		n := 0
+		var out bytes.Buffer
+		w, err := Write(plane.Probed(t.Context(), func() {
+			if n++; n == chosen+1 {
+				panic("a defect")
+			}
+		}), &out, g, Options{Language: "de"})
+		if err != nil {
+			t.Fatalf("operation %d: %v", chosen, err)
+		}
+		if len(w.Lost) != 1 || len(w.Defects) != 1 || w.Lost[0].Reason != "das ist ein Fehler im Programm, bitte melde ihn" {
+			t.Fatalf("operation %d: %+v, %d defects", chosen, w.Lost, len(w.Defects))
+		}
+		if w.Spaces != all.Spaces {
+			t.Errorf("operation %d: %d rooms instead of %d", chosen, w.Spaces, all.Spaces)
+		}
+		file := out.String()
+		if !strings.Contains(file, "Nosquare_Missing") || !strings.Contains(file, "'"+w.Lost[0].ID+"'") || strings.Contains(whole, "Nosquare_Missing") {
+			t.Errorf("operation %d: the file does not name %s", chosen, w.Lost[0].ID)
 		}
 	}
 }
