@@ -540,9 +540,23 @@ func TestAllPanelsOfABuilding(t *testing.T) {
 	if strings.Count(page, "% shade") != 8 || !strings.Contains(page, "less than 1 % shade") {
 		t.Errorf("%d sides with their shade", strings.Count(page, "% shade"))
 	}
-	all, _ := at(ada.connect(true, house).must("read_plan", map[string]any{"building_id": house}), "result.panels_overview").(map[string]any)
+	client := ada.connect(true, house)
+	all, _ := at(client.must("read_plan", map[string]any{"building_id": house}), "result.panels_overview").(map[string]any)
 	if fmt.Sprintf("%v %v %v %v", all["panels"], all["kilowatts"], all["yearly"], all["without_yearly"]) != "42 18.48 10960 14" || len(all["sides"].([]any)) != 8 {
 		t.Errorf("read_plan: %v", all)
+	}
+	// the picture of the house names the fields of all sides
+	_, answer := shown(t, client, map[string]any{"building_id": house})
+	seen := map[any]bool{}
+	for _, x := range at(answer, "result.planned").([]any) {
+		seen[at(x, "id")] = true
+	}
+	for _, side := range all["sides"].([]any) {
+		for _, id := range at(side, "fields").([]any) {
+			if !seen[id] {
+				t.Errorf("show_building does not name %v: %v", id, answer)
+			}
+		}
 	}
 
 	names := map[string]bool{}
