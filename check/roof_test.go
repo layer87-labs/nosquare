@@ -1,6 +1,7 @@
 package check_test
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -161,6 +162,27 @@ func TestLevelBoxWithoutRoom(t *testing.T) {
 				t.Errorf("%v, want %v", got, test.want)
 			}
 		})
+	}
+}
+
+// All corners have a place, so it does not help to measure: they lie on one line.
+func TestASideOfARoofWithoutAnAreaIsNamed(t *testing.T) {
+	h := houses.Open(t, filepath.Join(houses.Root(), "geometry", "testdata", "smaller-attic"))
+	h.Edit("model/elements/roof.yaml", `["p-roof-3-0", "p-roof-6-0", "p-roof-6-4", "p-roof-3-4"]`, `["p-roof-3-0", "p-roof-6-0", "p-roof-0-0"]`)
+	b, r := h.Derive()
+	if len(r.Geometry.Roofs) != 1 || len(r.Geometry.Roofs[0].Planes) != 1 {
+		t.Fatalf("%+v", r.Geometry.Roofs[0].Planes)
+	}
+	found, err := check.Run(t.Context(), b, r, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := map[string]bool{}
+	for _, f := range found {
+		rules[f.Rule] = rules[f.Rule] || slices.Contains(f.Objects, "e-roof")
+	}
+	if !rules["roof_side_without_area"] || rules["undetermined"] {
+		t.Errorf("%v", rules)
 	}
 }
 

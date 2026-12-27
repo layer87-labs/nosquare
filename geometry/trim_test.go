@@ -133,7 +133,7 @@ func TestALevelBoxThatFailsIsNamed(t *testing.T) {
 	b, _ := eavesHouse(t, onRoof(`covering_color: "grey", trim: {front: "wood", below: "level"}`)).Derive()
 	n := 0
 	r, err := geometry.Derive(t.Context(), b, geometry.Spoiled(func(k *plane.Kit, rule, id string) {
-		if rule == geometry.DetailMissing && id == "e-roof" {
+		if rule == geometry.LookMissing && id == "e-roof" {
 			if n++; n == 1 {
 				k.Broken(fault.New(fault.Geometry, id, "spoiled"))
 			}
@@ -156,7 +156,7 @@ func TestALevelBoxThatFailsIsNamed(t *testing.T) {
 	if n != 2 || boxes != 1 || without != 1 || roof.CoveringColor != "grey" || roof.Trim == nil {
 		t.Errorf("%d tried, %d boxes, %d without: %+v", n, boxes, without, roof)
 	}
-	if x := r.Geometry.Broken; len(x) != 1 || x[0].ID != "e-roof" || x[0].Rule != geometry.DetailMissing {
+	if x := r.Geometry.Broken; len(x) != 1 || x[0].ID != "e-roof" || x[0].Rule != geometry.LookMissing || r.Geometry.Incomplete("en") != "" {
 		t.Errorf("%+v", x)
 	}
 }

@@ -51,8 +51,8 @@ func (w *work) roof(e *building.Element) *Roof {
 			slices.Reverse(ring)
 		}
 		ring = ring.Clean()
-		if len(ring) < 3 {
-			w.skip(e.ID, "undetermined", e.ID)
+		if len(ring) < 3 || ring.DoubleArea() < 2*leastSide {
+			w.skip(e.ID, "roof_side_without_area", e.ID) // its points have places, so nothing is missing
 			continue
 		}
 		corners := liftTo(ring, func(at Point2) float64 { return w.freeZ[named[at]] })
@@ -81,9 +81,10 @@ func (w *work) roof(e *building.Element) *Roof {
 }
 
 const (
-	cheek   = 100.0  // mm, thickness of what closes a gap
-	leansTo = 500.0  // mm, a lower roof that ends so near a wall leans against it
-	deepest = 2000.0 // mm, no roof hangs out further in front of a house
+	leastSide = 1000.0 // mm² seen from above; corners on one line leave a little of rounding
+	cheek     = 100.0  // mm, thickness of what closes a gap
+	leansTo   = 500.0  // mm, a lower roof that ends so near a wall leans against it
+	deepest   = 2000.0 // mm, no roof hangs out further in front of a house
 )
 
 // standing is a wall solid as an obstacle.

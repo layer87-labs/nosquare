@@ -89,6 +89,9 @@ func (c *checker) boxes(r *geometry.Roof) {
 		}
 	}
 	for _, x := range [][2]string{{geometry.BoxNoRoom, "roof_box_no_wall"}, {geometry.BoxOpening, "roof_box_opening"}} {
+		if x[0] == geometry.BoxNoRoom && c.g.Incomplete("en") != "" { // the wall may be what could not be computed
+			continue
+		}
 		if n := without[x[0]]; n > 0 {
 			c.add(newFinding(x[1], []string{r.ID}, strconv.Itoa(n)))
 		}

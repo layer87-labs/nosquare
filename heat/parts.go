@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/internal/plane"
@@ -101,8 +102,12 @@ type Envelope struct {
 	Gone []string `json:"gone,omitempty"`
 
 	Total Sum `json:"total"`
-	// Partial: most of the area through which something can go has no figure. The total is then not that of the house.
+	// Partial: most of the area through which something can go has no figure, or whole rooms are not in it. The total is then not
+	// that of the house.
 	Partial bool `json:"partial,omitempty"`
+	// Lacking names whole rooms and storeys that are in no figure, in a sentence that belongs beside each of them. The texts of
+	// Total and of the whole house in Plan name them as well.
+	Lacking string `json:"lacking,omitempty"`
 	// Needs are the temperatures that matter for this house and that nobody has said.
 	Needs []string `json:"needs,omitempty"`
 	Note  string   `json:"note"`
@@ -114,10 +119,16 @@ type Envelope struct {
 
 	known     map[string]bool // everything a person can say something about
 	assumable map[string]bool // walls that count as looking outside unless somebody says something else
+
+	without    []string          // the names in Lacking
+	uncomputed func(string) bool // see Uncomputed
 }
 
 // Known reports whether an object is a part of the house that something can be said about.
 func (e *Envelope) Known(object string) bool { return e.known[object] }
+
+// Uncomputed reports whether an object is in the model and may be missing here only because something could not be computed.
+func (e *Envelope) Uncomputed(object string) bool { return e.uncomputed(object) }
 
 // Assumable reports whether a wall counts as looking outside unless somebody says something else.
 func (e *Envelope) Assumable(object string) bool { return e.assumable[object] }
@@ -136,12 +147,13 @@ func Skin(ctx context.Context, b *building.Building, g *geometry.Geometry, lang 
 type Surface struct {
 	faces []face
 	gaps  []Gap
+	// Defects are the panics that cost a room, for the log.
+	Defects []*fault.Panic
 }
 
 // Cut finds the surface of all rooms.
 func Cut(ctx context.Context, b *building.Building, g *geometry.Geometry) (*Surface, error) {
-	all, gaps, err := faces(ctx, b, g)
-	return &Surface{all, gaps}, err
+	return faces(ctx, b, g)
 }
 
 // Rooms is what can be said without the surface: which rooms are heated.
@@ -262,17 +274,18 @@ func (c *Surface) Skin(b *building.Building, g *geometry.Geometry, lang string) 
 		said.Temperatures = &building.Temperatures{}
 	}
 	e.nameGaps(g, lang)
+	e.lack(b, g, lang)
 	e.lose(said.Temperatures, own)
 	e.group(g, lang)
 	e.plan(values, g, said.Measures, lang)
 	e.sum(lang)
 	for _, r := range said.Rooms {
-		if !rooms[r.Room] {
+		if !rooms[r.Room] && !e.Uncomputed(r.Room) {
 			e.Gone = append(e.Gone, r.Room)
 		}
 	}
 	gone := func(object string) {
-		if !e.known[object] && !slices.Contains(e.Gone, object) {
+		if !e.known[object] && !e.Uncomputed(object) && !slices.Contains(e.Gone, object) {
 			e.Gone = append(e.Gone, object)
 		}
 	}
@@ -300,6 +313,9 @@ func (e *Envelope) nameGaps(g *geometry.Geometry, lang string) {
 	for _, r := range g.Rooms {
 		names[r.ID] = named(r.Named, r.ID, lang)
 	}
+	for _, x := range g.Elements {
+		names[x.ID] = named(x.Named, x.ID, lang)
+	}
 	for i := range e.Gaps {
 		x := &e.Gaps[i]
 		switch x.Name = cmp.Or(names[x.Object], x.Object); x.Why {
@@ -309,10 +325,64 @@ func (e *Envelope) nameGaps(g *geometry.Geometry, lang string) {
 			x.Text = i18n.T(lang, "%s: no room with a known height is recorded there, so it is not in the areas.", x.Name)
 		case "floor":
 			x.Text = i18n.T(lang, "%s: the floor lies higher or lower than the others of its storey. The areas do not show that.", x.Name)
+		case "lost":
+			x.Text = i18n.T(lang, "%s: could not be computed, so it is not in the areas. What lies beside it can count for too much or too little.", x.Name)
+		case "lost_window":
+			x.Text = i18n.T(lang, "%s: could not be computed, so its area counts as roof.", x.Name)
 		default:
 			x.Text = i18n.T(lang, "%s: the shape is not known, so it is not in the areas.", x.Name)
 		}
 	}
+}
+
+// lack finds the whole rooms and storeys that are in no figure. What nobody has measured counts only while it may be heated.
+func (e *Envelope) lack(b *building.Building, g *geometry.Geometry, lang string) {
+	name := func(text string) {
+		if !slices.Contains(e.without, text) {
+			e.without = append(e.without, text)
+		}
+	}
+	lossy := slices.ContainsFunc(g.Broken, func(x *geometry.Broken) bool { return !x.OnlyLook() })
+	for _, x := range e.Gaps {
+		switch x.Why {
+		case "lost":
+			name(x.Name)
+			lossy = true
+		case "lost_window":
+			lossy = true
+		case "room", "elevation", "outline":
+			if slices.ContainsFunc(e.Rooms, func(r Room) bool {
+				return (r.ID == x.Object || r.Storey == x.Object) && (r.Heated == nil || *r.Heated)
+			}) {
+				name(x.Name)
+			}
+		}
+	}
+	for _, x := range g.Broken {
+		if (x.Rule == geometry.NotComputed || x.Rule == geometry.GoneWith) && (b.Room(x.ID) != nil || b.Storey(x.ID) != nil) {
+			name(named(x.Named, x.ID, lang))
+		}
+	}
+	e.uncomputed = func(object string) bool {
+		if !lossy || e.known[object] {
+			return false
+		}
+		id, _, _ := strings.Cut(object, "/") // a floor, a side of a roof or of a storey
+		_, category := b.Kind(id)
+		return category != ""
+	}
+	if len(e.without) > 0 {
+		e.Lacking = i18n.T(lang, "Not in the figures, because it could not be computed or its dimensions are missing: %s.", few(e.without, lang))
+	}
+}
+
+// few names some and counts the others.
+func few(names []string, lang string) string {
+	const most = 4
+	if len(names) > most {
+		names = append(slices.Clone(names[:most-1]), i18n.T(lang, "%d more", len(names)-most+1))
+	}
+	return strings.Join(names, ", ")
 }
 
 func named(n building.Named, id, lang string) string {

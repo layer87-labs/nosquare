@@ -61,7 +61,7 @@ func (w *work) trims() {
 				}
 				one.Trim = one.Over(e.Trim)
 				if one.Below == building.BelowLevel && slices.ContainsFunc(x.Eaves, func(e Eaves) bool { return e.Side == k }) {
-					if !w.addition(DetailMissing, r.ID, func() { one.Box, one.Instead = w.box(r, x, k) }) {
+					if !w.addition(LookMissing, r.ID, func() { one.Box, one.Instead = w.box(r, x, k) }) {
 						one.Box, one.Instead = nil, ""
 					}
 				} else if own < 0 {
@@ -73,6 +73,16 @@ func (w *work) trims() {
 		r.CoveringColor, r.Trim = e.CoveringColor, e.Trim
 		for i, trims := range sides {
 			r.Planes[i].Trims = trims
+		}
+	}
+}
+
+// plain takes the look of the roofs away again, so that nothing half done is left.
+func (w *work) plain() {
+	for _, r := range w.out.Roofs {
+		r.CoveringColor, r.Trim = "", nil
+		for i := range r.Planes {
+			r.Planes[i].Trims = nil
 		}
 	}
 }

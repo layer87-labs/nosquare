@@ -102,6 +102,10 @@ type work struct {
 	sunk       map[string][]underside // by storey, see sunkFloors
 
 	plot *plot // nil without one
+	// plotLost: nobody knows where the points of the plot are, because that step failed. Waiting are the devices and lines
+	// that have no place for that reason alone: nobody has to measure them.
+	plotLost bool
+	waiting  map[string]bool
 
 	objects  map[string]string // what an object looks like -> key of its shape
 	variants map[string]int    // of one template, beyond the first
@@ -132,6 +136,7 @@ func Derive(ctx context.Context, b *building.Building, options Options) (result 
 		rings: map[string]plane.Ring{}, floors: map[string]*plane.Surface{}, ceilings: map[string]*plane.Surface{},
 		outlines: map[string][]plane.Ring{}, voids: map[string]float64{}, leaning: map[string][]leaningFace{},
 		placed: map[string]*position{}, on: map[string][]string{}, spans: map[string][]hole{}, recesses: map[string]*niche{}, slabCuts: map[string][]plane.Shape{}, sunk: map[string][]underside{},
+		waiting: map[string]bool{},
 		objects: map[string]string{}, variants: map[string]int{},
 		out: &Geometry{},
 	}
@@ -423,26 +428,26 @@ func (w *work) sortObservations() {
 
 // assemble builds the parts in the order in which they need each other.
 func (w *work) assemble() error {
-	w.step("outlines of the storeys", w.storeyOutlines)
+	w.step(OutlinesStep, w.storeyOutlines)
 	if err := w.Err(); err != nil {
 		return err
 	}
-	if err := w.sitePoints(); err != nil {
+	if err := w.plotPoints(); err != nil {
 		return err
 	}
 	for _, x := range []struct {
 		name string
 		do   func()
 	}{
-		{"roofs and stairs", w.roofsAndStairs}, {"openings in slabs", w.slabOpenings}, {"", w.storeys}, {"slabs", w.slabs},
-		{"what closes the gaps below roofs", w.closeRoofs}, {"houses and trees around", w.around}, {"cuts of the eaves", w.eavesCuts},
-		{"look of the roofs", w.trims},
+		{RoofsStep, w.roofsAndStairs}, {"openings in slabs", w.slabOpenings}, {"", w.storeys}, {"slabs", w.slabs},
+		{"what closes the gaps below roofs", w.closeRoofs}, {AroundStep, w.around}, {"cuts of the eaves", w.eavesCuts},
+		{looksStep, w.trims},
 		{"objects and timbers", w.elements}, {"plot", w.site}, {linesStep, w.systems}, {"solar panels", w.solar},
 	} {
-		if x.name == "" { // without rooms and walls there is no house, and all else points to them
+		if x.name == "" { // each room, wall and window guards itself; without all of them there is no house, and all else points to them
 			x.do()
-		} else {
-			w.step(x.name, x.do)
+		} else if !w.step(x.name, x.do) && x.name == looksStep {
+			w.plain()
 		}
 		if err := w.Err(); err != nil {
 			return err

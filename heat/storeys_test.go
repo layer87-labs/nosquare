@@ -45,12 +45,12 @@ func TestStoreysBesideEachOther(t *testing.T) {
 	}{{-300, 2.2, 0}, {0, 2.5, 0}, {300, 2.5, 0}, {600, 2.2, 0.3}} {
 		t.Run(fmt.Sprint(x.bottom), func(t *testing.T) {
 			b, g := blocks(t, append([]block{{"garage", x.bottom, 2500, box(10000, 0, 4000, 6000)}}, house...)...)
-			pieces, gaps, err := faces(context.Background(), b, g)
-			if err != nil || len(gaps) > 0 {
-				t.Fatal(err, gaps)
+			cut, err := faces(context.Background(), b, g)
+			if err != nil || len(cut.gaps) > 0 {
+				t.Fatal(err, cut)
 			}
 			open, shared := 0.0, map[string]float64{}
-			for _, f := range pieces {
+			for _, f := range cut.faces {
 				if !f.paired {
 					open += f.area
 					if f.kind == Floor && f.other != Ground {
@@ -87,12 +87,12 @@ func TestStoreyOverAYard(t *testing.T) {
 // has the plan up to that line.
 func TestInnerWallsBelongHalfToEachSide(t *testing.T) {
 	b, r := houses.Example(t, "detached-house").Derive()
-	pieces, _, err := faces(context.Background(), b, r.Geometry)
+	cut, err := faces(context.Background(), b, r.Geometry)
 	if err != nil {
 		t.Fatal(err)
 	}
 	between, floor := 0.0, 0.0
-	for _, f := range pieces {
+	for _, f := range cut.faces {
 		if f.paired && min(f.room, f.beside) == "r-kitchen" && max(f.room, f.beside) == "r-utility" {
 			between += f.area
 		}

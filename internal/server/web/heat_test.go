@@ -5,6 +5,7 @@ import (
 	"html"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -221,6 +222,60 @@ func saved(t *testing.T, p *browser, path string, form url.Values) {
 }
 
 // Windows have a U-value and no insulation. Every way that leads to them is walked once, for windows and for doors.
+// A total without a whole storey is not that of the house: the page says so in its heading and beside the figure. Here nobody
+// knows how high the upper floor lies, so the storey above it has no place.
+func TestHeatWithoutAStoreyIsNotTheWholeHouse(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	plan, err := os.ReadFile("../../../examples/detached-house/observations/plan.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []string
+	for _, row := range strings.Split(string(plan), "\n") {
+		if !strings.Contains(row, `"kind": "level_transfer", "from": "s-ground", "to": "s-upper"`) {
+			rows = append(rows, row)
+		}
+	}
+	made := ada.api("POST", "/buildings?name=row", archive(t, "detached-house", map[string]string{"observations/plan.jsonl": strings.Join(rows, "\n")}), "Content-Type", "application/zip")
+	path := "/buildings/" + field(t, made, "building") + "/heat"
+	page := func(query string) string {
+		t.Helper()
+		a := ada.get(path + query)
+		if a.Status != http.StatusOK {
+			t.Fatalf("%s: %d %s", query, a.Status, a.Body)
+		}
+		return html.UnescapeString(a.Body)
+	}
+	send := func(form url.Values) {
+		t.Helper()
+		form.Set("head", regexp.MustCompile(`name="head" value="([^"]+)"`).FindStringSubmatch(page("?step=rooms"))[1])
+		if a := ada.postForm(path, form); a.Status != http.StatusSeeOther {
+			t.Fatalf("%v: %d %s", form, a.Status, a.Body)
+		}
+	}
+	rooms := url.Values{"do": {"rooms"}}
+	for _, m := range regexp.MustCompile(`name="room" value="([^"]+)"`).FindAllStringSubmatch(page("?step=rooms"), -1) {
+		rooms.Add("room", m[1])
+	}
+	send(rooms)
+	send(url.Values{"do": {"temperatures"}, "inside": {"20"}, "outside": {"-10"}})
+	part := regexp.MustCompile(`\?part=([^"]*wall[^"]*)"`).FindStringSubmatch(page("?step=result"))
+	if part == nil {
+		t.Fatal("no walls")
+	}
+	id, _ := url.QueryUnescape(part[1])
+	send(url.Values{"do": {"value"}, "part": {id}, "u": {"1"}})
+	for _, query := range []string{"?step=result", "?part=" + part[1]} {
+		if got := page(query); !strings.Contains(got, "Not in the figures, because it could not be computed or its dimensions are missing: Attic storey.") {
+			t.Errorf("%s does not say what is missing", query)
+		}
+	}
+	if got := page("?step=result"); !strings.Contains(got, "What is known so far") || strings.Contains(got, "The whole house") || !strings.Contains(got, ", without Attic storey") {
+		t.Errorf("it looks like the whole house: %.3000s", got)
+	}
+}
+
 func TestNewWindowsAndDoors(t *testing.T) {
 	i := start(t)
 	i.publish()

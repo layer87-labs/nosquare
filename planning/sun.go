@@ -90,6 +90,8 @@ type Sunshine struct {
 	// LeftOut names things without which the shade can be followed and with which it is too much, see LeftOutText.
 	LeftOut []string `json:"left_out,omitempty"`
 	Note    string   `json:"note,omitempty"`
+
+	Defects []*fault.Panic `json:"-"` // for the log, see geometry.Result
 }
 
 // FieldSun is the shade on one field.
@@ -136,13 +138,18 @@ func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang s
 	if len(s.Missing) > 0 {
 		return s, nil
 	}
-	s.Note = i18n.T(lang, SunNote)
+	s.Note = strings.TrimSpace(g.Incomplete(lang) + " " + i18n.T(lang, SunNote))
 	for _, x := range around(b, nil, lang) {
+		if g.Lacks(geometry.AroundStep) || slices.ContainsFunc(g.Broken, func(lost *geometry.Broken) bool { return lost.ID == x.ID }) {
+			continue // the note says so: its outline need not cross itself
+		}
 		if !slices.ContainsFunc(g.Around, func(a *geometry.Around) bool { return a.ID == x.ID }) {
 			s.Uncounted = append(s.Uncounted, x.Name)
 		}
 	}
-	bodies, tops := bodiesOf(ctx, g)
+	kit := plane.NewKit(ctx)
+	bodies, tops := bodiesOf(kit, g)
+	s.Defects = kit.Defects
 	// What stands in the open can have any number of parts. When it is too much, it is left out and named, so that roofs,
 	// chimneys and trees still count. Each of the two tries may take the whole effort: with less for the first one, things
 	// would be left out that can be followed.
@@ -331,8 +338,7 @@ type top struct {
 }
 
 // bodiesOf is everything that can throw a shadow on a roof.
-func bodiesOf(ctx context.Context, g *geometry.Geometry) (bodies []solar.Body, tops []top) {
-	kit := plane.NewKit(ctx)
+func bodiesOf(kit *plane.Kit, g *geometry.Geometry) (bodies []solar.Body, tops []top) {
 	put := func(on geometry.OnRoof, id string, solids ...geometry.Solid) {
 		for _, s := range solids {
 			if body, high := bodyOf(kit, s); len(body.Triangles) > 0 {
@@ -411,7 +417,13 @@ func bodyOf(kit *plane.Kit, s geometry.Solid) (solar.Body, float64) {
 	if n == 4 {
 		parts = append(parts, [3]int{0, 2, 3})
 	} else if n > 4 {
-		parts, _ = kit.Ends(s.Bottom, s.Top) // not exact is more shade, never less
+		// Not exact is more shade, never less, and so is the fan: every place inside a ring lies in one of its triangles.
+		if err := kit.Try(func() { parts, _ = kit.Ends(s.Bottom, s.Top) }); err != nil {
+			parts = nil
+			for i := 1; i+1 < n; i++ {
+				parts = append(parts, [3]int{0, i, i + 1})
+			}
+		}
 	}
 	tri := func(a, b, c geometry.Point3) {
 		body.Triangles = append(body.Triangles, [3]solar.Vector{solar.Vector(a), solar.Vector(b), solar.Vector(c)})

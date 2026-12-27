@@ -116,6 +116,7 @@ func houseWithParts(t *testing.T) *houses.House {
   - {id: "e-outside", type: "core:step", object: "steps", at: "p-cherry"}
 `)
 	h.Edit("model/storeys/ground.yaml", "    type: \"core:door\"\n", "    type: \"core:door\"\n    props: {core.door_glass: \"full\"}\n")
+	h.Edit("model/elements/roof.yaml", "    type: \"core:roof\"\n", "    type: \"core:roof\"\n    covering_color: \"grey\"\n    trim: {below: \"level\"}\n")
 	h.Add(slices.Concat(measured("e-steps", nil), measured("e-split", nil))...)
 	return h
 }
@@ -179,8 +180,12 @@ func eachFails(t *testing.T, b *building.Building, rules ...string) map[string][
 				if len(g.Broken) == 0 || !slices.ContainsFunc(g.Broken, func(x *geometry.Broken) bool { return x.ID == id && x.Rule == rule && x.Reason != "" }) {
 					t.Fatalf("does not say what is missing: %+v", g.Broken)
 				}
-				if g.Version != "1.10" {
-					t.Errorf("format %s", g.Version)
+				want := "1.10"
+				if slices.ContainsFunc(g.Roofs, func(x *geometry.Roof) bool { return x.CoveringColor != "" }) {
+					want = "1.11"
+				}
+				if g.Version != want {
+					t.Errorf("format %s, want %s", g.Version, want)
 				}
 				for name, n := range count(whole) {
 					if lost := n - count(g)[name]; lost > 0 && (rule != geometry.NotComputed || lost > 1 && !strings.HasPrefix(id, "e-main") && id != "e-roof") {
@@ -446,8 +451,16 @@ func TestABuildingOpensWithoutOneOfItsSteps(t *testing.T) {
 				steps = append(steps, name)
 			}
 		}))
-		if err != nil || len(steps) != 12 {
+		if err != nil || len(steps) != 13 {
 			t.Fatalf("%d steps, %v", len(steps), err)
+		}
+		findings, err := check.Run(t.Context(), b, r, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := map[string]bool{}
+		for _, f := range findings {
+			before[f.Rule+strings.Join(f.Objects, " ")] = true
 		}
 		whole, _ := idsAndTexts(t, r.Geometry)
 		for _, name := range steps {
@@ -474,12 +487,31 @@ func TestABuildingOpensWithoutOneOfItsSteps(t *testing.T) {
 				if !slices.ContainsFunc(findings, func(f check.Finding) bool { return f.Rule == geometry.StepLost && strings.Contains(f.Message, name) }) {
 					t.Error("check says nothing")
 				}
+				for _, f := range findings { // nobody has to measure again, or to look for a contradiction, because the program failed
+					if (f.Rule == "position_missing" || f.Rule == "undetermined" || f.Class == check.Contradiction || strings.HasPrefix(f.Rule, "roof_box_")) && !before[f.Rule+strings.Join(f.Objects, " ")] {
+						t.Errorf("blames what was recorded: %s %v %s", f.Rule, f.Objects, f.Message)
+					}
+				}
 				if _, err := quantity.Of(b, r, quantity.Selection{}, "en"); err != nil {
 					t.Error(err)
+				}
+				if look := name == "look of the roofs"; look != (r.Geometry.Incomplete("en") == "") {
+					t.Errorf("drawings and estimates say %q", r.Geometry.Incomplete("en"))
+				} else if look {
+					for _, x := range r.Geometry.Roofs {
+						if x.CoveringColor != "" || x.Trim != nil || slices.ContainsFunc(x.Planes, func(p geometry.RoofPlane) bool { return len(p.Trims) > 0 }) {
+							t.Errorf("half of the look is left: %+v", x)
+						}
+					}
 				}
 				r.Geometry.Broken = nil
 				here, texts := idsAndTexts(t, r.Geometry)
 				for id := range whole {
+					// A system names its source and its switches also when nobody knows where they stand. The disciplines of
+					// types are words, and some are the ids of layers as well.
+					if name == "points of the plot" && (strings.HasPrefix(texts[id], ".systems ") || strings.HasPrefix(texts[id], ".types.")) {
+						continue
+					}
 					// a trench goes on naming what lies in it: somebody may dig there
 					if !here[id] && texts[id] != "" && !strings.HasPrefix(texts[id], ".site plot-garden.trenches ") {
 						t.Errorf("%s points to %s, which is gone", texts[id], id)
@@ -496,9 +528,7 @@ var everyPlace = 1
 // Whatever the program computes with outlines can fail, at every place where it does so, also by a defect of the program.
 // The building opens each time, everything that is missing is named, and nothing points to something that is not there.
 func TestABuildingOpensWhereverSomethingFails(t *testing.T) {
-	h := houseWithParts(t)
-	h.Edit("model/elements/roof.yaml", "    type: \"core:roof\"\n", "    type: \"core:roof\"\n    trim: {below: \"level\"}\n")
-	builtIn, _ := h.Derive()
+	builtIn, _ := houseWithParts(t).Derive()
 	sagging, _ := houses.Example(t, "terraced-house").Derive() // with a floor that lies lower than its storey
 	known := map[string]bool{}                                 // places that the house before has been through are not tried again
 	for i, b := range []*building.Building{invented(t, 39), builtIn, sagging} {

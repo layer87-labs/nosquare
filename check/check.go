@@ -74,6 +74,10 @@ type Finding struct {
 	Message  string   `json:"message"`
 	Place    *Place   `json:"-"` // where a planned line meets another one
 
+	// Defect is the panic that stopped a part of the check, for the log and for tests: what it was about can be content
+	// of the building.
+	Defect *fault.Panic `json:"-"`
+
 	text i18n.Text
 }
 
@@ -146,7 +150,8 @@ var rules = map[string]struct {
 	geometry.WholeIncomplete:     {Undetermined, "something that follows from the whole building could not be computed: its extent, which ground it stands on, where lines cross outside, or what has no place yet. Everything else is as it should be. Report this: %s"},
 	geometry.StepLost:            {Undetermined, "a step could not be computed. All or a part of this is missing in the 3D view, the drawings and the quantities: %s. Report this: %s"},
 	geometry.GoneWith:            {Undetermined, "belongs to %s, which could not be computed. So it is missing too in the 3D view and the drawings, and the quantities do not count it"},
-	geometry.DetailMissing:       {Undetermined, "a detail of it could not be computed and is not shown: the glass of a door, the level box below an eaves, or what is said about steps and the measures nobody entered. The rest is as it should be. Look at its dimensions; if they are right, report this: %s"},
+	geometry.DetailMissing:       {Undetermined, "a detail of it could not be computed and is not shown: the glass of a door, or what is said about steps and the measures nobody entered. The rest is as it should be. Look at its dimensions; if they are right, report this: %s"},
+	geometry.LookMissing:         {Undetermined, "its look is not complete: the level box below an eaves could not be computed, so the underside follows the slope there. Only the 3D view is concerned. Look at the points of the roof; if they are right, report this: %s"},
 	geometry.ShapeSimplified:     {Undetermined, "its shape could not be taken apart, so solar panels keep clear of more than it takes up. The rest is as it should be. Look at its points and dimensions; if they are right, report this: %s"},
 	"not_checked":                {Undetermined, "the check of the %s stopped here, so something may be overlooked. All other findings stand. Look at the points and dimensions of this object; if they are right, report this: %s"},
 	"wall_gap":                   {Anomaly, "part of the storey belongs to no room and no wall"},
@@ -174,6 +179,7 @@ var rules = map[string]struct {
 	"terrain_too_detailed":       {Undetermined, "has too many points for a surface; the terrain is left out"},
 	"spaces_impossible":          {Undetermined, "has no parking spaces: a row needs an outline of four points and a whole number of spaces from 1 to 200"},
 	"steps_impossible":           {Undetermined, "has no steps: they need an outline of four points that begins with the lower edge, and a whole number from 1 to 100"},
+	"roof_side_without_area":     {Contradiction, "a side of this roof has no area seen from above, because its corners lie on one line. It is not shown: a corner is wrong, or one is missing"},
 	"area_impossible":            {Contradiction, "its outline crosses itself: a measurement or the order of the points is wrong"},
 	"boundary_impossible":        {Contradiction, "the boundary crosses itself: a measurement or the order of the points is wrong"},
 	"reference_not_convertible":  {Undetermined, "raw dimension cannot be converted: plaster thickness is unknown"},
@@ -242,8 +248,10 @@ type checker struct {
 	points map[string]pointAt // determined ones, on demand
 	levels map[string]int     // of what a line runs between, see levels
 	found  []Finding
-	lids   map[lidKey]*lid // on demand
-	work   int             // spent on comparing bodies, see maxWork
+	// defects counts the findings with one, see plane.MostDefects.
+	defects int
+	lids    map[lidKey]*lid // on demand
+	work    int             // spent on comparing bodies, see maxWork
 
 	floating *geometry.Floating // on demand
 	sheet    *survey.Catalogue  // on demand, for the numbers of corners
@@ -298,12 +306,16 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 
 // unfinished says that a part of the check stopped. What it found until then stands, and so does everything else.
 func (c *checker) unfinished(part string, err error) {
-	object, reason := c.b.Info.ID, err.Error()
+	object, reason := c.b.Info.ID, i18n.M("%s", err.Error())
 	if known := new(fault.Error); errors.As(err, &known) {
-		object, reason = cmp.Or(known.Place, object), known.Message
+		object, reason = cmp.Or(known.Place, object), known.Text()
 	}
 	f := newFinding("not_checked", []string{object}, i18n.M(part), reason)
 	f.ID += "-" + strings.ReplaceAll(part, " ", "-")
+	if defect := new(fault.Panic); errors.As(err, &defect) && c.defects < plane.MostDefects { // each holds a stack
+		f.Defect = defect
+		c.defects++
+	}
 	c.add(f)
 }
 
@@ -324,12 +336,12 @@ func (c *checker) measurements(ctx context.Context) {
 			continue
 		}
 		if x.Step != "" {
-			f := newFinding(x.Rule, []string{x.ID}, i18n.M(x.Step), x.Reason)
+			f := newFinding(x.Rule, []string{x.ID}, i18n.M(x.Step), x.Said())
 			f.ID += "-" + strings.ReplaceAll(x.Step, " ", "-")
 			c.add(f)
 			continue
 		}
-		c.add(newFinding(x.Rule, []string{x.ID}, x.Reason))
+		c.add(newFinding(x.Rule, []string{x.ID}, x.Said()))
 	}
 	rows := byID(c.b.Rows())
 	unitOf := func(id string) string {
