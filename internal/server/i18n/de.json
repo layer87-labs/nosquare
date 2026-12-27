@@ -540,6 +540,7 @@
   "dig.surface": "reicht bis an die Oberfläche",
   "dig.not_measured": "Tiefe nicht vor Ort gemessen, aus einem Plan oder angenommen",
   "dig.not_certain": "Lage nicht sicher",
+  "dig.rises": "führt hier hoch zu einem Gerät und liegt auf dem Weg dorthin weniger tief",
   "dig.behind_step": "dazwischen liegt eine Mauer oder Böschung: Die Tiefe zählt vom Boden über der Leitung, nicht von hier",
   "dig.not_there": "noch nicht gebaut, nur geplant",
   "found.title": "Gefundene Leitungen",

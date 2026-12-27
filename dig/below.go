@@ -350,6 +350,20 @@ func (r *reach) run(line []geometry.Point3, ground []*geometry.Ground) {
 			continue
 		}
 		r.any, r.uncertain, r.x.Sigma = true, r.uncertain || uncertain, max(r.x.Sigma, sigma)
+		if size < 1 { // straight up or down: the ends have a depth, but on the way to a device nobody knows it
+			for k := i - 1; k <= i; k++ {
+				if end := ground[k]; end != nil && k > last {
+					if last < 0 || ground[last] != end { // one point alone stands there twice
+						r.points = append(r.points, r.u.spot(end, end, 0, line[k].Plan()))
+					}
+					last = k
+				}
+			}
+			if p == nil || q == nil {
+				r.way = append(r.way, r.u.spot(p, q, 0, a))
+			}
+			continue
+		}
 		at := []float64{t}
 		for _, s := range spans {
 			r.length += size * (s[1] - s[0])
@@ -364,7 +378,7 @@ func (r *reach) run(line []geometry.Point3, ground []*geometry.Ground) {
 		whys := map[string]bool{}
 		for _, t := range slices.Compact(at) {
 			k, end := -1, ground[i-1]
-			if t*size < 1 && (size >= 1 || end != nil) {
+			if t*size < 1 {
 				k = i - 1
 			} else if (1-t)*size < 1 {
 				k, end = i, ground[i]
@@ -380,7 +394,7 @@ func (r *reach) run(line []geometry.Point3, ground []*geometry.Ground) {
 				r.way, whys[spot.Unknown] = append(r.way, spot), true
 			}
 		}
-		if size >= 1 && p != nil && q != nil && p.StepAfter && !whys[unevenWay] { // both ends say nothing about it
+		if p != nil && q != nil && p.StepAfter && !whys[unevenWay] { // both ends say nothing about it
 			r.way = append(r.way, r.u.spot(p, q, 0.5, a.Add(0.5, way)))
 		}
 	}

@@ -156,3 +156,39 @@ func TestBesideTheOutlineCountsTwiceTheUncertainty(t *testing.T) {
 		}
 	}
 }
+
+func TestAPointWithTwoPlacesNamesFoundLinesAndTrenches(t *testing.T) {
+	spots := func(ids ...string) (line []geometry.Point3, ground []*geometry.Ground) {
+		for i, id := range ids {
+			line, ground = append(line, geometry.Point3{20000, 1000 * float64(i), 0}), append(ground, at(id, 600))
+		}
+		return line, ground
+	}
+	g := &geometry.Geometry{Site: &geometry.Site{}}
+	line, ground := spots("p-1", "p-2")
+	other, sure := spots("p-3")
+	g.Site.Found = []geometry.FoundLine{{ID: "found-1", Kind: "cable", Spots: line, Ground: ground}, {ID: "found-2", Kind: "pipe", Spots: other, Ground: sure}}
+	g.Site.Trenches = []*geometry.Trench{{SiteItem: geometry.SiteItem{ID: "e-ditch", State: building.Existing}, Line: line, Ground: ground}, {SiteItem: geometry.SiteItem{ID: "e-gone", State: building.Removed}, Line: line, Ground: ground}}
+	answer := At(g, Place{}, Within, nil)
+	answer.Beside(g, map[string]bool{"p-2": true})
+	if x := answer.Elsewhere; len(x) != 2 || x[0].ID != "found-1" || x[0].Kind != Found || x[1].ID != "e-ditch" || len(x[0].Missing) != 1 || x[0].Missing[0].ID != "p-2" {
+		t.Errorf("%+v", x)
+	}
+	near := At(g, Place{At: plane.P2{20000, 0}}, Within, nil)
+	near.Beside(g, map[string]bool{"p-2": true})
+	if slices.ContainsFunc(near.Elsewhere, func(x geometry.Unplaced) bool { return x.ID == "found-1" }) {
+		t.Error("it is listed here already")
+	}
+}
+
+// Straight down between two known points: both depths count, and a single spot is listed once.
+func TestALineStraightDownHasBothDepths(t *testing.T) {
+	x := one(t, with([]geometry.Point3{{2000, 2000, -100}, {2000, 2000, -900}}, at("p-1", 900), at("p-2", 100)))
+	if len(x.Points) != 2 || *x.Points[0].Depth != 900 || *x.Points[1].Depth != 100 {
+		t.Errorf("%+v", x)
+	}
+	g := &geometry.Geometry{Site: &geometry.Site{Found: []geometry.FoundLine{{ID: "found-1", Kind: "cable", Spots: []geometry.Point3{{2000, 2000, 0}}, Ground: []*geometry.Ground{at("p-1", 600)}}}}}
+	if x := one(t, g); len(x.Points) != 1 {
+		t.Errorf("%+v", x)
+	}
+}

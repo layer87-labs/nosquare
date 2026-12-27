@@ -130,6 +130,12 @@ func TestEveryOrderOfWhatCoversTheGround(t *testing.T) {
 	}
 	states := []building.State{building.Existing, building.Planned, building.Removed}
 	there := func(s building.State) bool { return s == building.Existing }
+	typed := func(kind string) string {
+		if kind == "terrace_roof" {
+			return geometry.TerraceRoofType
+		}
+		return "site:" + kind
+	}
 	name := func(kind string) string {
 		if kind == "drive" {
 			return "e-drive"
@@ -141,7 +147,7 @@ func TestEveryOrderOfWhatCoversTheGround(t *testing.T) {
 			state := [3]building.State{states[n%3], states[n/3%3], states[n/9]}
 			text := ""
 			for i, kind := range order {
-				text += "\n" + `  - {id: "` + name(kind) + `", type: "site:` + kind + `", state: "` + string(state[i]) + `", outline: [` + outlines[kind] + `]}`
+				text += "\n" + `  - {id: "` + name(kind) + `", type: "` + typed(kind) + `", state: "` + string(state[i]) + `", outline: [` + outlines[kind] + `]}`
 			}
 			h := houses.Slope(t)
 			h.Edit("model/plot.yaml", old, old+text)
@@ -232,6 +238,43 @@ func TestAShedBelowASurfaceIsInTheFile(t *testing.T) {
 		has := slices.ContainsFunc(r.Geometry.Site.Objects, func(x *geometry.SiteObject) bool { return x.AreasBelow != nil })
 		if has != c.want || (r.Geometry.Version == "1.11") != c.want {
 			t.Errorf("%s: %v, format %s", name, has, r.Geometry.Version)
+		}
+	}
+}
+
+// The ground ends at the boundary, or without one at the outline of what is recorded; the strip around that belongs to nothing.
+func TestOnlyKnownGroundIsCovered(t *testing.T) {
+	for name, from := range map[string]string{"with a boundary": "", "without one": ", boundary: [p-s1, p-s2, p-s3, p-s4]"} {
+		h := houses.Slope(t)
+		if from != "" {
+			h.Edit("model/plot.yaml", from, "")
+		}
+		_, r := h.Derive()
+		k := plane.NewKit(t.Context())
+		square := k.Sound(plane.Ring{{5700, -9000}, {7700, -9000}, {7700, -5000}, {5700, -5000}}) // up to 2 m beyond the plot
+		sum := 0.0
+		for _, f := range r.Geometry.Today(k).OnTerrain(square) {
+			sum += plane.PlanRing(f).SquareMetres()
+		}
+		if (from != "") != (r.Geometry.Site.Terrain.Outline != nil) || math.Abs(sum-4) > 0.05 || k.Err() != nil {
+			t.Errorf("%s: %v m², not 4", name, sum)
+		}
+	}
+}
+
+// A roof on posts takes nothing off a terrace that is planned below it, a shed does.
+func TestARoofOverATerraceTakesNothingOff(t *testing.T) {
+	const old = `  - {id: "e-drive", type: "site:driveway", outline: [p-e1, p-e2, p-e3, p-e4], name: "Driveway"}`
+	for kind, want := range map[string]float64{"core:terrace_roof": 33.6, "site:outbuilding": 16.8} {
+		for _, state := range []string{"existing", "planned"} {
+			h := houses.Slope(t)
+			h.Edit("model/plot.yaml", old, old+"\n"+`  - {id: "e-new", type: "site:terrace", state: "planned", outline: [p-e1, p-e2, p-e3, p-e4]}`+"\n"+`  - {id: "e-over", type: "`+kind+`", state: "`+state+`", outline: [p-e1, p-e2, p-e3]}`)
+			_, r := h.Derive()
+			a := houses.By(t, r.Geometry.Site.Areas, func(a *geometry.SiteArea) string { return a.ID }, "e-new")
+			today := r.Geometry.Today(plane.NewKit(t.Context()))
+			if extent, area := today.Extent(a).Area()/1e6, *today.Area(a); math.Abs(extent-want) > 0.1 || math.Abs(area-want) > 0.1 {
+				t.Errorf("%s, %s: %v m² and %v m², not %v", kind, state, extent, area, want)
+			}
 		}
 	}
 }

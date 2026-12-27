@@ -27,7 +27,7 @@ const (
 const (
 	NoEarth  = "How much earth goes and comes needs the height of the ground at three places or more, in the surface or within 5 m of it and not all in one line."
 	noGround = "The ground is only known up to the boundary of the plot, and beyond it where its height is recorded at every corner. The m³ of earth leave out the rest."
-	noPlot   = "The ground is only known between the points that are recorded. The m³ of earth leave out the rest."
+	noPlot   = "Nobody has recorded the boundary of the plot, so the ground is only known between the places where its height is recorded. The m³ of earth leave out the rest."
 )
 
 // Works are the heights and amounts of a planned surface. Lengths are mm.
@@ -101,7 +101,7 @@ func WorksOf(ctx context.Context, b *building.Building, g *geometry.Geometry, a 
 	ring := plane.PlanRing(a.Ring)
 	known := w.heights(g, ring) && g.Site.Terrain.Determined
 	paved := pavements(g, a, points)
-	edge := g.Site.Edge()
+	edge := knownGround(g)
 	told := func(p plane.P2) bool { // whether the ground at a place without a height of its own can be told
 		return known && (len(edge) > 2 && onRing(edge, p) || slices.ContainsFunc(paved, func(x pavement) bool { return onRing(plane.PlanRing(x.area.Ring), p) }))
 	}
@@ -228,15 +228,28 @@ func (w *Works) heights(g *geometry.Geometry, ring plane.Ring) bool {
 
 // beyond says for how much of the known ground no height lies on the other side.
 func (w *Works) beyond(k *plane.Kit, g *geometry.Geometry, whole plane.Shape) {
-	var known []plane.P2
-	for _, p := range g.Points {
-		if p.Ground != nil && p.X != nil && p.Y != nil {
-			known = append(known, plane.P2{*p.X, *p.Y})
-		}
-	}
-	if out := k.Difference(whole, plane.Hull(known...)).Area() / 1e6; out >= leastPiece {
+	if out := k.Difference(whole, plane.Hull(recorded(g)...)).Area() / 1e6; out >= leastPiece {
 		w.Outside = plane.Round(out, 2)
 	}
+}
+
+// recorded are the places where somebody has recorded the height of the ground.
+func recorded(g *geometry.Geometry) (at []plane.P2) {
+	for _, p := range g.Points {
+		if p.Ground != nil && p.X != nil && p.Y != nil {
+			at = append(at, plane.P2{*p.X, *p.Y})
+		}
+	}
+	return at
+}
+
+// knownGround is how far the ground is known: to the boundary, or without one between the recorded heights. The corners of
+// what is planned tell nothing about it.
+func knownGround(g *geometry.Geometry) plane.Ring {
+	if g.Site.Boundary != nil {
+		return plane.PlanRing(g.Site.Boundary.Ring)
+	}
+	return plane.Hull(recorded(g)...).Outline()
 }
 
 // alsoPlanned are the other planned surfaces on the ground of one.
@@ -308,11 +321,11 @@ func groundBelow(k *plane.Kit, today *geometry.Today, g *geometry.Geometry, whol
 		}
 		rest = k.Difference(rest, shape)
 	}
-	found = append(found, today.OnTerrain(rest)...)
-	edge := g.Site.Edge()
+	edge := knownGround(g)
 	if len(edge) < 3 {
 		return found
 	}
+	found = append(found, today.OnTerrain(k.Intersection(rest, k.Sound(edge)))...)
 	terrain := plane.NewSurface(g.Site.Terrain.Facets)
 	height := func(p plane.P2) (float64, bool) {
 		for _, x := range g.Points {

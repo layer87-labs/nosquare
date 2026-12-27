@@ -602,7 +602,7 @@ func TestADepthAtTheOnlyKnownPointCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	x := houses.By(t, list, func(x InTheWay) string { return x.ID }, "g-u")
-	if len(x.Points) != 1 || x.Points[0].Depth == nil || *x.Points[0].Depth != 150 || x.Points[0].Source != observation.Survey || x.Layers != dig.Yes || len(x.Missing) != 1 {
+	if len(x.Points) != 2 || x.Points[0].Depth == nil || *x.Points[0].Depth != 150 || x.Points[0].Source != observation.Survey || x.Layers != dig.Yes || len(x.Missing) != 1 {
 		t.Errorf("%+v", x)
 	}
 }
@@ -759,5 +759,170 @@ func TestTheHeightASurfaceStartsFromCounts(t *testing.T) {
 		if x := houses.By(t, list, func(x InTheWay) string { return x.ID }, "g-u"); x.Layers != c.want {
 			t.Errorf("%s: %+v", name, x)
 		}
+	}
+}
+
+// A cable lies deep enough at both ends, but there it comes up to a box and to a lamp, through the layers.
+func TestALineThatComesUpToADeviceIsNotCleared(t *testing.T) {
+	deepAt := func(west, east [2]float64) []houses.Row {
+		return []houses.Row{ground("p-u1", -560, 3, "survey"), ground("p-u2", -300, 3, "survey"), deep("g-u", 1200, 10, "survey"), layers(450)}
+	}
+	from, to := [2]float64{7000, -5000}, [2]float64{7000, 1000}
+	_, x := withCable(t, falling, "", from, to, deepAt(from, to)...)
+	depths, reasons := 0, 0
+	for _, p := range x.Points {
+		if p.Depth != nil && *p.Depth == 1200 && p.At != "" {
+			depths++
+		}
+		if p.Unknown != "" && p.Layers == dig.Unsaid && p.Place != nil {
+			reasons++
+		}
+	}
+	if x.Layers != dig.Unsaid || depths != 2 || reasons != 2 {
+		t.Errorf("both ends in the outline: %+v", x)
+	}
+	from, to = [2]float64{5000, -5000}, [2]float64{9300, -5000}
+	if _, x = withCable(t, falling, "", from, to, deepAt(from, to)...); x.Layers != dig.No {
+		t.Errorf("both devices stand outside: %+v", x)
+	}
+}
+
+// Whenever a line enters the space of the layers inside the outline, wherever it rises, the answer is not no.
+func TestANoIsNeverFalse(t *testing.T) {
+	random := rand.New(rand.NewPCG(286, 3))
+	cleared, enters := 0, 0
+	for garden := range 12 {
+		h := houses.Slope(t)
+		points, nodes, lines := "points:\n", "", ""
+		rows := []houses.Row{layers(450)}
+		for i := range 8 {
+			var ids []string
+			across := i%2 == 0 // from one side to the other, with both devices outside
+			for k := range 3 {
+				x := 4500 + 5500*random.Float64()
+				if across {
+					x = []float64{4600, 7300, 9300}[k] + 600*random.Float64()
+				}
+				id := fmt.Sprintf("p-v%d-%d", i, k)
+				ids = append(ids, id)
+				points += fmt.Sprintf("  - {id: %q, kind: \"site\"}\n", id)
+				y := -6900 + 10000*random.Float64() // the ground is as even as at the corners
+				rows = append(rows, place(id, [2]float64{math.Round(x), math.Round(y)}, 5),
+					ground(id, math.Round(-180-440*(3500-y)/10500-20*(x-5700)/3200), 3, "survey"), deep(fmt.Sprintf("g-%d/%s", i, id), math.Round(400+1300*random.Float64()), 5, "survey"))
+			}
+			nodes += fmt.Sprintf("  - {id: \"n-a%d\", type: \"elec:junction_box\", placement: {host: {point: %q}}, ports: [{id: \"out\", role: \"out\"}]}\n", i, ids[0])
+			nodes += fmt.Sprintf("  - {id: \"n-z%d\", type: \"elec:light\", placement: {host: {point: %q}}, ports: [{id: \"in\", role: \"in\"}]}\n", i, ids[2])
+			lines += fmt.Sprintf("  - {id: \"g-%d\", type: \"elec:cable\", from: \"n-a%d/out\", to: \"n-z%d/in\", route: [{via: %q}]}\n", i, i, i, ids[1])
+		}
+		h.Edit("model/plot.yaml", "points:\n", points)
+		h.Edit("model/plot.yaml", oldDrive, oldDrive+"\n"+`  - {id: "e-new", type: "site:driveway", state: "planned", outline: [p-e1, p-e2, p-e3, p-e4]`+falling+`}`)
+		if err := h.Write(t.Context(), "model/systems/test.yaml", []byte("system: {id: \"sys-test\", type: \"elec:circuit\", name: \"Test\", source: \"n-a0\"}\nnodes:\n"+nodes+"segments:\n"+lines)); err != nil {
+			t.Fatal(err)
+		}
+		h.Add(rows...)
+		b, r := h.Derive()
+		a := houses.By(t, r.Geometry.Site.Areas, func(a *geometry.SiteArea) string { return a.ID }, "e-new")
+		list, _, err := WhatIsInTheWay(t.Context(), b, r, a.ID, a.Ring)
+		if err != nil {
+			t.Fatal(err)
+		}
+		answers := map[string]string{}
+		for _, x := range list {
+			answers[x.ID] = x.Layers
+		}
+		ring, level := plane.PlanRing(a.Ring), plane.Fit(a.Planned)
+		for _, system := range r.Geometry.Systems {
+			for _, s := range system.Segments {
+				if system.ID != "sys-test" {
+					continue
+				}
+				in := false
+				for i := 1; i < len(s.Polyline); i++ {
+					for step := range 201 {
+						f := float64(step) / 200
+						p, q := s.Polyline[i-1], s.Polyline[i]
+						at := plane.P2{p[0] + f*(q[0]-p[0]), p[1] + f*(q[1]-p[1])}
+						in = in || ring.Contains(at) && p[2]+f*(q[2]-p[2]) > level.Z(at)-450
+					}
+				}
+				if in {
+					enters++
+				}
+				if answers[s.ID] == dig.No {
+					if cleared++; in {
+						t.Errorf("garden %d: %s is in the layers, and the answer is no", garden, s.ID)
+					}
+				}
+			}
+		}
+	}
+	if cleared < 3 || enters < 20 {
+		t.Errorf("too little to compare: %d cleared, %d in the layers", cleared, enters)
+	}
+}
+
+// The question before digging has the same trap: the depth at the point is not that of the way up.
+func TestDiggingAtADeviceIsWarnedOfTheWayUp(t *testing.T) {
+	files, points, rows := cable("", [2]float64{7000, -5000}, [2]float64{7000, 1000})
+	h := houses.Slope(t)
+	h.Edit("model/plot.yaml", "points:\n", points)
+	if err := h.Write(t.Context(), "model/systems/test.yaml", []byte(files["model/systems/test.yaml"])); err != nil {
+		t.Fatal(err)
+	}
+	h.Add(append(rows, ground("p-u1", -560, 3, "survey"), ground("p-u2", -300, 3, "survey"), deep("g-u", 1200, 10, "survey"))...)
+	_, r := h.Derive()
+	for y, rises := range map[float64]bool{-5000: true, -4500: true, -2000: false, 1000: true} {
+		answer := dig.At(r.Geometry, dig.Place{At: plane.P2{7000, y}, Certain: true}, dig.Within, nil)
+		x := houses.By(t, answer.Found, func(x dig.Buried) string { return x.ID }, "g-u")
+		if x.Rises != rises || x.Depth == nil || *x.Depth != 1200 {
+			t.Errorf("at %v: %+v", y, x)
+		}
+	}
+}
+
+// Without a boundary the ground is known between the recorded heights, and the corners of the plan are none.
+func TestWithoutABoundaryTheGroundEndsAtTheHeights(t *testing.T) {
+	h := houses.Slope(t)
+	h.Edit("model/plot.yaml", ", boundary: [p-s1, p-s2, p-s3, p-s4]", "")
+	h.Edit("model/plot.yaml", "points:\n", "points:\n"+`  - {id: "p-h1", kind: "site"}`+"\n"+`  - {id: "p-h2", kind: "site"}`+"\n")
+	h.Edit("model/plot.yaml", oldDrive, oldDrive+"\n"+`  - {id: "e-new", type: "site:driveway", state: "planned", outline: [p-h1, p-h2, p-e3, p-e4]`+falling+`}`)
+	h.Add(place("p-h1", [2]float64{5700, -14000}, 10), place("p-h2", [2]float64{8900, -14000}, 10), layers(450))
+	b, r := h.Derive()
+	w, err := WorksOf(t.Context(), b, r.Geometry, houses.By(t, r.Geometry.Site.Areas, func(a *geometry.SiteArea) string { return a.ID }, "e-new"))
+	if err != nil || math.Abs(w.Area-56) > 0.1 || math.Abs(w.Over-33.6) > 0.1 || math.Abs(w.Left-22.4) > 0.1 || w.WhyLeft != noPlot || w.Outside != 0 || math.Abs(w.Bottom.Dig-10.9) > 0.1 || w.Corners[0].Ground != nil {
+		t.Errorf("%v of %v m², left %v, %q, beyond %v, %+v, %v", w.Over, w.Area, w.Left, w.WhyLeft, w.Outside, w.Bottom, err)
+	}
+}
+
+// Where a surface with a measured fall reaches beyond the boundary, its plane is the ground there.
+func TestAnOldSurfaceTellsTheGroundBeyondTheBoundary(t *testing.T) {
+	points, rows := "points:\n", []houses.Row{ground("p-h1", -746, 5, "survey"), ground("p-h2", -766, 5, "survey"), layers(450)}
+	for id, at := range map[string][2]float64{"p-h1": {5700, -10000}, "p-h2": {8900, -10000}, "p-n1": {5700, -9000}, "p-n2": {8900, -9000}} {
+		points += `  - {id: "` + id + `", kind: "site"}` + "\n"
+		rows = append(rows, place(id, at, 5))
+	}
+	h := houses.Slope(t)
+	h.Edit("model/plot.yaml", "points:\n", points)
+	h.Edit("model/plot.yaml", oldDrive, strings.Replace(oldDrive, "p-e1, p-e2", "p-h1, p-h2", 1)+"\n"+`  - {id: "e-new", type: "site:driveway", state: "planned", outline: [p-n1, p-n2, p-e3, p-e4]`+falling+`}`)
+	h.Add(rows...)
+	b, r := h.Derive()
+	w, err := WorksOf(t.Context(), b, r.Geometry, houses.By(t, r.Geometry.Site.Areas, func(a *geometry.SiteArea) string { return a.ID }, "e-new"))
+	if err != nil || w.Left != 0 || math.Abs(w.Over-40) > 0.1 || w.Corners[0].Ground == nil || math.Abs(*w.Corners[0].Ground+704) > 5 || w.Corners[0].Measured {
+		t.Errorf("%v m², left %v, %+v, %v", w.Over, w.Left, w.Corners[0], err)
+	}
+}
+
+// Two distances alone fit two places, and what is measured from such a point hangs on it.
+func TestPointsWithTwoPlacesAndWhatHangsOnThem(t *testing.T) {
+	h := houses.Slope(t)
+	h.Edit("model/plot.yaml", "points:\n", "points:\n"+`  - {id: "p-u", kind: "site"}`+"\n"+`  - {id: "p-h", kind: "site"}`+"\n"+`  - {id: "p-sure", kind: "site"}`+"\n")
+	h.Add(houses.Row{"kind": "distance", "from": "p-e1", "to": "p-u", "value": 5000, "sigma": 10}, houses.Row{"kind": "distance", "from": "p-e4", "to": "p-u", "value": 8000, "sigma": 10},
+		houses.Row{"kind": "offset", "at": "p-h", "chord": []string{"p-e1", "p-u"}, "along": 1000, "value": 500, "sigma": 10}, place("p-sure", [2]float64{0, -3000}, 10))
+	b, r := h.Derive()
+	if !slices.ContainsFunc(r.Report.Skipped, func(s geometry.Skipped) bool { return s.Rule == "plot_point_ambiguous" && s.ID == "p-u" }) {
+		t.Fatal("p-u is meant to be ambiguous")
+	}
+	if two := TwoPlaces(b, r); !two["p-u"] || !two["p-h"] || two["p-sure"] || two["p-e1"] {
+		t.Errorf("%v", two)
 	}
 }

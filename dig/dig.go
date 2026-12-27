@@ -63,8 +63,10 @@ type Buried struct {
 	DepthSource geometry.Provenance `json:"depth_source,omitempty"`
 	// BehindStep is true when a wall or bank lies between the place and the line: the depth counts from the ground above
 	// the line, which may be higher or lower than at the place.
-	BehindStep bool           `json:"behind_step,omitempty"`
-	Props      map[string]any `json:"props,omitempty"`
+	BehindStep bool `json:"behind_step,omitempty"`
+	// Rises is true when the line comes up to a device within the distance: on the way there it lies less deep.
+	Rises bool           `json:"rises,omitempty"`
+	Props map[string]any `json:"props,omitempty"`
 
 	on plane.P2 // where it is nearest
 }
@@ -161,13 +163,16 @@ func At(g *geometry.Geometry, place Place, within float64, house []plane.Ring) A
 				continue
 			}
 			var best *Buried
+			rises := false
 			for _, run := range u.Runs {
-				if b, ok := closest(twice(run.Line), twice(run.Ground), place.At, uncertain, near); ok && (best == nil || b.Distance < best.Distance) {
-					best = &b
+				if b, ok := closest(twice(run.Line), twice(run.Ground), place.At, uncertain, near); ok {
+					if rises = rises || b.Rises; best == nil || b.Distance < best.Distance {
+						best = &b
+					}
 				}
 			}
 			if best != nil { // it does not silence its trench, which may be known where the line is not
-				best.ID, best.Kind, best.Type, best.System, best.State, best.Partly = u.ID, u.Kind, u.Type, u.System, u.State, true
+				best.ID, best.Kind, best.Type, best.System, best.State, best.Partly, best.Rises = u.ID, u.Kind, u.Type, u.System, u.State, true, rises
 				add(*best)
 			}
 		}
@@ -312,6 +317,7 @@ func closest(line []geometry.Point3, ground []*geometry.Ground, at plane.P2, unc
 	if len(ground) != len(line) {
 		return best, false
 	}
+	rises := false
 	for i := 0; i+1 < len(line); i++ {
 		p, q := ground[i], ground[i+1]
 		if p == nil && q == nil {
@@ -341,9 +347,13 @@ func closest(line []geometry.Point3, ground []*geometry.Ground, at plane.P2, unc
 		if !near(&x) {
 			continue
 		}
+		if length < 1 && (p == nil && line[i][2] > line[i+1][2]+covered || q == nil && line[i+1][2] > line[i][2]+covered) {
+			rises = true
+		}
 		if !found || x.Distance < best.Distance || x.Distance == best.Distance && best.Depth == nil && x.Depth != nil {
 			best, found = x, true
 		}
 	}
+	best.Rises = rises
 	return best, found
 }
