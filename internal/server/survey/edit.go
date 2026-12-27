@@ -601,8 +601,19 @@ func (e *editor) write() map[string][]byte {
 }
 
 // forget takes out the observations that speak of removed objects; the core refuses rows about something that is not
-// there. The version before keeps them.
+// there. The version before keeps them. Their links to other programs go too.
 func (e *editor) forget(b *building.Building, removed []string) (count int, err error) {
+	for _, path := range e.paths("model/bindings/") {
+		root, err := e.root(path)
+		if err != nil {
+			return 0, err
+		}
+		if l := root.Get("bindings"); l != nil {
+			before := len(l.Items)
+			l.Items = slices.DeleteFunc(l.Items, func(x *canon.Node) bool { return slices.Contains(removed, text(x, "target")) })
+			e.dirty[path] = e.dirty[path] || len(l.Items) < before
+		}
+	}
 	return e.drop(b, func(o *observation.Observation) bool {
 		return slices.ContainsFunc(o.Mentioned(), func(id string) bool { return slices.Contains(removed, id) })
 	})

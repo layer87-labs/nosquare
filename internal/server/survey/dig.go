@@ -157,10 +157,14 @@ func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
 	for _, b := range answer.Passing {
 		here.Passing = append(here.Passing, Seen{Seen: b, Name: names(b.ID), KindName: i18n.T(j.Input.Tool.Language, names(b.Type))})
 	}
+	places := plot.NewPlaces(g)
 	lost := func(u geometry.Unplaced) Lost {
 		lost := Lost{Object: Object{u.ID, names(u.ID)}, Missing: []string{}}
 		for _, m := range u.Missing {
 			text := (&objectNames{now: now, lang: j.Input.Tool.Language}).of(m.Named, "", m.ID)
+			if now.b.Outside(m.ID) { // the lists of the page have this name
+				text = harmlessText(places.Label(m.ID))
+			}
 			if m.Room != "" {
 				text += " (" + names(m.Room) + ")"
 			}

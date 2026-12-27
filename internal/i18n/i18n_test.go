@@ -86,8 +86,12 @@ func texts(t *testing.T) []string {
 			case *ast.CallExpr:
 				if f, ok := x.Fun.(*ast.SelectorExpr); ok {
 					if receiver, ok := f.X.(*ast.Ident); ok && !(ownTexts && receiver.Name == "i18n") {
-						if i, ok := calls[receiver.Name+"."+f.Sel.Name]; ok && i < len(x.Args) {
+						name := receiver.Name + "." + f.Sel.Name
+						if i, ok := calls[name]; ok && i < len(x.Args) {
 							add(x.Args[i])
+						}
+						if name == "r.fail" && filepath.Base(filepath.Dir(path)) == "building" { // what does not fit together in a model
+							add(x.Args[1])
 						}
 					}
 				}

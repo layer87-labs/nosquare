@@ -320,7 +320,7 @@ func (c *Change) Drop(id string) error {
 	if n := c.b.Node(id); n != nil && n.Type == geometry.ChamberType && n.State != building.Removed {
 		return c.dropShaft(n)
 	}
-	list, entry := c.root.Get("elements"), c.element(id)
+	entry := c.element(id)
 	if entry == nil {
 		return fault.New(fault.Usage, id, "only walls, banks, steps, shafts and what is planned can be taken away here")
 	}
@@ -339,9 +339,7 @@ func (c *Change) Drop(id string) error {
 	if state != string(building.Planned) {
 		return fault.New(fault.Usage, id, "only walls, banks, steps, shafts and what is planned can be taken away here")
 	}
-	list.Items = slices.DeleteFunc(list.Items, func(x *canon.Node) bool { return x.Get("id").Text == id })
-	c.model = true
-	return nil
+	return c.discard(id)
 }
 
 // LevelWall records that the ground is as high on one side of a garden wall as on the other, or takes that back.

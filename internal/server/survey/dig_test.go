@@ -117,3 +117,33 @@ func TestLineWithoutAPlaceHasAName(t *testing.T) {
 		t.Errorf("%+v", here.Unplaced)
 	}
 }
+
+// The point that needs one more distance is called as in the lists of the page.
+func TestAPointWithoutAPlaceIsCalledAsInTheLists(t *testing.T) {
+	p, files := pool(usual()), example(t, "detached-house")
+	change := edits(`{"op": "add", "kind": "point", "in": "plot", "values": {"id": "p-lamp", "kind": "site"}},
+		{"op": "add", "kind": "system", "values": {"id": "sys-lamp", "type": "elec:circuit", "name": "Garden lamp"}},
+		{"op": "add", "kind": "node", "in": "sys-lamp", "values": {"id": "n-lamp", "type": "elec:light", "name": "Lamp", "ports": [{"id": "in", "role": "in"}], "placement": {"host": {"point": "p-lamp"}}}},
+		{"op": "add", "kind": "segment", "in": "sys-lamp", "values": {"id": "g-lamp-1", "type": "elec:cable", "from": "n-board/out", "to": "n-lamp/in", "route": [{"via": "p-gate-drive"}]}}`)
+	change.Confirmed = true
+	_, r := asked(t, p, files, change)
+	here := ground(t, p, r.Files, ToolDig, `{"point":"D1"}`).Here
+	if !slices.ContainsFunc(here.Unplaced, func(o Lost) bool { return slices.Contains(o.Missing, "lamp") }) {
+		t.Errorf("%+v", here.Unplaced)
+	}
+}
+
+// Threat: something with a link to another program can never be removed.
+func TestRemovingTakesTheLinkAlong(t *testing.T) {
+	p, files := pool(usual()), example(t, "detached-house")
+	change := edits(`{"op": "add", "kind": "element", "in": "plot", "values": {"id": "e-new", "type": "site:tree", "state": "planned", "at": "p-gate-drive"}}`)
+	change.Confirmed = true
+	_, r := asked(t, p, files, change)
+	const links = "model/bindings/test.yaml"
+	r.Files[links] = []byte("bindings:\n  - {target: \"e-new\", entity: \"sensor.tree\", role: \"state\"}\n")
+	change = edits(`{"op": "remove", "kind": "element", "id": "e-new"}`)
+	change.Confirmed = true
+	if _, r = asked(t, p, r.Files, change); strings.Contains(string(r.Files[links]), "sensor.tree") {
+		t.Error("the link is still there")
+	}
+}

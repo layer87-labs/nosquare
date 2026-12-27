@@ -106,10 +106,10 @@ type CourseEnd struct {
 
 // Met is the boundary or a building near the end of a course.
 type Met struct {
-	What    string    `json:"what"` // boundary, house or building
-	ID      string    `json:"id,omitempty"`
-	Name    string    `json:"name,omitempty"`
-	Between [2]string `json:"between,omitzero"` // points of the boundary
+	What    string   `json:"what"` // boundary, house or building
+	ID      string   `json:"id,omitempty"`
+	Name    string   `json:"name,omitempty"`
+	Between []string `json:"between,omitempty"` // two points of the boundary
 	// Left and Right are what is missing at the two corners of the end, negative for what lies beyond.
 	Planned bool    `json:"planned,omitempty"` // a building that is not there yet
 	Guessed bool    `json:"guessed,omitempty"` // its place, or that of a point the course ends at, is assumed: so the gaps are a guess
@@ -474,9 +474,9 @@ func bends(nodes []*node) error {
 		}
 		place := fmt.Sprintf("along %d", i+1)
 		if r := largest(nodes); r > 0 {
-			return fault.New(fault.Usage, place, "a radius of %.0f mm has no room here: the next place is too close for it. With no radius above %.0f mm all bends fit, or move the places apart", nodes[i].r, r)
+			return fault.New(fault.Usage, place, "a radius of %.0f mm has no room here: a place beside it is too close. With no radius above %.0f mm all bends fit, or move the places apart", nodes[i].r, r)
 		}
-		return fault.New(fault.Usage, place, "a radius of %.0f mm has no room here: the next place is too close for it, and a smaller one is too small for this width. Move the places apart, or give 0 for a corner without a radius", nodes[i].r)
+		return fault.New(fault.Usage, place, "a radius of %.0f mm has no room here: a place beside it is too close, and a smaller radius is too small for this width. Move the places apart, or give 0 for a corner without a radius", nodes[i].r)
 	}
 	for i := 1; i < len(nodes); i++ {
 		a, b := nodes[i-1], nodes[i]
@@ -830,7 +830,7 @@ func (c *Change) end(place *node, leftID, rightID string, left, right plane.P2) 
 		for i, p := range ring {
 			n := (i + 1) % len(ring)
 			if away := plane.SegmentDistance(middle, p, ring[n]); away < least && len(ring) == len(site.Boundary.Points) {
-				least, m.Between = away, [2]string{site.Boundary.Points[i], site.Boundary.Points[n]}
+				least, m.Between = away, []string{site.Boundary.Points[i], site.Boundary.Points[n]}
 			}
 		}
 		look(m, ring, true)

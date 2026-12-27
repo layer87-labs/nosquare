@@ -65,7 +65,7 @@ func TestRefusedCourses(t *testing.T) {
 		"operation 1: width":       `{"op":"course","course":{"width":"wide","along":[]}}`,
 		"outline comes from the":   `{"op":"course","course":{"width":"4m","along":[]},"values":{"outline":[]}}`,
 		"give the fall once":       `{"op":"course","course":{"width":"4m","fall_percent":2,"along":[]},"values":{"grade":{}}}`,
-		"has no room here: the ne": `{"op":"course","course":{"width":"4m","radius":"9m","along":[{"at":"7200,-7000"},{"at":"7200,-2000"},{"at":"2000,-2000"}]}}`,
+		"has no room here: a place beside it": `{"op":"course","course":{"width":"4m","radius":"9m","along":[{"at":"7200,-7000"},{"at":"7200,-2000"},{"at":"2000,-2000"}]}}`,
 	} {
 		tool := edits(args)
 		tool.By, tool.Time = "Ada", "2026-12-23T10:00:00+00:00"

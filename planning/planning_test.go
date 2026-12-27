@@ -602,3 +602,18 @@ func TestHeightOutside(t *testing.T) {
 		t.Errorf("a line above the ground: %v", err)
 	}
 }
+
+// Threat: a planned device that is linked to another program can never be dropped again.
+func TestADroppedDeviceTakesItsLinkAlong(t *testing.T) {
+	t.Parallel()
+	files := house(t)
+	b, _ := derive(t, files)
+	files, done := apply(t, files, planning.Request{Device: &planning.Device{Type: "elec:socket", Name: "Socket", Place: wall(b, "r-kitchen", 500, 300)}})
+	const links = "model/bindings/test.yaml"
+	files[links] = []byte("bindings:\n  - {target: \"" + done.Created[0] + "\", entity: \"switch.new\", role: \"state\"}\n  - {target: \"r-kitchen\", entity: \"sensor.old\", role: \"state\"}\n")
+	files, _ = apply(t, files, planning.Request{Remove: done.Created})
+	after, _ := derive(t, files)
+	if after.Node(done.Created[0]) != nil || strings.Contains(string(files[links]), "switch.new") || !strings.Contains(string(files[links]), "sensor.old") {
+		t.Errorf("%s", files[links])
+	}
+}

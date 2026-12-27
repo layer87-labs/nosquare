@@ -32,6 +32,7 @@ type slopeData struct {
 	Picture *solarDrawing
 	Known   []slopeLine
 	Unknown []string
+	Planned []string            // one line for each planned surface whose corners were worked out
 	Garden  []survey.SlopePoint // without the corners of the house
 	Levels  int                 // points with a height
 	Falls   []slopeFall
@@ -114,6 +115,11 @@ func (s *Server) showSlope(w http.ResponseWriter, r *http.Request, c *call, b st
 			switch {
 			case f.Wanted:
 				x.Text = t("slope.fall_wanted", "n", decimal(c.language, f.Percent), "from", a.From, "to", a.To)
+				if a.Upper != nil && a.Lower != nil {
+					x.Text = t("slope.fall_ends", "n", decimal(c.language, f.Percent), "from", sideText(c.language, a.Upper), "to", sideText(c.language, a.Lower))
+				} else if a.From == "" {
+					x.Text = t("slope.fall_only", "n", decimal(c.language, f.Percent))
+				}
 				x.Built = x.Planned
 			case f.Direction == nil:
 				x.Text, x.Source = t("slope.fall_none"), slopeSource(c.language, observation.Provenance(f.Provenance))
@@ -122,6 +128,9 @@ func (s *Server) showSlope(w http.ResponseWriter, r *http.Request, c *call, b st
 			}
 		}
 		d.Falls = append(d.Falls, x)
+		if a.Corners > 0 {
+			d.Planned = append(d.Planned, t("slope.worked_out", "name", a.Name, "n", strconv.Itoa(a.Corners)))
+		}
 	}
 	for _, e := range d.SlopePage.Steps {
 		x := slopeLine{ID: e.ID, Name: e.Name, Text: t("slope.step_unknown"), Planned: e.State == building.Planned, Wrong: e.State == building.Existing, Plain: e.Open && e.Type == geometry.WallType, Level: e.Level}
@@ -200,6 +209,19 @@ func (s *Server) showSlope(w http.ResponseWriter, r *http.Request, c *call, b st
 	}
 	s.render(w, c, http.StatusOK, "slope", "slope.title", d)
 	return nil
+}
+
+// sideText names what lies at an end of a surface.
+func sideText(language string, x *survey.SlopeSide) string {
+	switch x.What {
+	case survey.SideHouse:
+		return i18n.T(language, "slope.side_house")
+	case survey.SideBoundary:
+		return i18n.T(language, "slope.side_boundary", "name", x.Name)
+	case survey.SideNear:
+		return i18n.T(language, "slope.side_near", "name", x.Name)
+	}
+	return x.Name
 }
 
 // fromFloor says how far something lies below the floor, mm.
@@ -294,6 +316,8 @@ func drawGround(p *survey.SlopePage) *solarDrawing {
 	for _, a := range p.Areas {
 		if a.State != building.Planned {
 			add("free", a.Ring, true)
+		} else if a.Corners > 0 { // its corners are no points of the page
+			add("out", a.Ring, true)
 		}
 	}
 	for _, ring := range p.House {

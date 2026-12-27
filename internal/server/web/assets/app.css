@@ -67,6 +67,7 @@ input::placeholder { color: var(--muted); opacity: .6; }
 .btn:disabled { opacity: .5; cursor: default; }
 
 .notice { padding: 10px 13px; border-radius: 8px; font-size: 14px; background: var(--warn-bg); color: var(--warn); overflow-wrap: anywhere; }
+.notice ul { margin: 6px 0 0; padding-left: 18px; }
 .notice.bad { background: var(--bad-bg); color: var(--bad); }
 .notice.good { background: var(--good-bg); color: var(--good); }
 .badge { display: inline-block; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
