@@ -140,7 +140,7 @@ func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang s
 	}
 	s.Note = strings.TrimSpace(g.Incomplete(lang) + " " + i18n.T(lang, SunNote))
 	for _, x := range around(b, nil, lang) {
-		if slices.ContainsFunc(g.Broken, func(lost *geometry.Broken) bool { return lost.ID == x.ID || lost.Step != "" }) {
+		if g.Lacks(geometry.AroundStep) || slices.ContainsFunc(g.Broken, func(lost *geometry.Broken) bool { return lost.ID == x.ID }) {
 			continue // the note says so: its outline need not cross itself
 		}
 		if !slices.ContainsFunc(g.Around, func(a *geometry.Around) bool { return a.ID == x.ID }) {

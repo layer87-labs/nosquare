@@ -428,3 +428,21 @@ func TestShadeWithoutWhatIsLostSaysSo(t *testing.T) {
 		t.Errorf("%v: %q", err, s.Note)
 	}
 }
+
+// Another step that is lost hides nothing: the outline next door still crosses itself. Only without the step that builds what
+// stands next door that is not known.
+func TestALostStepHidesNoOutlineNextDoor(t *testing.T) {
+	files := house(t)
+	files["model/elements/around.yaml"] = []byte(`elements:
+  - {id: "e-knot", name: "Barn", type: "core:neighbour", shade: {outline: [[-5000, 0], [-9000, 4000], [-5000, 4000], [-9000, 0]], height: 9000}}
+`)
+	files, _ = apply(t, files, planning.Request{Sky: &planning.Sky{Latitude: ptr(48.1), Facing: &planning.Facing{Side: "A", Degrees: 180}}})
+	b, r := derive(t, files)
+	for step, named := range map[string]int{geometry.PlotStep: 1, geometry.OutlinesStep: 1, geometry.AroundStep: 0} {
+		r.Geometry.Broken = []*geometry.Broken{{ID: "b", Rule: geometry.StepLost, Reason: "x", Step: step}}
+		s, err := planning.Sun(t.Context(), b, r.Geometry, "en")
+		if err != nil || len(s.Uncounted) != named {
+			t.Errorf("%s: %v, %v", step, err, s.Uncounted)
+		}
+	}
+}
