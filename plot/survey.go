@@ -178,14 +178,48 @@ func twoPlaces(p *building.Plot, skipped []geometry.Skipped) map[string]bool {
 			two[s.ID] = true
 		}
 	}
+	return hanging(p, two)
+}
+
+// hanging adds the points that have no place without one of these.
+func hanging(p *building.Plot, two map[string]bool) map[string]bool {
 	if len(two) == 0 {
 		return two
 	}
 	sure := reached(p, func(id string) bool { return !two[id] }, func(*observation.Observation) bool { return true })
 	for _, x := range p.Points {
-		two[x.ID] = !sure[x.ID]
+		if !sure[x.ID] {
+			two[x.ID] = true
+		}
 	}
 	return two
+}
+
+// TwoPlaces are the points for which the measurements may allow a second place, and those that hang on such a one.
+func TwoPlaces(b *building.Building, r *geometry.Result) map[string]bool {
+	two := map[string]bool{}
+	if b.Plot == nil {
+		return two
+	}
+	for _, s := range r.Report.Skipped {
+		if s.Rule == "plot_point_ambiguous" {
+			two[s.ID] = true
+		}
+	}
+	guessed := map[string]bool{}
+	for _, o := range b.Plot.Observations {
+		if guessedAt(o) {
+			for _, id := range o.Mentioned() {
+				guessed[id] = true
+			}
+		}
+	}
+	for _, x := range b.Plot.Points {
+		if guessed[x.ID] && PerhapsTwo(b.Plot, x.ID) {
+			two[x.ID] = true
+		}
+	}
+	return hanging(b.Plot, two)
 }
 
 // standing are the points that have a place without anything that was estimated.

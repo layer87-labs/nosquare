@@ -5,6 +5,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -49,6 +50,7 @@ func digCommand(a *app, flags *flag.FlagSet) func(context.Context, []string) (re
 			}
 			house, _ := plot.House(g)
 			answer := dig.At(g, where, within.Value, house)
+			answer.Beside(g, plot.TwoPlaces(c.Building, c.Derived))
 			answer.Notice = a.t(dig.Notice)
 			return result{data: answer, lines: a.digLines(answer, g), next: "nosquare view shows it: see-through ground (G), then click"}, nil
 		})
@@ -135,6 +137,9 @@ func (a *app) digLines(x dig.Answer, g *geometry.Geometry) []string {
 		if b.Partly {
 			line += ", " + a.t("only this part is known; nobody has measured where the rest runs")
 		}
+		if b.Rises {
+			line += ", " + a.t("comes up to a device here and lies less deep on the way there")
+		}
 		if b.BehindStep {
 			line += ", " + a.t("a wall or bank lies in between: the depth counts from the ground above the line, not from here")
 		}
@@ -146,7 +151,7 @@ func (a *app) digLines(x dig.Answer, g *geometry.Geometry) []string {
 		}
 		lines = append(lines, line)
 	}
-	if len(x.Found) == 0 && len(x.Unplaced) == 0 && len(x.Passing) == 0 {
+	if len(x.Found) == 0 && len(x.Unplaced) == 0 && len(x.Passing) == 0 && len(x.Elsewhere) == 0 {
 		lines = append(lines, "  "+a.t("nothing; a line that nobody recorded may still be there"))
 	}
 	if len(x.Unplaced) > 0 {
@@ -157,6 +162,12 @@ func (a *app) digLines(x dig.Answer, g *geometry.Geometry) []string {
 				line += ", " + a.t("no place yet: %s", strings.Join(a.missing(g, u.Missing), ", "))
 			}
 			lines = append(lines, line)
+		}
+	}
+	if len(x.Elsewhere) > 0 {
+		lines = append(lines, a.t("WARNING drawn further away, but a second place fits the measurements; it may lie here as well:"))
+		for _, u := range x.Elsewhere {
+			lines = append(lines, fmt.Sprintf("  %s (%s), %s", names[u.ID], u.ID, a.t("one more distance settles it: %s", strings.Join(a.missing(g, u.Missing), ", "))))
 		}
 	}
 	if len(x.Passing) > 0 {
@@ -183,7 +194,7 @@ func (a *app) digNames(g *geometry.Geometry, x dig.Answer) map[string]string {
 	for _, b := range x.Passing {
 		found(b.ID)
 	}
-	for _, u := range x.Unplaced {
+	for _, u := range slices.Concat(x.Unplaced, x.Elsewhere) {
 		if u.Kind == dig.Found {
 			found(u.ID)
 		}

@@ -86,6 +86,31 @@ func TestDigNamesLinesWithoutAPlace(t *testing.T) {
 	}
 }
 
+// A trench that is drawn far away may lie here too: two places fit the measurements of its end.
+func TestDigNamesWhatMayLieAtASecondPlace(t *testing.T) {
+	root := house(t, "detached-house")
+	path := filepath.Join(root, "model/plot.yaml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Replace(string(data), "elements:\n", "  - {id: \"p-new\", kind: \"site\"}\nelements:\n  - {id: \"e-second\", type: \"site:trench\", line: [\"p-water-out\", \"p-new\"]}\n", 1)
+	for name, text := range map[string]string{path: text, filepath.Join(root, "observations/new.jsonl"): `{"id":"o-new-1","kind":"distance","from":"p-ground-x2","to":"p-new","value":4724,"sigma":10,"source":"survey"}
+{"id":"o-new-2","kind":"distance","from":"p-ground-x3","to":"p-new","value":7967,"sigma":10,"source":"survey"}
+{"id":"o-new-3","kind":"coordinate","at":"p-new","value":[15000,2000],"sigma":1000,"source":"assumption"}
+`} {
+		if err := os.WriteFile(name, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for lang, want := range map[string]string{"en": "(e-second), one more distance settles it: p-new", "de": "(e-second), ein weiterer Abstand klärt es: p-new"} {
+		var out, errs strings.Builder
+		if code := Main(t.Context(), []string{"dig", root, "--at", "D1", "--lang", lang}, Streams{In: strings.NewReader(""), Out: &out, Err: &errs}); code != 0 || !strings.Contains(out.String(), want) || strings.Contains(out.String(), "no place yet") {
+			t.Errorf("%d\n%s%s", code, out.String(), errs.String())
+		}
+	}
+}
+
 // Somebody saw a cable at two spots of the garden, and a pipe at one that was never measured.
 func TestDigNamesFoundLines(t *testing.T) {
 	root := house(t, "detached-house")

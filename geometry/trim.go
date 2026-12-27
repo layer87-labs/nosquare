@@ -35,8 +35,12 @@ type SideTrim struct {
 	Instead string `json:"instead,omitempty"`
 }
 
-// looks reports whether the file needs the format 1.11: somebody has said what a roof looks like.
+// looks reports whether the file needs the format 1.11: somebody has said what a roof looks like, or a shed lies below a
+// surface where something is planned or gone.
 func (g *Geometry) looks() bool {
+	if g.Site != nil && slices.ContainsFunc(g.Site.Objects, func(x *SiteObject) bool { return x.AreasBelow != nil }) {
+		return true
+	}
 	return slices.ContainsFunc(g.Roofs, func(r *Roof) bool {
 		return r.CoveringColor != "" || r.Trim != nil || slices.ContainsFunc(r.Planes, func(p RoofPlane) bool { return len(p.Trims) > 0 })
 	})

@@ -475,6 +475,8 @@ export interface SiteObject extends SiteItem {
   size_provenance: Provenance;
   ring?: P3[];
   solids: Solid[];
+  /** Since 1.11, of an outbuilding: how many areas lie below it, from the first on. Absent when all do, or when nothing is planned or removed. */
+  areas_below?: number;
   /** Since 1.6: key into objects, the shape of something made from a template; position is the middle of its back. */
   object?: string;
   direction?: P2;

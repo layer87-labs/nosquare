@@ -63,8 +63,10 @@ type Buried struct {
 	DepthSource geometry.Provenance `json:"depth_source,omitempty"`
 	// BehindStep is true when a wall or bank lies between the place and the line: the depth counts from the ground above
 	// the line, which may be higher or lower than at the place.
-	BehindStep bool           `json:"behind_step,omitempty"`
-	Props      map[string]any `json:"props,omitempty"`
+	BehindStep bool `json:"behind_step,omitempty"`
+	// Rises is true when the line comes up to a device within the distance: on the way there it lies less deep.
+	Rises bool           `json:"rises,omitempty"`
+	Props map[string]any `json:"props,omitempty"`
 
 	on plane.P2 // where it is nearest
 }
@@ -88,6 +90,9 @@ type Answer struct {
 	Unplaced []geometry.Unplaced `json:"unplaced"`
 	// Passing are found lines seen within Reach but not within the distance: where they lead is not known, maybe here.
 	Passing []Seen `json:"passing"`
+	// Elsewhere is drawn further away, but a second place fits its measurements: it may lie here as well. Missing are the
+	// points that a distance more would settle.
+	Elsewhere []geometry.Unplaced `json:"elsewhere,omitempty"`
 	// Notice belongs to every answer, also to an empty one.
 	Notice string `json:"notice"`
 }
@@ -158,13 +163,16 @@ func At(g *geometry.Geometry, place Place, within float64, house []plane.Ring) A
 				continue
 			}
 			var best *Buried
+			rises := false
 			for _, run := range u.Runs {
-				if b, ok := closest(twice(run.Line), twice(run.Ground), place.At, uncertain, near); ok && (best == nil || b.Distance < best.Distance) {
-					best = &b
+				if b, ok := closest(twice(run.Line), twice(run.Ground), place.At, uncertain, near); ok {
+					if rises = rises || b.Rises; best == nil || b.Distance < best.Distance {
+						best = &b
+					}
 				}
 			}
 			if best != nil { // it does not silence its trench, which may be known where the line is not
-				best.ID, best.Kind, best.Type, best.System, best.State, best.Partly = u.ID, u.Kind, u.Type, u.System, u.State, true
+				best.ID, best.Kind, best.Type, best.System, best.State, best.Partly, best.Rises = u.ID, u.Kind, u.Type, u.System, u.State, true, rises
 				add(*best)
 			}
 		}
@@ -276,12 +284,40 @@ func step(p, q *geometry.Ground, t float64) bool {
 	return p != nil && q != nil && p.StepAfter && t > 0 && t < 1
 }
 
+// depthOf is how deep something lies below the ground as it is, nil when nobody knows.
+func depthOf(g *geometry.Ground) *geometry.Quantity {
+	if g == nil || g.Depth == nil {
+		return nil
+	}
+	return &geometry.Quantity{Value: g.Depth, Sigma: g.DepthSigma, Provenance: g.DepthProvenance, Determined: true}
+}
+
+// onTheWay is what holds between two points of a line, t of the way along: evenly from one to the other, and only as sure as
+// the weaker one. Nil unless it is known at both.
+func onTheWay(p, q *geometry.Quantity, t float64) *geometry.Quantity {
+	if p == nil || q == nil {
+		return nil
+	}
+	result := &geometry.Quantity{Value: new(math.Round((*p.Value+t*(*q.Value-*p.Value))*10) / 10), Provenance: observation.Weakest(p.Provenance, q.Provenance), Determined: true}
+	sigma := 0.0
+	for _, end := range []*geometry.Quantity{p, q} {
+		if end.Sigma != nil {
+			sigma = max(sigma, *end.Sigma)
+		}
+	}
+	if sigma > 0 {
+		result.Sigma = &sigma
+	}
+	return result
+}
+
 // closest is where a line passes a place outside and how deep it lies there: the nearest of the legs that count as near.
 // A leg further away counts too when its place is so uncertain that it may lie here. False when none does.
 func closest(line []geometry.Point3, ground []*geometry.Ground, at plane.P2, uncertain map[string]bool, near func(*Buried) bool) (best Buried, found bool) {
 	if len(ground) != len(line) {
 		return best, false
 	}
+	rises := false
 	for i := 0; i+1 < len(line); i++ {
 		p, q := ground[i], ground[i+1]
 		if p == nil && q == nil {
@@ -305,25 +341,19 @@ func closest(line []geometry.Point3, ground []*geometry.Ground, at plane.P2, unc
 		if length < 1 {
 			one, other = cmp.Or(p, q), cmp.Or(q, p)
 		}
-		if one != nil && other != nil && one.Depth != nil && other.Depth != nil && !step(p, q, t) {
-			depth := math.Round((*one.Depth+t*(*other.Depth-*one.Depth))*10) / 10
-			x.Depth, x.DepthSource = &depth, observation.Weakest(one.DepthProvenance, other.DepthProvenance)
-			sigma := 0.0
-			for _, end := range []*geometry.Ground{one, other} {
-				if end.DepthSigma != nil {
-					sigma = max(sigma, *end.DepthSigma)
-				}
-			}
-			if sigma > 0 {
-				x.DepthSigma = &sigma
-			}
+		if deep := onTheWay(depthOf(one), depthOf(other), t); deep != nil && !step(p, q, t) {
+			x.Depth, x.DepthSigma, x.DepthSource = deep.Value, deep.Sigma, deep.Provenance
 		}
 		if !near(&x) {
 			continue
+		}
+		if length < 1 && (p == nil && line[i][2] > line[i+1][2]+covered || q == nil && line[i+1][2] > line[i][2]+covered) {
+			rises = true
 		}
 		if !found || x.Distance < best.Distance || x.Distance == best.Distance && best.Depth == nil && x.Depth != nil {
 			best, found = x, true
 		}
 	}
+	best.Rises = rises
 	return best, found
 }

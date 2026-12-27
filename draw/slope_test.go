@@ -216,3 +216,24 @@ func slopeOutdoors(t *testing.T, deep int) *Sheet {
 		h.Add(houses.Row{"kind": "dimension", "target": "g-drain/p-d1", "param": "depth", "value": deep, "sigma": 10})
 	})
 }
+
+// What is planned on the plot stands beside what is there: both with their area, and nothing hides the new one.
+func TestNewAndOldSurfaceOnTheSitePlan(t *testing.T) {
+	const old = `  - {id: "e-drive", type: "site:driveway", outline: [p-e1, p-e2, p-e3, p-e4], name: "Driveway"}`
+	h := houses.Slope(t)
+	h.Edit("model/plot.yaml", old, old+`
+  - {id: "e-new", type: "site:driveway", state: "planned", outline: [p-e1, p-e2, p-e3, p-e4], name: "New", props: {site.surface: "grass pavers"}}
+  - {id: "e-garage", type: "site:outbuilding", state: "planned", outline: [p-m1, p-m2, p-r3], name: "Garage"}`)
+	_, r := h.Derive()
+	m := modelOf(t, r.Geometry, "en", 0)
+	s := named(t, sheets(t, m, Request{Types: []string{"site"}, Show: "plot", Planned: true}), "site")
+	missing(t, "texts", writtenOn(s.Drawing), "New, planned", "Garage, planned", "Driveway", "33.6 m²")
+	missing(t, "table", textsOf(s.Paper, ""), "New, planned", "grass pavers", "33.6 m² ±0.4")
+	if slices.Contains(writtenOn(s.Drawing), "0.0 m²") {
+		t.Error("the old driveway is still there")
+	}
+	s = named(t, sheets(t, m, Request{Types: []string{"site"}, Show: "plot"}), "site")
+	if strings.Contains(onPaper(s), "planned") || !slices.Contains(writtenOn(s.Drawing), "33.6 m²") {
+		t.Error("without the plan only what is there is drawn")
+	}
+}

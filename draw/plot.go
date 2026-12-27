@@ -64,16 +64,18 @@ type plotStyle struct {
 	detailed bool
 }
 
+// caption is a text in an area.
+type caption struct {
+	free  shape
+	rows  []string
+	style Style
+	mask  bool // it lies on strokes
+}
+
 // plot draws the ground around the house. What the mask covers is left out.
 func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 	s, k := m.g.Site, m.kit
 	above := mask
-	type caption struct {
-		free  shape
-		rows  []string
-		style Style
-		mask  bool // it lies on strokes
-	}
 	var captions []caption
 	line := func(layer, pen, id string) Style { return ink(layer, pen).in(as.color).of(id) }
 	k.At(s.ID)
@@ -109,16 +111,6 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 	}
 	for _, a := range slices.Backward(s.Areas) {
 		if !shown(a.State) {
-			if m.toCome(a) {
-				free := k.Difference(m.inner(a.Ring), mask).Simplify(0.5)
-				c.outline(free, line("P-AREA", "thin", a.ID).dashed(plannedDash))
-				rows := []string{m.itemName(a.SiteItem)}
-				if as.detailed {
-					rows = append(rows, m.percent(a.Fall))
-					m.fallArrow(c, a, free, line("P-AREA", "thin", a.ID))
-				}
-				captions = append(captions, caption{free, rows, line("P-TEXT", "thin", a.ID), true})
-			}
 			continue
 		}
 		whole := m.inner(a.Ring)
@@ -144,6 +136,7 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 			captions = append(captions, caption{free, []string{m.itemName(o.SiteItem)}, line("P-TEXT", "thin", o.ID), false})
 		}
 	}
+	captions = append(m.surfaces(c, mask, as), captions...)
 	for _, b := range s.Banks {
 		if !shown(b.State) {
 			continue
@@ -522,13 +515,18 @@ func (m *Model) areaTable() []*Canvas {
 		return text
 	}
 	for _, a := range s.Areas {
-		if shown(a.State) {
+		if m.shows(a.State) {
 			surface, _ := a.Props["site.surface"].(string)
 			kind := m.typeName(a.Type)
 			if a.Bays() > 0 {
 				kind = m.t.fill("spaces", "count", strconv.Itoa(a.Bays()))
 			}
-			rows = append(rows, []string{m.itemName(a.SiteItem), kind, surface, size(a.Area)})
+			name, area := m.itemName(a.SiteItem), a.Area
+			if !shown(a.State) {
+				name += ", " + word["planned"]
+			}
+			area.Value = m.areaToday(a)
+			rows = append(rows, []string{name, kind, surface, size(area)})
 		}
 	}
 	if s.Boundary != nil {

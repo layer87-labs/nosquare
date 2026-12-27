@@ -33,6 +33,14 @@ type graded struct {
 	since   string // the day it was built, or anyDay
 }
 
+// from says who knows the height of the ground that the surface starts from; nobody has to when its own height was entered.
+func (g *graded) from() []Provenance {
+	if g.e.Grade.Height != nil || !g.known {
+		return nil
+	}
+	return []Provenance{g.who}
+}
+
 func (g *graded) built() bool { return g.e.State.Or() == building.Existing }
 
 // gradedAreas are the areas with a wanted fall that have a place.
@@ -76,6 +84,7 @@ func (w *work) bury(g *Ground, rows []*observation.Observation, planned bool) {
 	now, measured := p.terrain[g.Point]
 	counts := func(z float64, q Quantity, from string) { // the place is known, its depth only where the ground was measured
 		g.z, g.sure = &z, true
+		g.lies = pointer(quantity(z, math.Hypot(q.uncertainty(), p.sigmas[from]), observation.Weakest(q.Provenance, cmpOr(p.levels[from], q.Provenance))))
 		if deep := now - z; measured && deep >= 0 {
 			found := quantity(deep, math.Hypot(q.uncertainty(), math.Hypot(p.sigmas[from], p.sigmas[g.Point])), observation.Weakest(q.Provenance, cmpOr(p.levels[from], q.Provenance), p.levels[g.Point]))
 			g.Depth, g.DepthSigma, g.DepthProvenance = found.Value, found.Sigma, found.Provenance
@@ -89,9 +98,10 @@ func (w *work) bury(g *Ground, rows []*observation.Observation, planned bool) {
 		}
 		if planned && len(rows) > 0 {
 			q := combine(rows)
-			g.Planned.Depth, g.Planned.DepthSigma = q.Value, q.Sigma
+			g.Planned.Depth, g.Planned.DepthSigma, g.Planned.DepthProvenance = q.Value, q.Sigma, q.Provenance
 			if area.known {
 				counts(r1(*g.Planned.Terrain-q.number()), q, g.Point)
+				g.lies = pointer(quantity(*g.z, math.Hypot(q.uncertainty(), area.sigma), observation.Weakest(append(area.from(), q.Provenance)...)))
 			}
 			return
 		}
@@ -103,13 +113,16 @@ func (w *work) bury(g *Ground, rows []*observation.Observation, planned bool) {
 	q, from := combine(rows), heightID(g.Point, until)
 	if until == "" {
 		g.Depth, g.DepthSigma, g.DepthProvenance = q.Value, q.Sigma, q.Provenance
-		g.sure = measured && q.known()
+		if g.sure = measured && q.known(); g.sure {
+			g.lies = pointer(quantity(r1(now-q.number()), math.Hypot(q.uncertainty(), p.sigmas[from]), observation.Weakest(q.Provenance, cmpOr(p.levels[from], q.Provenance))))
+		}
 	} else if old, ok := p.terrain[from]; ok {
 		counts(r1(old-q.number()), q, from)
 	}
 	if ground, ok := p.terrain[from]; ok && area != nil && area.known {
 		g.Planned.Depth = pointer(r1(*g.Planned.Terrain - (ground - q.number())))
 		g.Planned.DepthSigma = pointer(r1(math.Hypot(q.uncertainty(), math.Hypot(p.sigmas[from], area.sigma))))
+		g.Planned.DepthProvenance = observation.Weakest(append(area.from(), q.Provenance, cmpOr(p.levels[from], q.Provenance))...)
 	}
 }
 
@@ -177,6 +190,9 @@ func (w *work) grade(x *SiteArea, e *building.Element) {
 	if g.known && !g.built() {
 		for _, q := range g.ring {
 			x.Planned = append(x.Planned, q.At(g.surface.Z(q)).Round())
+		}
+		if e.Grade.Height == nil {
+			x.PlannedFrom = pointer(quantity(g.surface.Z(w.xy[e.Grade.From]), g.sigma, g.who))
 		}
 	}
 }

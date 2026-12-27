@@ -17,6 +17,7 @@ import (
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/furniture"
+	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/object"
 	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/plot"
@@ -1092,7 +1093,7 @@ func (j *job) read(ctx context.Context, now *state) (*Result, error) {
 	}
 	switch args.Part {
 	case "overview":
-		return j.overview(now, args)
+		return j.overview(ctx, now, args)
 	case "storey":
 		return j.storey(now, args)
 	case "object":
@@ -1121,7 +1122,7 @@ func (j *job) read(ctx context.Context, now *state) (*Result, error) {
 	return nil, noPart(args.Part)
 }
 
-func (j *job) overview(now *state, args ReadArgs) (*Result, error) {
+func (j *job) overview(ctx context.Context, now *state, args ReadArgs) (*Result, error) {
 	if args.ID != "" && (now.b.Plot == nil || args.ID != "plot" && args.ID != now.b.Plot.ID) {
 		return nil, fault.New(fault.Ref, "id", "there is no object %q", args.ID)
 	}
@@ -1161,8 +1162,12 @@ func (j *job) overview(now *state, args ReadArgs) (*Result, error) {
 	if now.b.Plot != nil {
 		area := map[string]*float64{}
 		if g.Site != nil {
+			today := g.Today(plane.NewKit(ctx))
 			for _, a := range g.Site.Areas {
-				area[a.ID] = a.Area.Value
+				area[a.ID] = today.Area(a)
+			}
+			if err := today.Err(); err != nil {
+				return nil, err
 			}
 		}
 		for _, e := range now.b.Plot.Elements {
@@ -1317,7 +1322,11 @@ func (j *job) object(ctx context.Context, now *state, args ReadArgs) (*Result, e
 			}
 		}
 	}
-	if answer.Plot = plotShape(now, args.ID); answer.Plot != nil {
+	var err error
+	if answer.Plot, err = plotShape(ctx, now, j.Input.Tool.Language, args.ID); err != nil {
+		return nil, err
+	}
+	if answer.Plot != nil {
 		if data, err := canon.JSON(answer.Plot); err != nil {
 			return nil, err
 		} else if len(data) > pageBytes {

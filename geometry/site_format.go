@@ -104,9 +104,13 @@ type Ground struct {
 	// Planned is there where an area with a new surface is planned.
 	Planned *PlannedGround `json:"planned,omitempty"`
 
-	z    *float64 // where it lies, when that is known although Depth is not, or not from the present surface
-	sure bool     // its height is known, not only its depth
+	z    *float64  // where it lies, when that is known although Depth is not, or not from the present surface
+	sure bool      // its height is known, not only its depth
+	lies *Quantity // that height, with what it rests on
 }
+
+// Lies is the height at which something lies, nil unless the ground it was measured from has a measured height.
+func (g *Ground) Lies() *Quantity { return g.lies }
 
 // PlannedGround says how something will lie below a surface that is planned. Nil is unknown.
 type PlannedGround struct {
@@ -114,6 +118,8 @@ type PlannedGround struct {
 	Terrain    *float64 `json:"terrain"`
 	Depth      *float64 `json:"depth"` // below the planned surface, negative above it
 	DepthSigma *float64 `json:"depth_sigma,omitempty"`
+
+	DepthProvenance Provenance `json:"-"`
 }
 
 // AreaFall is how much an area falls.
@@ -150,8 +156,11 @@ type SiteArea struct {
 	Fall  *AreaFall   `json:"fall,omitempty"`
 	// Planned is the outline at the height of the surface to come; Ring lies on the ground as it is.
 	Planned []Point3 `json:"planned,omitempty"`
-	Rise    *float64 `json:"rise,omitempty"`   // of one step
-	Solids  []Solid  `json:"solids,omitempty"` // of the steps
+	// PlannedFrom is the height of the ground that Planned starts from, nil when somebody has entered one.
+	PlannedFrom *Quantity `json:"-"`
+
+	Rise   *float64 `json:"rise,omitempty"`   // of one step
+	Solids []Solid  `json:"solids,omitempty"` // of the steps
 }
 
 // Bank is a slope between two levels.
@@ -185,6 +194,10 @@ type SiteObject struct {
 	SizeProvenance Provenance `json:"size_provenance"`
 	Ring           []Point3   `json:"ring,omitempty"`
 	Solids         []Solid    `json:"solids"`
+	// AreasBelow is how many of the areas lie below one with an outline, from the first on: the others were recorded later
+	// and lie on top of it. Nil means all of them, or that nothing on the plot is planned or gone, so that nobody has to know.
+	AreasBelow *int `json:"areas_below,omitempty"`
+	below      *int // the same, also when nothing is planned or gone; not in the file
 	// Object is the shape of what was made from a template, a key of objects, instead of Solids. Position is then the
 	// middle of its back, and Direction runs along the back; the front lies to the left of it.
 	Object    string  `json:"object,omitempty"`

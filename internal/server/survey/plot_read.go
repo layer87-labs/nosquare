@@ -1,13 +1,17 @@
 package survey
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"slices"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/dig"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/plot"
 )
@@ -21,9 +25,17 @@ const (
 		"two_places_possible: two places fit the measurements, and one of them is shown, the one nearer to an estimate if there is one; or it hangs on such a point. One more distance tells which. place_not_determined: the measurements do not settle the place, for that or another reason. If somebody has estimated the point and at most two measurements hold it, perhaps a second place fits them as well: the one that fits the estimate is shown, and a third distance tells which; do not call it certain, however small place_sigma_mm is. " +
 		"ground_mm is the height of the ground above the floor from which heights count, only where it was measured. Everything here is an estimate."
 	areaWithoutHouse = "seen from above, without the house and without what lies on top of it, as in geometry.json; outline_m2 is the whole outline"
-	areaCovered      = "nothing of it is left: the house and what lies on top cover it, and something removed or planned counts there too; outline_m2 is the whole outline"
-	halfway          = "halfway along; ends has both ends, which can differ"
-	areaOfBank       = "seen from above, between its top and its foot, without the house; the slope itself is larger"
+	areaCovered      = "nothing of it is left: the house and what lies on top cover it; outline_m2 is the whole outline"
+	areaToday        = "as it is today, seen from above, without the house and without what lies on top of it; what is only planned on it does not count. outline_m2 is the whole outline"
+	areaPlanned      = "as planned, seen from above, without the house and without what stands there or is planned to stand there. Other surfaces do not count, neither those of today nor other planned ones. outline_m2 is the whole outline"
+	areaPlannedUnder = areaPlanned + ". Another plan that was recorded later lies on a part or on all of it: there the site plan, the overview and the quantities count only the later one"
+	newSurfaceIs     = "computed for the surface that is planned, a rough estimate. height_mm and ground_mm count like ground_mm of a point. ground_source says who knows the ground at a corner: survey was measured on site, plan was read off a drawing, assumed is neither; without ground_source it is computed from heights beside it. ground_source of the surface is the weakest of the heights in it and within 5 m, and the m³ are no surer than that. Between known heights the ground is taken as straight, also from heights beside the surface; where a surface with a measured fall lies today, its own plane counts. The m³ of earth hold for computed_over_m2 and nothing else: left_out_m2 is the rest of area_m2, and left_out_because says why nobody can tell the earth there. Beyond the boundary the ground is only known where its height is recorded at every corner, or where a surface with a measured fall lies; without a recorded boundary it is only known between the recorded heights. beyond_the_heights_m2 is the part of computed_over_m2 that does not lie between known heights; there the ground is taken further. " +
+		"area_m2 leaves out the house and what stands there or is planned to stand there, but no other surface: an old one that is still there gets dug up. layers_m3 holds for all of area_m2. also_planned_here names other planned surfaces on the same ground, for example a second variant; each is computed as if it were alone, so their m³ do not add up. " +
+		"dig_m3 and fill_m3 compare the ground as it is with the new surface, and with the bottom of its layers when thickness_mm is known; earth as it lies, not loosened, without working space, slopes at the edge or a layer under kerbs. Nothing here says what the layers should be or where water runs"
+	inTheWayIs = "what is recorded inside the outline. Lines, shafts, trenches and found lines come first and are all listed, also those whose place or course is not known, and those drawn beside it that may lie here because a second place fits their measurements: points_with_two_places names the points, and one more distance settles them; in_the_way_not_listed counts what is left out of the rest, by kind. Depths go to the upper edge. A point with between lies on the way between two points of the line and is computed as if the line ran evenly there; of all places on the way, the one where it lies highest is listed. depth_source and below_new_surface_source: survey was measured on site, plan was read off a drawing, assumed is neither. " +
+		"within_the_layers: yes when the entered layers reach down to it, no when they do not, cannot be said when a depth, a height or the thickness is missing, is only assumed or differs by less than twice its uncertainty. A yes can rest on an assumed depth, a no never does; neither does a line get a no that ends at a device inside the outline, because it comes up there"
+	halfway    = "halfway along; ends has both ends, which can differ"
+	areaOfBank = "seen from above, between its top and its foot, without the house; the slope itself is larger"
 )
 
 // Spot is what is known about a point of the plot.
@@ -98,8 +110,18 @@ type PlotShape struct {
 	Ends    []PlotEnd          `json:"ends,omitempty"`                 // of a bank or a wall with a foot
 	Steps   *float64           `json:"steps,omitempty"`
 	Rise    *float64           `json:"step_rise_mm,omitempty"`
-	Unknown map[string]string  `json:"unknown,omitempty"`
-	Remark  string             `json:"remark"`
+
+	// of something that is planned
+	New        *plot.Works      `json:"new_surface,omitempty"`
+	NewIs      string           `json:"new_surface_is,omitempty"`
+	InTheWay   *[]plot.InTheWay `json:"in_the_way,omitempty"` // empty is an answer too
+	InTheWayIs string           `json:"in_the_way_is,omitempty"`
+	NotListed  map[string]int   `json:"in_the_way_not_listed,omitempty"` // by kind; never lines and what else lies in the ground
+	BeforeDig  string           `json:"before_digging,omitempty"`
+	Beyond     *float64         `json:"outside_the_boundary_m2,omitempty"`
+
+	Unknown map[string]string `json:"unknown,omitempty"`
+	Remark  string            `json:"remark"`
 }
 
 // PlotEnd is how a bank or wall falls at one end of its top.
@@ -140,36 +162,41 @@ type PlotSlope struct {
 }
 
 // plotShape is nil for what does not belong to the plot.
-func plotShape(now *state, id string) *PlotShape {
+func plotShape(ctx context.Context, now *state, lang, id string) (*PlotShape, error) {
 	b := now.b
 	if b.Plot == nil {
-		return nil
+		return nil, nil
 	}
-	r := &plotReader{now: now, spots: spotsOf(now), names: plot.NewPlaces(now.result.Geometry),
+	r := &plotReader{ctx: ctx, now: now, spots: spotsOf(now), names: plot.NewPlaces(now.result.Geometry),
+		today: now.result.Geometry.Today(plane.NewKit(ctx)), lang: lang,
 		out: &PlotShape{Points: []EdgeSpot{}, Unknown: map[string]string{}, Remark: spotRemark}}
 	if slices.ContainsFunc(b.Plot.Points, func(p *building.Point) bool { return p.ID == id }) {
 		r.edge("", id)
 		if spot := r.out.Points[0]; spot.Ground == nil {
 			r.out.Unknown["ground_mm"] = r.noGround(id)
 		}
-		return r.out
+		return r.out, nil
 	}
 	if id == b.Plot.ID {
 		r.boundary()
-		return r.out
+		return r.out, nil
 	}
 	i := slices.IndexFunc(b.Plot.Elements, func(e *building.Element) bool { return e.ID == id })
 	if i < 0 {
-		return nil
+		return nil, nil
 	}
 	r.element(b.Plot.Elements[i])
-	return r.out
+	return r.out, r.err
 }
 
 type plotReader struct {
+	ctx   context.Context
+	err   error
 	now   *state
 	spots spots
 	names *plot.Places
+	today *geometry.Today
+	lang  string
 	out   *PlotShape
 }
 
@@ -239,7 +266,16 @@ func (r *plotReader) element(e *building.Element) {
 	for _, a := range s.Areas {
 		if a.ID == e.ID {
 			r.area(a)
+			if a.State == building.Planned && r.err == nil {
+				r.toCome(a, e)
+				r.inTheWay(a.ID, a.Ring)
+			}
 			return
+		}
+	}
+	for _, x := range s.Objects {
+		if x.ID == e.ID && x.State == building.Planned && len(x.Ring) > 2 {
+			r.inTheWay(x.ID, x.Ring)
 		}
 	}
 	for _, x := range s.Banks {
@@ -272,7 +308,26 @@ func (r *plotReader) heights() (known int, sigma float64) {
 func (r *plotReader) area(a *geometry.SiteArea) {
 	outline := math.Round(100*ringArea(a.Ring)) / 100
 	r.out.Area, r.out.AreaIs, r.out.Outline = &a.Area, areaWithoutHouse, &outline
-	if outline > 0 && a.Area.Value != nil && *a.Area.Value == 0 {
+	switch today := r.today.Area(a); {
+	case a.State == building.Planned && a.Area.Value != nil:
+		area := a.Area
+		area.Value = new(plane.Round(r.today.Extent(a).Area()/1e6, 2))
+		if math.Abs(*area.Value-*a.Area.Value) < 0.01 {
+			area.Value = a.Area.Value
+		}
+		r.out.Area, r.out.AreaIs = &area, areaPlanned
+		if today != nil && *area.Value-*today >= 0.01 {
+			r.out.AreaIs = areaPlannedUnder
+		}
+	case today != a.Area.Value:
+		area := a.Area
+		area.Value = today
+		r.out.Area, r.out.AreaIs = &area, areaToday
+	}
+	if r.err = r.today.Err(); r.err != nil {
+		return
+	}
+	if outline > 0 && r.out.Area.Value != nil && *r.out.Area.Value == 0 {
 		r.out.AreaIs = areaCovered
 	}
 	known, _ := r.heights()
@@ -303,6 +358,142 @@ func (r *plotReader) area(a *geometry.SiteArea) {
 		r.out.Unknown["slope"] = "one slope is only computed for driveways, paths, terraces and parking spaces, which are laid in one plane; compare the heights of the corners"
 	default:
 		r.out.Unknown["slope"] = "the corners with a height do not lie in one plane, or lie too close together, so there is no single slope; compare their heights"
+	}
+}
+
+// toCome says how a planned surface comes to lie, and why that is not known.
+func (r *plotReader) toCome(a *geometry.SiteArea, e *building.Element) {
+	if r.out.New, r.err = plot.WorksOf(r.ctx, r.now.b, r.now.result.Geometry, a); r.err != nil {
+		return
+	}
+	if r.out.New == nil {
+		if !slices.Contains(slopedAreas, a.Type) {
+			return
+		}
+		r.out.Unknown["new_surface"] = noNewSurface(e)
+		return
+	}
+	r.out.NewIs = newSurfaceIs
+	r.out.New.NoEarth, r.out.New.WhyLeft = r.say(r.out.New.NoEarth), r.say(r.out.New.WhyLeft)
+	if r.out.New.Thickness == nil {
+		r.out.Unknown["layers_m3"] = "nobody has entered how thick everything is that will be laid: the dimension thickness of this surface, in mm. The person has to say it; do not fill in a usual one"
+	}
+}
+
+// say translates a text of another package; "" stays.
+func (r *plotReader) say(text string) string {
+	if text == "" {
+		return ""
+	}
+	return i18n.T(r.lang, text)
+}
+
+// noNewSurface is why the height of a planned surface is not known.
+func noNewSurface(e *building.Element) string {
+	if e.Grade != nil {
+		return "it needs the height of the new surface at " + e.Grade.From + " (height in grade), or a measured height of the ground there"
+	}
+	return "it needs grade: from and to, two points in the direction of the fall, fall in percent, and height, that of the new surface at from"
+}
+
+// NewSurface is a planned surface in the preview of a change.
+type NewSurface struct {
+	ID      string      `json:"id"`
+	Name    string      `json:"name,omitempty"`
+	Works   *plot.Works `json:"new_surface,omitempty"`
+	Unknown string      `json:"unknown,omitempty"`
+}
+
+const surfacesListed = 5
+
+// newSurfaces are the planned surfaces that a change touches, also by another place or height of a corner or by other ground
+// below, so that heights and amounts are seen before it is stored. The second list has the ids of more of them.
+func newSurfaces(ctx context.Context, c Change, before, forms map[string]form, after *state, lang string) (all []NewSurface, more []string) {
+	site := after.result.Geometry.Site
+	if site == nil || after.b.Plot == nil {
+		return nil, nil
+	}
+	touched := map[string]bool{}
+	for _, x := range c.Difference.Added {
+		touched[x.ID] = true
+	}
+	for _, x := range c.Difference.Changed {
+		touched[x.ID] = true
+	}
+	for _, row := range c.Added {
+		touched[text(row, "target")] = true
+	}
+	for _, a := range site.Areas {
+		if a.State != building.Planned || !touched[a.ID] && !liesDifferently(before[a.ID].laid, forms[a.ID].laid) {
+			continue
+		}
+		x := NewSurface{ID: a.ID}
+		if a.Name != nil {
+			x.Name = *a.Name
+		}
+		if len(all) == surfacesListed {
+			more = append(more, a.ID)
+			continue
+		}
+		works, err := plot.WorksOf(ctx, after.b, after.result.Geometry, a)
+		switch i := slices.IndexFunc(after.b.Plot.Elements, func(e *building.Element) bool { return e.ID == a.ID }); {
+		case err != nil: // no reason to refuse the change
+			x.Unknown = "its heights and amounts could not be computed"
+		case works != nil:
+			if works.NoEarth != "" {
+				works.NoEarth = i18n.T(lang, works.NoEarth)
+			}
+			x.Works = works
+		case i >= 0 && slices.Contains(slopedAreas, a.Type):
+			x.Unknown = noNewSurface(after.b.Plot.Elements[i])
+		default:
+			continue
+		}
+		all = append(all, x)
+	}
+	return all, more
+}
+
+// liesDifferently compares the pieces of a surface before and after a change.
+func liesDifferently(before, after [][]geometry.Point3) bool {
+	const least = 5.0 // mm; every new measurement moves everything a little
+	return !slices.EqualFunc(before, after, func(p, q []geometry.Point3) bool {
+		return slices.EqualFunc(p, q, func(a, b geometry.Point3) bool { return plane.Dist3(a, b) < least })
+	})
+}
+
+const waysListed = 40
+
+func (r *plotReader) inTheWay(id string, ring []geometry.Point3) {
+	if r.err != nil {
+		return
+	}
+	found, beyond, err := plot.WhatIsInTheWay(r.ctx, r.now.b, r.now.result, id, ring)
+	if r.err = err; err != nil {
+		return
+	}
+	listed, rest := []plot.InTheWay{}, 0
+	for _, x := range found {
+		if !x.InGround() {
+			if rest++; rest > waysListed {
+				if r.out.NotListed == nil {
+					r.out.NotListed = map[string]int{}
+				}
+				r.out.NotListed[x.Kind]++
+				continue
+			}
+		}
+		for i := range x.Points {
+			x.Points[i].Unknown = r.say(x.Points[i].Unknown)
+		}
+		for i, text := range x.Unknown {
+			x.Unknown[i] = r.say(text)
+		}
+		listed = append(listed, x)
+	}
+	r.out.InTheWay, r.out.InTheWayIs, r.out.BeforeDig = &listed, inTheWayIs, i18n.T(r.lang, dig.Notice)
+	if r.out.Beyond = beyond; beyond == nil {
+		r.out.Unknown["outside_the_boundary_m2"] = plotEdge(r.now).Unknown
 	}
 }
 

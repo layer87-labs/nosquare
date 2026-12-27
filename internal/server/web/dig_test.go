@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -54,6 +55,20 @@ func TestDigPage(t *testing.T) {
 		if a := ada.get(base + "?from=A&distance=" + distance + "&from=B&distance=9"); a.Status != http.StatusUnprocessableEntity {
 			t.Errorf("%s m: %d", distance, a.Status)
 		}
+	}
+	// a trench that is drawn far away, while a second place fits the measurements of its end
+	data, err := os.ReadFile("../../../examples/detached-house/model/plot.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := ada.api("POST", "/buildings?name=second", archive(t, "detached-house", map[string]string{
+		"model/plot.yaml": strings.Replace(string(data), "elements:\n", "  - {id: \"p-new\", kind: \"site\"}\nelements:\n  - {id: \"e-second\", type: \"site:trench\", name: \"Second trench\", line: [\"p-water-out\", \"p-new\"]}\n", 1),
+		"observations/new.jsonl": `{"id":"o-new-1","kind":"distance","from":"p-ground-x2","to":"p-new","value":4724,"sigma":10,"source":"survey"}
+{"id":"o-new-2","kind":"distance","from":"p-ground-x3","to":"p-new","value":7967,"sigma":10,"source":"survey"}
+{"id":"o-new-3","kind":"coordinate","at":"p-new","value":[15000,2000],"sigma":1000,"source":"assumption"}
+`}), "Content-Type", "application/zip")
+	if page := ada.get("/buildings/" + field(t, second, "building") + "/dig?point=p-rain-1"); !strings.Contains(page.Body, "Second trench, one more distance settles it: p-new") {
+		t.Errorf("%d: the trench with two possible places is missing", page.Status)
 	}
 	// a line that somebody came across in the garden, not measured on its way
 	made := ada.api("POST", "/buildings?name=seen", archive(t, "detached-house", map[string]string{"model/found.yaml": "found:\n  - {id: found-1, kind: cable, live: unknown, spots: [{point: p-stone-1}, {point: p-rain-1}]}\n"}), "Content-Type", "application/zip")

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
@@ -18,6 +19,14 @@ func (m *Model) percent(f *geometry.AreaFall) string {
 		key = "fall_wanted"
 	}
 	return m.t.fill(cmp.Or(key, "fall_assumed"), "percent", m.numbers.decimal(f.Percent, 1))
+}
+
+// areaToday is nil when it could not be computed; the kit of the drawings says so.
+func (m *Model) areaToday(a *geometry.SiteArea) *float64 {
+	if m.today == nil {
+		m.today = m.g.Today(m.kit)
+	}
+	return m.today.Area(a)
 }
 
 // areaRows are the texts below the name of an area.
@@ -33,7 +42,9 @@ func (m *Model) areaRows(a *geometry.SiteArea) []string {
 		}
 		return append(rows, m.t.fill(key, "count", general(count), "rise", m.numbers.decimal(value(geometry.Quantity{Value: cmp.Or(a.Rise, new(float64))})/10, 1)))
 	case a.Area.Value != nil:
-		rows = append(rows, m.numbers.decimal(*a.Area.Value, 1)+" m²")
+		if area := m.areaToday(a); area != nil {
+			rows = append(rows, m.numbers.decimal(*area, 1)+" m²")
+		}
 	}
 	if a.Fall != nil {
 		rows = append(rows, m.percent(a.Fall))
@@ -134,12 +145,41 @@ func (v *outdoorView) covers() {
 	}
 }
 
-// toCome reports whether an area with a new surface is drawn although it is only planned.
-func (m *Model) toCome(a *geometry.SiteArea) bool {
-	return m.shows(a.State) && !shown(a.State) && a.Fall != nil && a.Fall.Wanted
+// toCome reports whether an area is drawn although it is only planned.
+func (m *Model) toCome(a *geometry.SiteArea) bool { return m.shows(a.State) && !shown(a.State) }
+
+// surfaces draws what is planned over what is there today.
+func (m *Model) surfaces(c *Canvas, mask shape, as plotStyle) []caption {
+	var captions []caption
+	line := func(layer, pen, id string) Style { return ink(layer, pen).in(as.color).of(id) }
+	for _, a := range m.g.Site.Areas {
+		if !m.toCome(a) {
+			continue
+		}
+		free := m.kit.Difference(m.inner(a.Ring), mask).Simplify(0.5)
+		c.outline(free, line("P-AREA", "visible", a.ID).dashed(plannedDash))
+		rows := []string{m.itemName(a.SiteItem) + ", " + m.t.word["planned"]}
+		if as.detailed {
+			rows = append(rows, m.areaRows(a)...)
+			m.fallArrow(c, a, free, line("P-AREA", "thin", a.ID))
+		}
+		captions = append(captions, caption{free, rows, line("P-TEXT", "thin", a.ID), true})
+	}
+	for _, o := range m.g.Site.Objects {
+		if o.State != building.Planned || !m.planned || len(o.Ring) < 3 || o.Type == geometry.VehicleType {
+			continue
+		}
+		free := m.kit.Difference(m.inner(o.Ring), mask).Simplify(0.5)
+		c.outline(free, line("P-OUTBUILDING", "visible", o.ID).dashed(plannedDash))
+		c.take(free, 1, 0.3)
+		captions = append(captions, caption{free, []string{m.itemName(o.SiteItem) + ", " + m.t.word["planned"]}, line("P-TEXT", "thin", o.ID), true})
+	}
+	return captions
 }
 
-func (m *Model) graded() bool { return slices.ContainsFunc(m.g.Site.Areas, m.toCome) }
+func (m *Model) graded() bool {
+	return slices.ContainsFunc(m.g.Site.Areas, func(a *geometry.SiteArea) bool { return m.toCome(a) && a.Fall != nil && a.Fall.Wanted })
+}
 
 // sloped reports whether something on the plot has a fall or lies on two levels.
 func (m *Model) sloped() bool {

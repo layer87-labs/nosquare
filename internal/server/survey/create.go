@@ -202,7 +202,7 @@ func (j *job) plan(ctx context.Context, now *state) (*Result, error) {
 func (j *job) drafted(ctx context.Context, now *state, args PlanArgs) (*state, Change, error) {
 	c := Change{NeedsConfirm: !j.Input.Tool.Confirmed}
 	rooms, openings := j.sizes(now)
-	now.letGo() // drafting loads the building two more times
+	now.letGo(ctx) // drafting loads the building two more times
 	memory := storage.NewMemory(now.files)
 	made, err := draft.Apply(ctx, memory, []byte(args.Plan), "plan", args.Replace)
 	if err != nil {

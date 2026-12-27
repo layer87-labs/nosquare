@@ -527,6 +527,26 @@ func TestStepsAndBanksOutside(t *testing.T) {
 	}
 }
 
+func TestAnOldDrivewayIsCountedBesideANewOne(t *testing.T) {
+	const old = `  - {id: "e-drive", type: "site:driveway", outline: [p-e1, p-e2, p-e3, p-e4], name: "Driveway"}`
+	h := houses.Slope(t)
+	h.Edit("model/plot.yaml", old, old+"\n"+`  - {id: "e-new", type: "site:driveway", state: "planned", outline: [p-e1, p-e2, p-e3, p-e4]}`)
+	b, r := h.Derive()
+	list, err := quantity.Of(b, r, quantity.Selection{}, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]float64{}
+	for _, l := range list.Lines {
+		if l.Type == "site:driveway" {
+			got[l.Objects[0]] = l.Count
+		}
+	}
+	if len(got) != 2 || got["e-drive"] != got["e-new"] || got["e-drive"] < 33 {
+		t.Errorf("%v", got)
+	}
+}
+
 func TestAPlannedShutterIsNotCountedAsOneThatIsThere(t *testing.T) {
 	h := houses.Example(t, "detached-house")
 	for param, value := range map[string]string{"core.shutter": "roller", "core.shutter_state": "planned"} {
