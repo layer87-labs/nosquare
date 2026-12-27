@@ -3,6 +3,7 @@ import { parseGeometry } from './contract.ts';
 import { dict, type Lang } from './i18n.ts';
 import { Refusal, type Refused } from './refusal.ts';
 import { busy, type Live } from './live.ts';
+import { crossedHint } from './shade.ts';
 import { inGarden, isOutside, Model, type Trace } from './model.ts';
 import { PropertyColors, propertyKeys, propertyName, propertyText, REST } from './properties.ts';
 import { Engine, type Hit } from './scene/engine.ts';
@@ -1075,7 +1076,7 @@ export class NosquareViewer extends HTMLElement {
 
     const hint = this.tool === 'measure' ? t.measureHint : this.tool === 'demo' ? t.demoHint : state.view === 'walk' ? this.walkHint() : '';
     const crossed = !hint && this.engine?.shaded.size && state.states.includes('planned') && state.cover && !state.sel && !state.storey && !state.room && state.scope !== 'plot';
-    if (crossed) ui.hint.replaceChildren(h('span', {}, typeof this.sunshine === 'object' && this.sunshine?.north_assumed ? t.solar.crossedRough : t.solar.crossed));
+    if (crossed) ui.hint.replaceChildren(h('span', {}, crossedHint(typeof this.sunshine === 'object' ? this.sunshine : null, t.solar)));
     const left = !hint && this.engine?.level === null && state.scope !== 'plot' ? model.leftOut : [];
     const broken = hint ? [] : model.broken(this.language);
     if (broken.length || (left.length && !crossed)) {

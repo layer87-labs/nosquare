@@ -4,6 +4,8 @@ import (
 	"context"
 	"math"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
@@ -24,17 +26,43 @@ const SunNote = "Direct sun under a clear sky, by the sun's own time: at 12 it i
 const AssumedNorth = "North is only assumed here, so the hours and the shade are rough; read a compass at one side of the house"
 
 // UncountedText is said beside every result when something next door has no shape.
-const UncountedText = "%s casts no shade here: its outline crosses itself"
+const UncountedText = "No shade is counted from %s: the outline crosses itself"
 
 // OpenText is said beside the result when a fence or gate rises above the lowest panels: it lets sun through, and how much
 // of it is closed is not recorded.
-const OpenText = "%s casts no shade here: nobody has recorded how much of it is closed"
+const OpenText = "No shade is counted from %s: nobody has recorded how much of it is closed"
 
 // LeftOutText is said beside the result when things have too many parts to follow their shade.
-const LeftOutText = "%s casts no shade here: with it there is too much to compute"
+const LeftOutText = "No shade is counted from %s: with it there is too much to compute"
 
 // GuessedText is said beside the result when something throws its shade with a size that nobody has recorded.
-const GuessedText = "%s casts shade here with a size that is only assumed: nobody has recorded how high or how wide it is"
+const GuessedText = "The shade of %s is counted with a size that is only assumed: nobody has recorded how high or how wide it is"
+
+// Names joins names for a sentence. It says the first ten and how many more there are, and cuts long ones, so that what
+// comes after them is read as well.
+func Names(lang string, names []string) string {
+	const many, long = 10, 60 // names, characters
+	var said []string
+	for _, name := range names[:min(len(names), many)] {
+		if letters := []rune(name); len(letters) > long {
+			name = strings.TrimRight(string(letters[:long]), " ") + "…"
+		}
+		said = append(said, name)
+	}
+	text := strings.Join(said, ", ")
+	if more := len(names) - many; more > 0 {
+		return i18n.T(lang, "%s and %d more", text, more)
+	}
+	return text
+}
+
+// Percent says a share as whole percent, without the sign. A little is not nothing.
+func Percent(lang string, share float64) string {
+	if share > 0 && share < 0.01 {
+		return i18n.T(lang, "less than %d", 1)
+	}
+	return strconv.FormatFloat(math.Round(share*100), 'f', 0, 64)
+}
 
 // MissingText says what has to be known before anything can be said about the sun.
 func MissingText(s *Sunshine) string {
@@ -116,14 +144,11 @@ func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang s
 	}
 	bodies, tops := bodiesOf(ctx, g)
 	// What stands in the open can have any number of parts. When it is too much, it is left out and named, so that roofs,
-	// chimneys and trees still count. Half of the effort is for the try with it.
+	// chimneys and trees still count. Each of the two tries may take the whole effort: with less for the first one, things
+	// would be left out that can be followed.
 	extra := func(t top) bool { return t.name != "" }
-	extras, effort := slices.ContainsFunc(tops, extra), solar.Effort{}
-	if extras {
-		effort = solar.Half()
-	}
-	err := s.follow(ctx, b, g, lang, bodies, tops, effort)
-	if err == nil && extras && slices.ContainsFunc(s.Fields, func(f FieldSun) bool { return f.TooLarge }) {
+	err := s.follow(ctx, b, g, lang, bodies, tops)
+	if err == nil && slices.ContainsFunc(tops, extra) && slices.ContainsFunc(s.Fields, func(f FieldSun) bool { return f.TooLarge }) {
 		few, low := []solar.Body{}, []top{}
 		for i, t := range tops {
 			if !extra(t) {
@@ -131,7 +156,7 @@ func Sun(ctx context.Context, b *building.Building, g *geometry.Geometry, lang s
 			}
 		}
 		s.Fields, s.Open, s.Guessed = nil, nil, nil
-		if err = s.follow(ctx, b, g, lang, few, low, solar.Effort{}); err == nil {
+		if err = s.follow(ctx, b, g, lang, few, low); err == nil {
 			s.LeftOut = leftOut(b, g, lang, tops)
 			s.Guessed = slices.DeleteFunc(s.Guessed, func(name string) bool { return slices.Contains(s.LeftOut, name) })
 		}
@@ -169,7 +194,8 @@ func lowest(f *geometry.SolarField) float64 {
 }
 
 // follow works out the shade of some bodies on every planned field.
-func (s *Sunshine) follow(ctx context.Context, b *building.Building, g *geometry.Geometry, lang string, bodies []solar.Body, tops []top, spent solar.Effort) error {
+func (s *Sunshine) follow(ctx context.Context, b *building.Building, g *geometry.Geometry, lang string, bodies []solar.Body, tops []top) error {
+	var spent solar.Effort
 	lets, guessed := seeThrough(b, g, lang), guesses(b, g, lang)
 	for _, f := range g.Solar {
 		if len(f.Panels) == 0 || f.State != building.Planned {
