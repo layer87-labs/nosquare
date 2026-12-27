@@ -60,7 +60,10 @@ type Here struct {
 	Found    []Buried        `json:"found"`
 	Unplaced []Lost          `json:"unplaced"` // recorded somewhere in the garden; may lie here too
 	Passing  []Seen          `json:"passing"`  // found lines seen a little further away; where they lead is not known, maybe here
-	Notice   string          `json:"notice"`
+	// Elsewhere is drawn further away, but a second place fits its measurements, so it may lie here too. Missing are the
+	// points that one more distance settles.
+	Elsewhere []Lost `json:"elsewhere,omitempty"`
+	Notice    string `json:"notice"`
 }
 
 // Lost is something of which nobody measured where it lies, or only for a part.
@@ -142,6 +145,7 @@ func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
 		return nil, err
 	}
 	answer := dig.At(g, place, args.Within, house)
+	answer.Beside(g, plot.TwoPlaces(now.b, now.result))
 	here := &Here{At: answer.At, Sigma: answer.Sigma, Certain: answer.Certain, Within: answer.Within, House: answer.House,
 		Found: []Buried{}, Unplaced: []Lost{}, Passing: []Seen{}, Notice: i18n.T(j.Input.Tool.Language, dig.Notice)}
 	a.Here = here
@@ -153,7 +157,7 @@ func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
 	for _, b := range answer.Passing {
 		here.Passing = append(here.Passing, Seen{Seen: b, Name: names(b.ID), KindName: i18n.T(j.Input.Tool.Language, names(b.Type))})
 	}
-	for _, u := range answer.Unplaced {
+	lost := func(u geometry.Unplaced) Lost {
 		lost := Lost{Object: Object{u.ID, names(u.ID)}, Missing: []string{}}
 		for _, m := range u.Missing {
 			text := (&objectNames{now: now, lang: j.Input.Tool.Language}).of(m.Named, "", m.ID)
@@ -162,7 +166,13 @@ func (j *job) dig(ctx context.Context, now *state) (*Result, error) {
 			}
 			lost.Missing = append(lost.Missing, text)
 		}
-		here.Unplaced = append(here.Unplaced, lost)
+		return lost
+	}
+	for _, u := range answer.Unplaced {
+		here.Unplaced = append(here.Unplaced, lost(u))
+	}
+	for _, u := range answer.Elsewhere {
+		here.Elsewhere = append(here.Elsewhere, lost(u))
 	}
 	return answeredWith(a, visibleJSON)
 }

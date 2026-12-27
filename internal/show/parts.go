@@ -282,8 +282,13 @@ func (s *scene) roof(r *geometry.Roof) {
 		if p.Material != nil {
 			token = ofMaterial(s.g, *p.Material, usual)
 		}
-		if len(p.Ring) == len(p.Underside) {
-			s.put(token, r.State.Or(), r.Determined, false, true, bodies([]geometry.Solid{{Bottom: p.Underside, Top: p.Ring}}, everything)...)
+		token = ofRoof(r.CoveringColor, token)
+		// the underside, the covering, and the sides one after the other
+		if faces := bodies([]geometry.Solid{{Bottom: p.Underside, Top: p.Ring}}, everything); len(faces) == len(p.Ring)+2 {
+			fronts, below := roofEdges(r, &p, flat, token)
+			for k, token := range slices.Concat([]string{below, token}, fronts) {
+				s.put(token, r.State.Or(), r.Determined, false, true, faces[k])
+			}
 		} else {
 			s.put(token, r.State.Or(), r.Determined, false, true, ring(p.Ring))
 		}
@@ -294,6 +299,40 @@ func (s *scene) roof(r *geometry.Roof) {
 		s.guessed(others, r.ID, r.Named, "how its eaves are cut is only assumed")
 	}
 	s.put("facade", r.State.Or(), r.Determined, false, true, bodies(r.Cheeks, everything)...)
+	s.roofs = s.roofs || s.g.Types[r.Type].Appearance != "glass"
+}
+
+// roofEdges are the tokens in front of every edge of a side of a roof, and below the side. Where nobody has said how they are
+// clad they are like the covering, and so are the edges between two sides.
+func roofEdges(r *geometry.Roof, p *geometry.RoofPlane, flat bool, covering string) (fronts []string, below string) {
+	shared := func(a, b geometry.Point3) bool {
+		return slices.ContainsFunc(r.Planes, func(o geometry.RoofPlane) bool {
+			return o.ID != p.ID && slices.Contains(o.Ring, a) && slices.Contains(o.Ring, b)
+		})
+	}
+	below = covering
+	longest := 0.0
+	for k, a := range p.Ring {
+		b := p.Ring[(k+1)%len(p.Ring)]
+		said := r.Trim
+		if own := slices.IndexFunc(p.Trims, func(t geometry.SideTrim) bool { return t.Side == k }); own >= 0 {
+			said = &p.Trims[own].Trim
+		}
+		if said == nil || shared(a, b) {
+			fronts = append(fronts, covering)
+			continue
+		}
+		front, under := ofTrim(*said, flat)
+		fronts = append(fronts, front)
+		long := plane.Dist(a.Plan(), b.Plan())
+		if slices.ContainsFunc(p.Eaves, func(e geometry.Eaves) bool { return e.Side == k }) {
+			long *= 10 // the underside looks like that of its eaves
+		}
+		if long > longest {
+			longest, below = long, under
+		}
+	}
+	return fronts, below
 }
 
 // isHollow is for the empty space above a ceiling or in a shaft.
@@ -547,11 +586,15 @@ func (s *scene) site() {
 	for _, x := range site.Banks {
 		lay(&x.SiteItem, x.Facets, 0, false)
 	}
-	kit := plane.NewKit(context.Background())
+	today := s.g.Today(plane.NewKit(context.Background()))
 	for _, x := range site.Areas {
 		facets := x.Facets
-		if s.what.Without {
-			facets = s.g.FacetsToday(kit, x)
+		if s.what.Without || x.State == building.Planned {
+			facets = today.Facets(x)
+		}
+		if today.Err() != nil {
+			s.missing(x.ID, x.Named, x.State, "its area could not be computed")
+			continue
 		}
 		lay(&x.SiteItem, facets, onGround, len(x.Ring) > 2)
 		if x.State == building.Planned && s.what.From == above && s.wanted(x.State) { // the plan of the plot is what somebody wants to see

@@ -208,11 +208,11 @@ func TestCheeksOfADormer(t *testing.T) {
 		{"overhang, a door", dormer(func(c *cottage) { c.sill = 0 }), "5400..5500 1300..2059, 2500..2600 1300..2059"},
 		{"overhang, a wall that begins above the main roof", dormer(func(c *cottage) {
 			c.floor, c.sill, c.head = 4200, 300, 900
-		}), "4000..5000 1000..1100, 2500..4000 1000..1100, 5000..5500 1000..1100, 5400..5500 1000..1224, 5400..5500 1300..2059, 2500..2600 1000..1224, 2500..2600 1300..2059"},
+		}), "4000..5000 1000..1100, 2500..4000 1000..1100, 5000..5500 1000..1100, 5400..5500 1100..1224, 5400..5500 1300..2059, 2500..2600 1100..1224, 2500..2600 1300..2059"},
 		{"overhang, a wall that does not reach the roof", dormer(func(c *cottage) {
 			c.sill, c.head = 500, 1000
 			c.change = low("w-att-1")
-		}), "2500..5500 500..600, 5400..5500 500..1000, 5400..5500 1300..2059, 5400..5500 1000..1300, 2500..2600 500..1000, 2500..2600 1300..2059, 2500..2600 1000..1300"},
+		}), "2500..5500 500..600, 5400..5500 600..1000, 5400..5500 1300..2059, 5400..5500 1000..1300, 2500..2600 600..1000, 2500..2600 1300..2059, 2500..2600 1000..1300"},
 		{"overhang, a wall shorter than the dormer", dormer(func(c *cottage) {
 			c.west, c.change = 3500, low("w-att-4")
 		}), "5400..5500 1300..2059, 2600..3500 1300..1400, 2500..2600 1300..2059"},
@@ -223,28 +223,28 @@ func TestCheeksOfADormer(t *testing.T) {
 				h.DropLines("model/storeys/attic.yaml", `id: "w-att-`)
 				h.Edit("model/storeys/attic.yaml", "walls:\n", "walls: []\n")
 			}
-		}), "2500..5500 500..600, 5400..5500 500..2059, 2500..2600 500..2059"},
+		}), "2500..5500 500..600, 5400..5500 600..2059, 2500..2600 600..2059"},
 		{"no front wall, but the outline says where it is", dormer(func(c *cottage) { c.front = "" }), "5400..5500 1300..2059, 2500..2600 1300..2059"},
-		{"the front wall is only planned", dormer(func(c *cottage) { c.state = "planned" }), "2500..5500 500..600, 5400..5500 500..2059, 2500..2600 500..2059"},
+		{"the front wall is only planned", dormer(func(c *cottage) { c.state = "planned" }), "2500..5500 500..600, 5400..5500 600..2059, 2500..2600 600..2059"},
 		{"the dormer is planned like its front wall", dormer(func(c *cottage) {
 			c.state, c.change = "planned", func(h *houses.House) {
 				h.Edit("model/elements/roof.yaml", `id: "e-dormer",`, `id: "e-dormer", state: "planned",`)
 			}
 		}), "5400..5500 1300..2059, 2500..2600 1300..2059"},
-		{"the front wall is removed", dormer(func(c *cottage) { c.state = "removed" }), "2500..5500 500..600, 5400..5500 500..2059, 2500..2600 500..2059"},
+		{"the front wall is removed", dormer(func(c *cottage) { c.state = "removed" }), "2500..5500 500..600, 5400..5500 600..2059, 2500..2600 600..2059"},
 		{"an inner wall", dormer(func(c *cottage) {
 			c.outline, c.front = 0, `[{room: "r-att", edge: ["p-atti-1", "p-atti-2"]}, {room: "r-eaves", edge: ["p-eaves-4", "p-eaves-3"]}]`
 			c.rooms = "  - {id: \"r-eaves\", name: \"Front\", type: \"core:room\", lod: 1, boundary: " + ringOf("eaves") + ", floor: {surface: \"level\"}, ceiling: {surface: \"roof\"}}\n"
-		}), "2500..5500 500..600, 5400..5500 500..1000, 5400..5500 1300..2059, 2500..2600 500..1000, 2500..2600 1300..2059"},
+		}), "2500..5500 500..600, 5400..5500 600..1000, 5400..5500 1300..2059, 2500..2600 600..1000, 2500..2600 1300..2059"},
 		{"a gable", dormer(gabled), "2500..2600 1300..1314, 5400..5500 1300..1314"},
-		{"a gable without walls", dormer(func(c *cottage) { gabled(c); noWalls(c) }), "2500..4000 500..600, 2500..2600 500..1314, 4000..5500 500..600, 5400..5500 500..1314"},
+		{"a gable without walls", dormer(func(c *cottage) { gabled(c); noWalls(c) }), "2500..4000 500..600, 2500..2600 600..1314, 4000..5500 500..600, 5400..5500 600..1314"},
 		{"a hip", dormer(hipped), "2500..2600 1300..1314, 5400..5500 1300..1314"},
-		{"a hip without walls", dormer(func(c *cottage) { hipped(c); noWalls(c) }), "2500..5500 500..600, 2500..2636 500..600, 5364..5500 500..600, 2500..2600 500..573, 2500..2600 500..1314, 5400..5500 500..573, 5400..5500 500..1314"},
+		{"a hip without walls", dormer(func(c *cottage) { hipped(c); noWalls(c) }), "2500..5500 500..600, 2500..2636 500..600, 5364..5500 500..600, 2500..2600 600..1314, 5400..5500 600..1314"},
 		{"overhang in front of the house, the wall is too low", dormer(func(c *cottage) {
 			c.eaves, c.outline, c.sill, c.head = -300, 0, 500, 1000
 			tooLow(c, "w-att-1")
-		}), "2500..4000 0..100, 5000..5500 0..100, 4000..5000 0..100, 5400..5500 1300..2059, 5400..5500 0..1300, 2500..2600 1300..2059, 2500..2600 0..1300"},
-		{"overhang in front of the house, the wall is removed", dormer(func(c *cottage) { c.eaves, c.outline, c.state = -300, 0, "removed" }), "2500..5500 0..100, 5400..5500 0..2059, 2500..2600 0..2059"},
+		}), "2500..4000 0..100, 5000..5500 0..100, 4000..5000 0..100, 5400..5500 1300..2059, 5400..5500 100..1300, 2500..2600 1300..2059, 2500..2600 100..1300"},
+		{"overhang in front of the house, the wall is removed", dormer(func(c *cottage) { c.eaves, c.outline, c.state = -300, 0, "removed" }), "2500..5500 0..100, 5400..5500 100..2059, 2500..2600 100..2059"},
 		{"a low room below the main roof in front", dormer(func(c *cottage) {
 			c.outline, c.front = 0, `[{room: "r-att", edge: ["p-atti-1", "p-atti-2"]}, {room: "r-eaves", edge: ["p-eaves-4", "p-eaves-3"]}]`
 			c.rooms = "  - {id: \"r-eaves\", name: \"Eaves\", type: \"core:room\", lod: 1, boundary: " + ringOf("eaves") + ", floor: {surface: \"level\"}, ceiling: {surface: \"level\"}}\n"

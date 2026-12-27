@@ -72,6 +72,7 @@ type Model struct {
 	t        *texts
 	numbers  Numbers
 	kit      *plane.Kit
+	today    *geometry.Today
 
 	furniture bool // plans show free objects
 	around    bool // the plot is drawn around the house
@@ -567,7 +568,7 @@ func (m *Model) check() error {
 // fork returns the same model with a Kit of its own, so that several drawings can be made at once.
 func (m *Model) fork(ctx context.Context) *Model {
 	other := *m
-	other.kit = plane.NewKit(ctx)
+	other.kit, other.today = plane.NewKit(ctx), nil
 	return &other
 }
 

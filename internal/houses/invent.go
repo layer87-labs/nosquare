@@ -41,12 +41,14 @@ type Design struct {
 	Verge          int    // overhang at the sides
 	Attic          bool   // a storey below a gable or a hip
 	Knee, Setback  int    // of the attic: height below the roof at the edge of the house, and how far its walls stand back
+	Low            bool   // the rooms of the attic end 100 mm below the roof at that edge, so that none goes up into the dormer
 	Dormer         string // shed, gable or hip, in front, with a window
 	DormerFrom     int    // left side of its front wall
 	DormerTo       int    // and the right one
 	DormerSetback  int    // of its front wall: Setback, or less by more than the wall is thick
 	DormerOverhang int    // in front of it
 	DormerVerge    int    // beside it
+	DormerShape    string // empty for a usual one. A shed only: short, steps, bent, narrow or tower, see oddDormer
 
 	Walls map[string]string // planned, removed, or low for one that ends 100 mm too early; w-attic-1 is a name
 
@@ -180,7 +182,15 @@ func Invent(seed uint64) Design {
 				other.Through = between(500, max(500, other.Height-2100))
 			}
 			if other.Possible() {
-				return other
+				d = other
+			}
+			d.Low = d.Dormer != "" && chance(20)
+			if other := d; d.Dormer == "shed" && chance(15) {
+				other.DormerVerge, other.DormerSetback = 0, d.Setback
+				other.DormerShape = []string{"short", "steps", "bent", "narrow", "tower"}[random.IntN(5)]
+				if other.Possible() {
+					d = other
+				}
 			}
 			return d
 		}
@@ -288,18 +298,23 @@ func (d Design) Possible() bool {
 		(d.Roof == "flat") != (d.Pitch == 0),
 		d.Roof == "hip" && d.Width < d.Depth+500,
 		d.Attic && (!pitched || d.Knee < 300 || d.Setback > d.Depth/5),
-		!d.Attic && (d.Knee != 0 || d.Setback != 0 || d.Dormer != ""),
+		!d.Attic && (d.Knee != 0 || d.Setback != 0 || d.Low || d.Dormer != ""),
 		d.Jambs != 0 && d.Window == 0,
 		d.Lean == 0 && (d.LeanInto != 0 || d.LeanAt != 0 || d.LeanState != ""),
 		d.Lean != 0 && (d.Lean < 1000 || d.LeanInto < 0 || d.LeanInto > wall || d.LeanAt < 2300 || float64(d.LeanAt) > d.leanUnder()),
 		(d.Over == "") != (d.OverAt == 0),
-		// window edges measured in front of the wall move its face, and without eaves it lies below the other roof alone
-		d.Lean+d.OverAt+d.Through != 0 && d.Jambs != 0 && d.Overhang == 0,
 		// a roof less than 500 mm above the floor is the one that the storey stands on, and below 2200 mm nobody could stand
 		d.Through != 0 && (d.Storeys < 2 || d.Attic || d.WingWidth != 0 || d.Through < 500 || d.Through > d.Height-2100):
 		return false
 	case d.Dormer != "":
 		front, slope, sides, ridge := d.dormer()
+		if d.DormerShape != "" { // its roofs end 200 mm apart at least, and the narrow and the high part have a width
+			end := (front - d.eaves()) / d.tan()
+			if d.Dormer != "shed" || d.DormerVerge != 0 || d.DormerSetback != d.Setback || end < float64(d.DormerSetback+wall+800) || d.DormerTo-d.DormerFrom < 2400 ||
+				end+1200/d.tan() > float64(d.Depth/2-200) {
+				return false
+			}
+		}
 		return d.Roof == "gable" && d.DormerFrom >= wall+300 && d.DormerTo <= d.Width-d.Skew-wall-300 && d.DormerTo-d.DormerFrom >= 2*wall+1000 &&
 			(d.DormerSetback == d.Setback || d.DormerSetback+wall+100 <= d.Setback) && d.tan() > slope &&
 			front > d.eaves()+float64(d.DormerSetback)*d.tan()+leastFront &&
@@ -374,19 +389,22 @@ func (l *level) ring(name string, r plane.Ring) (names []string) {
 	return names
 }
 
-// room has a level ceiling, 300 mm below the next floor, or one that follows the roof.
+// room has a level ceiling, 300 mm below the next floor or, in the attic, below the roof, or one that follows the roof.
 func (l *level) room(letter string, r plane.Ring) (id string, corners []string) {
 	id, corners = "r-"+l.name+"-"+letter, l.ring(letter, r)
-	ceiling := "level"
-	if l.attic {
+	ceiling, height := "level", l.Height-300
+	switch {
+	case l.attic && l.Low:
+		height = l.Knee - 100
+	case l.attic:
 		ceiling = "roof"
 	}
 	l.rooms = append(l.rooms, object{"id": id, "name": "Room " + l.name + letter, "type": "core:room", "lod": 2, "boundary": corners,
 		"floor": object{"surface": "level"}, "ceiling": object{"surface": ceiling}})
 	l.add(object{"kind": "constraint", "relation": "level", "target": object{"room": id, "surface": "floor"}, "to": "s-" + l.name})
-	if !l.attic {
+	if ceiling == "level" {
 		l.add(object{"kind": "constraint", "relation": "level", "target": object{"room": id, "surface": "ceiling"}})
-		l.add(object{"kind": "clear_height", "at": corners[0], "value": l.Height - 300})
+		l.add(object{"kind": "clear_height", "at": corners[0], "value": height})
 	}
 	return id, corners
 }
@@ -611,6 +629,33 @@ func (d Design) dormerRoof() []slope {
 	}
 }
 
+// oddDormer are level roofs of a dormer, each a roof of its own: one that ends short of the main roof, two in steps with the
+// higher one behind, one that is steeper at the back, one that is narrower there, or one with a higher part in its middle.
+func (d Design) oddDormer() []slope {
+	front, _, _, _ := d.dormer()
+	x1, x2, y1 := float64(d.DormerFrom), float64(d.DormerTo), float64(d.DormerSetback-d.DormerOverhang)
+	meets := func(z float64) float64 { return (z - d.eaves()) / d.tan() }
+	level := func(id string, x1, x2, y1, y2, z float64) slope {
+		return slope{id, []plane.P3{{x1, y1, z}, {x2, y1, z}, {x2, y2, z}, {x1, y2, z}}}
+	}
+	end := meets(front)
+	switch d.DormerShape {
+	case "short":
+		return []slope{level("top", x1, x2, y1, end-300, front)}
+	case "steps":
+		return []slope{level("top", x1, x2, y1, end-200, front), level("back", x1, x2, end-200, meets(front+600), front+600)}
+	case "bent":
+		from, rise := end-400, d.tan()/2
+		to := (front - from*rise - d.eaves()) / (d.tan() - rise)
+		high := front + (to-from)*rise
+		return []slope{level("top", x1, x2, y1, from, front), {"back", []plane.P3{{x1, from, front}, {x2, from, front}, {x2, to, high}, {x1, to, high}}}}
+	case "narrow":
+		return []slope{{"top", []plane.P3{{x1, y1, front}, {x2, y1, front}, {x2 - 450, end, front}, {x1 + 450, end, front}}}}
+	default:
+		return []slope{level("top", x1, x2, y1, end, front), level("tower", x1+800, x2-800, y1, meets(front+600), front+600)}
+	}
+}
+
 func (d Design) wingRoof() []slope {
 	x1, x2 := float64(d.Width), float64(d.Width+d.WingWidth+d.Verge)
 	y1, y2 := float64(d.WingFrom-d.Overhang), float64(d.WingFrom+d.WingDepth+d.Overhang)
@@ -679,7 +724,13 @@ func (d Design) Files() (map[string][]byte, error) {
 		f.dimension(id, "thickness", thick)
 	}
 	roof("e-roof", d.Thick, d.mainRoof())
-	if d.Dormer != "" {
+	switch {
+	case d.DormerShape != "":
+		roof("e-dormer", dormerThick, d.oddDormer()[:1])
+		for _, s := range d.oddDormer()[1:] {
+			roof("e-dormer-"+s.id, dormerThick, []slope{s})
+		}
+	case d.Dormer != "":
 		roof("e-dormer", dormerThick, d.dormerRoof())
 	}
 	if d.WingWidth != 0 {

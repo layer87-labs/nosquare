@@ -108,8 +108,16 @@ What is there stays as it is; the new one is planned over it. Everything goes in
    is planned outside under `on_the_plot`.
 7. Read it back: `part=object` with the id of the new surface. `new_surface.corners` say how far it lies above or below the
    ground: name the step at the road and at the garage. `sides` have the fall along each edge, `dig_m3` and `fill_m3` the earth.
-   `in_the_way` lists surfaces, trees, walls, lines and shafts inside the outline, with their depth below the new surface or
-   why it is not known. Pass on what is unknown and which point has to be measured. An old surface keeps its area of today.
+   `ground_source` says who knows the ground: `survey` was measured, `plan` read off, `assumed` neither. The m³ are no surer
+   than that; `earth_unknown` says why there are none. They hold for `computed_over_m2`: name `left_out_m2` and its reason,
+   mostly the part beyond the boundary. Heights measured at its corners there close the gap. Without a recorded boundary the
+   ground counts only between recorded heights. `also_planned_here` names other plans on the same ground, such as a second
+   variant: never add up their amounts. An old surface keeps its area of today.
+   `in_the_way` begins with everything in the ground: lines, shafts, trenches, found lines, and what has no place yet, or a
+   second possible one, and may lie here. None of them is left out; `in_the_way_not_listed` counts the rest by kind. A line
+   that ends at a device in the surface comes up there, so it never gets a "no". Name every one of them, with its depth
+   and `depth_source`, or with what is `unknown` and which point has to be measured. `within_the_layers` is `yes`, `no` or
+   `cannot be said`; the last one is no "no". Pass on `before_digging` every time, also when the list is empty.
 8. Show it: `show_building` with `from: above`, and `drawing_link` with the site plan and what is planned.
 9. Change it: `course` again with the same `id` gives it another outline and keeps the rest; or `set` the point or the
    `grade`. Back: `restore_version` with the version from before.

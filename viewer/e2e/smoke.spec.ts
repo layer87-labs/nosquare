@@ -1280,6 +1280,20 @@ test('a click is not lost when the shade arrives while the button is held', asyn
   expect(problems).toEqual([]);
 });
 
+test('the card of a roof says that the depth of its boards is assumed while its rafters are only planned', async ({ page }) => {
+  const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;
+  for (const e of geo.elements) if (e.type === 'core:rafter') e.state = 'planned';
+  await page.route('**/detached-house*.json', (route) => route.fulfill({ json: geo }));
+  const card = page.getByRole('complementary', { name: 'Details' });
+  const assumed = 'how deep the rafters reach at the eaves is not known';
+  await open(page, '/?building=detached-house&lang=en#sel=e-roof');
+  await expect(card).toContainText(assumed);
+  await page.goto('about:blank');
+  await open(page, '/?building=detached-house&lang=en#states=existing,planned&sel=e-roof');
+  await expect(card).toContainText('not entered, drawn as usual');
+  await expect(card).not.toContainText(assumed);
+});
+
 test('the card of solar panels says when rafters are planned, turned or in rows of their own', async ({ page }) => {
   const cases = JSON.parse(readFileSync(new URL('../../geometry/testdata/rafters-below-panels.json', import.meta.url), 'utf8')) as { name: string; geometry: Partial<Geometry> }[];
   const geo = JSON.parse(readFileSync(new URL('detached-house/derived/geometry.json', root), 'utf8')) as Geometry;

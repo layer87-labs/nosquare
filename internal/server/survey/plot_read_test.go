@@ -424,7 +424,10 @@ elements:
 	expect(t, answer, "plot.height_mm.value", 1650, "plot.height_and_slope_are", halfway,
 		"plot.ends.0.at", "p-k1", "plot.ends.0.height_mm", 2000, "plot.ends.0.percent", 40, "plot.ends.0.degrees", 21.8,
 		"plot.ends.1.at", "p-k2", "plot.ends.1.height_mm", 1300, "plot.ends.1.percent", 26)
-	expect(t, read(t, p, files, thing("e-over")), "plot.area_m2.value", 0, "plot.outline_m2", 60, "plot.area_is", areaCovered)
+	expect(t, read(t, p, files, thing("e-over")), "plot.area_m2.value", 60, "plot.outline_m2", 60, "plot.area_is", areaPlanned) // e-old is gone and takes nothing off a plan
+	covered := maps.Clone(files)
+	covered["model/plot.yaml"] = append(slices.Clone(files["model/plot.yaml"]), `  - {id: "e-shed", type: "site:outbuilding", state: planned, outline: ["p-k1", "p-k2", "p-k4", "p-k3"]}`+"\n"...)
+	expect(t, read(t, p, covered, thing("e-over")), "plot.area_m2.value", 0, "plot.outline_m2", 60, "plot.area_is", areaCovered)
 
 	wall := maps.Clone(files)
 	wall["model/plot.yaml"] = bytes.Replace(files["model/plot.yaml"], []byte(`"e-aslant", type: "site:bank"`), []byte(`"e-aslant", type: "site:garden_wall"`), 1)

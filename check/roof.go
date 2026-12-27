@@ -52,6 +52,7 @@ func (c *checker) roofLayers() {
 		if r.State != building.Removed && slices.ContainsFunc(r.Planes, func(p geometry.RoofPlane) bool { return !r.OutsideKnown(&p) }) {
 			c.add(newFinding("roof_thickness_missing", []string{r.ID}))
 		}
+		c.boxes(r)
 		type sums struct{ layers, whole float64 }
 		var order []sums
 		planes := map[sums][]string{}
@@ -72,6 +73,27 @@ func (c *checker) roofLayers() {
 				objects = []string{r.ID}
 			}
 			c.add(newFinding("roof_layers_mismatch", objects, number(key.layers), number(key.whole)).with(key.layers, "mm"))
+		}
+	}
+}
+
+// boxes says where a level underside was asked for and there is no room for one.
+func (c *checker) boxes(r *geometry.Roof) {
+	if r.State == building.Removed {
+		return
+	}
+	without := map[string]int{}
+	for _, p := range r.Planes {
+		for _, t := range p.Trims {
+			without[t.Instead]++
+		}
+	}
+	for _, x := range [][2]string{{geometry.BoxNoRoom, "roof_box_no_wall"}, {geometry.BoxOpening, "roof_box_opening"}} {
+		if x[0] == geometry.BoxNoRoom && c.g.Incomplete("en") != "" { // the wall may be what could not be computed
+			continue
+		}
+		if n := without[x[0]]; n > 0 {
+			c.add(newFinding(x[1], []string{r.ID}, strconv.Itoa(n)))
 		}
 	}
 }

@@ -441,12 +441,13 @@ func (w *work) assemble() error {
 	}{
 		{RoofsStep, w.roofsAndStairs}, {"openings in slabs", w.slabOpenings}, {"", w.storeys}, {"slabs", w.slabs},
 		{"what closes the gaps below roofs", w.closeRoofs}, {AroundStep, w.around}, {"cuts of the eaves", w.eavesCuts},
+		{looksStep, w.trims},
 		{"objects and timbers", w.elements}, {"plot", w.site}, {linesStep, w.systems}, {"solar panels", w.solar},
 	} {
 		if x.name == "" { // each room, wall and window guards itself; without all of them there is no house, and all else points to them
 			x.do()
-		} else {
-			w.step(x.name, x.do)
+		} else if !w.step(x.name, x.do) && x.name == looksStep {
+			w.plain()
 		}
 		if err := w.Err(); err != nil {
 			return err
@@ -657,7 +658,9 @@ func (w *work) summary() {
 	g.Types, g.Materials = map[string]registry.Description{}, map[string]registry.MaterialDescription{}
 	w.guarded(b.Info.ID, w.describe)
 	switch { // without anything new in it the file stays as it was
+	case g.looks():
 	case g.eaves(), g.hasBuiltIn(), g.hasDoorGlass(), len(g.Broken) > 0, slices.ContainsFunc(g.Roofs, func(r *Roof) bool { return r.CheeksPlanned != nil }):
+		g.Version = "1.10"
 	case g.joists(), g.Site != nil && g.Site.Terrain.Outline != nil:
 		g.Version = "1.9"
 	case g.news():

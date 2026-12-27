@@ -4,6 +4,7 @@ package quantity
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"math"
 	"slices"
@@ -188,11 +189,12 @@ type counter struct {
 	rooms map[string]*geometry.Room
 
 	slopes map[string]float64 // m² of the roofs that have layers, by type
+	kit    *plane.Kit         // for what lies on the plot
 }
 
 // Of counts a derived building.
 func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*List, error) {
-	c := &counter{b: b, g: g, sel: sel, lang: lang, lines: map[string]*Line{}, gaps: map[[2]string]*Gap{}, rooms: map[string]*geometry.Room{}}
+	c := &counter{b: b, g: g, sel: sel, lang: lang, lines: map[string]*Line{}, gaps: map[[2]string]*Gap{}, rooms: map[string]*geometry.Room{}, kit: plane.NewKit(context.Background())}
 	for _, r := range g.Geometry.Rooms {
 		c.rooms[r.ID] = r
 	}
@@ -213,7 +215,9 @@ func Of(b *building.Building, g *geometry.Result, sel Selection, lang string) (*
 	c.drainage()
 	c.surfaces()
 	layered := c.roofLayers()
-	c.outdoors()
+	if c.outdoors(); c.kit.Err() != nil {
+		return nil, c.kit.Err()
+	}
 
 	list := &List{Building: cmp.Or(deref(g.Geometry.Building.Name), g.Geometry.Building.ID), Lang: lang, Lines: []Line{}, Gaps: []Gap{}}
 	for _, l := range c.lines {

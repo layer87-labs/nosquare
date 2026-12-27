@@ -6,6 +6,8 @@ export interface Mesh {
   position: number[];
   normal: number[];
   shade: number[];
+  /** Three numbers a vertex: where it lies on a patterned surface, in mm, and the number of the pattern. Absent or shorter without one. */
+  look?: number[];
 }
 export const emptyMesh = (): Mesh => ({ position: [], normal: [], shade: [] });
 

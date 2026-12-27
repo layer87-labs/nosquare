@@ -1,6 +1,7 @@
 package building
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -252,8 +253,10 @@ type Eaves struct {
 }
 
 // At reports whether it lies between two points, whichever comes first.
-func (e Eaves) At(a, c string) bool {
-	return e.Edge[0] == a && e.Edge[1] == c || e.Edge[0] == c && e.Edge[1] == a
+func (e Eaves) At(a, c string) bool { return between(e.Edge, a, c) }
+
+func between(edge []string, a, c string) bool {
+	return edge[0] == a && edge[1] == c || edge[0] == c && edge[1] == a
 }
 
 // Ends are the cuts at both ends of a member, in the order of its line. In a file one word stands for both. Empty means
@@ -296,6 +299,49 @@ type Panels struct {
 	Without [][2]float64 `json:"without"`
 }
 
+// What the edge of a roof is clad with.
+const (
+	TrimWood    = "wood"
+	TrimMetal   = "metal"
+	TrimPlaster = "plaster"
+	TrimNone    = "none" // nothing, so that one sees how the roof is built
+)
+
+// How the underside of a roof runs in front of the wall.
+const (
+	BelowSlope = "slope" // along the rafters
+	BelowLevel = "level" // straight back to the wall, as a box
+	BelowOpen  = "open"  // the rafters can be seen
+)
+
+// Trim is what one sees at the edge of a roof. What is empty nobody has said.
+type Trim struct {
+	Front    string `json:"front,omitempty"`    // the board or sheet in front of it, see TrimWood
+	Below    string `json:"below,omitempty"`    // see BelowSlope
+	Material string `json:"material,omitempty"` // of the underside when it differs from the front; not TrimNone
+	Color    string `json:"color,omitempty"`    // see Colors
+}
+
+// Over is a trim whose gaps are filled from that of the whole roof.
+func (t Trim) Over(roof *Trim) Trim {
+	if roof == nil {
+		return t
+	}
+	return Trim{cmp.Or(t.Front, roof.Front), cmp.Or(t.Below, roof.Below), cmp.Or(t.Material, roof.Material), cmp.Or(t.Color, roof.Color)}
+}
+
+// EdgeTrim is the trim of one edge of a roof, between two points that follow each other around a plane.
+type EdgeTrim struct {
+	Edge []string `json:"edge"`
+	Trim
+}
+
+// At reports whether it belongs to the edge between two points, whichever comes first.
+func (t EdgeTrim) At(a, c string) bool { return between(t.Edge, a, c) }
+
+// Colors are the names of the colours of a roof. Any other colour is written as "#rrggbb".
+var Colors = []string{"red", "brown", "anthracite", "grey", "green", "white"}
+
 // Shade is something next door as far as its shadow needs it: a building with an outline, or a tree. It does not belong to
 // the building and is counted nowhere. Lengths in mm, heights from the ground at the house.
 type Shade struct {
@@ -333,6 +379,10 @@ type Element struct {
 	Corners   string      `json:"corners"`   // roof: the side on which the points of its planes lie, outside (default) or inside
 	EavesCut  string      `json:"eaves_cut"` // roof: how its eaves are cut, see CutSquare; empty when nobody has said it
 	Eaves     []Eaves     `json:"eaves"`     // roof: those that are cut in another way than the rest
+
+	CoveringColor string     `json:"covering_color"` // roof: when it is not that of the material, see Colors
+	Trim          *Trim      `json:"trim"`           // roof: of all its edges
+	Trims         []EdgeTrim `json:"trims"`          // roof: of those that differ
 
 	Reference    string `json:"reference"`    // stair: finished or raw floors
 	Construction string `json:"construction"` // stair: solid or open

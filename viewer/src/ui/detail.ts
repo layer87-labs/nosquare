@@ -9,6 +9,7 @@ import { overview, type PanelSide, sideTexts } from '../panels.ts';
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
 import { type Batten, battensUnder } from '../battens.ts';
 import { linesOf, raftersUnder, spacing, weakest } from '../rafters.ts';
+import { flat, glazed, lookFacts, rafterDepth } from '../rooflook.ts';
 import { panelGap, slabMaterial } from '../scene/parts.ts';
 import { PROVENANCE_COLORS, TOKENS, UNDER } from '../scene/styles.ts';
 import { shareOf, unsure } from '../shade.ts';
@@ -64,6 +65,8 @@ export interface DetailContext {
   roof: string | null;
   /** Where the drawing of a field of solar panels is; its id is added. */
   panels: string | null;
+  /** Whether what is planned is shown. */
+  planned: boolean;
   /** Whether the rafters below solar panels are shown. */
   rafters: boolean;
   /** Which battens are shown below solar panels. */
@@ -114,6 +117,28 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       h('span', { class: 'grow' }, `${t.functions[l.function] ?? l.function}`, h('small', {}, model.materialName(l.material, lang) + (l.state && l.state !== 'existing' ? ` · ${t.states[l.state] ?? l.state}` : '') + (l.drop?.value ? ` · ${t.dropBy} ${format.length(l.drop.value)}` : ''))),
       h('span', { class: 'num' }, l.thickness.value === null ? '–' : format.length(l.thickness.value), l.remainder ? h('small', {}, t.remainder) : null))));
 
+  /** What a roof is covered and clad with, or that nobody has said and it is drawn as is usual. */
+  const roofLook = (r: Roof) => {
+    if (glazed(r)) return;
+    const { covering, color, trim, differ, instead } = lookFacts(r);
+    const l = t.roofLook;
+    const usual = (label: string) => row(label, h('span', { class: 'muted' }, flat(r) ? l.usualFlat : l.usual));
+    if (covering) row(l.covering, covering.map((m) => model.materialName(m, lang)).join(', '));
+    else usual(l.covering);
+    const colorName = (c: string) => (c.startsWith('#') ? c : (l.colors[c] ?? c));
+    if (color) row(l.color, colorName(color));
+    const depth = () => {
+      if (!flat(r) && r.planes.some((p) => p.thickness.value && rafterDepth(model, r, p, c.planned) === null)) rows.at(-1)!.append(h('dd', { class: 'below muted' }, l.depth));
+    };
+    if (!trim && !differ) {
+      usual(l.trim);
+      return depth();
+    }
+    const said = [trim?.front && l.front[trim.front], trim?.below && l.below[trim.below], trim?.material && trim.material !== trim.front && `${l.underside} ${l.front[trim.material]}`, trim?.color && colorName(trim.color)];
+    row(l.trim, [...said, differ && (differ > 1 ? l.differ.replace('{n}', String(differ)) : l.differsOne)].filter(Boolean).join(', '));
+    for (const why of instead) rows.at(-1)!.append(h('dd', { class: 'below muted' }, l.instead[why]));
+    depth();
+  };
   /** The layers of a roof from outside to inside, once for all of its sides that have the same. */
   const roofLayers = (planes: Roof['planes']) => {
     const alike = new Map<string, Roof['planes']>();
@@ -481,6 +506,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
         row(all.length > 1 ? `${t.eaves.title} · ${x.sides.join(', ')}` : t.eaves.title, t.eaves[x.cut] + (x.stops ? `, ${t.eaves.stops}` : ''), x.assumed ? { value: null, sigma: null, provenance: 'assumed', determined: true } : null);
         if (x.assumed) rows.at(-1)!.append(h('dd', { class: 'below muted' }, t.eaves.assumed));
       });
+      roofLook(e.data);
       roofLayers(e.data.planes);
       break;
     case 'solar': {

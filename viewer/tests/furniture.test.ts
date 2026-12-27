@@ -30,7 +30,7 @@ describe('furniture', () => {
     ['in a room that is not measured', { determined: false }],
     ['planned in a room that is not measured', { state: 'planned', determined: false }],
   ] as const) {
-    it(`has solid lines when it is ${name}, and nothing else has`, () => {
+    it(`has solid lines when it is ${name}, and nothing else but a planned roof has`, () => {
       const model = load('detached-house', all(patch));
       const drawn = buildParts(model).filter((p) => p.edges?.length);
       const solid = drawn.filter((p) => p.entity.kind === 'element' && !p.dashed).map((p) => model.groupOf(p.entity));
@@ -38,7 +38,9 @@ describe('furniture', () => {
       for (const kind of ['wall', 'node', 'stair', 'roof', 'barrier'] as const) {
         const parts = drawn.filter((p) => p.entity.kind === kind && ['wall', 'node', 'stair', 'roof', 'barrier'].includes(p.role));
         expect(parts.length, kind).toBeGreaterThan(0);
-        expect(parts.filter((p) => !p.dashed).map((p) => p.entity.id), kind).toEqual([]);
+        // a roof that is only planned is shown as it is going to look, unless something about it is not known
+        if (kind === 'roof' && !('determined' in patch)) expect(parts.every((p) => !p.dashed), kind).toBe(true);
+        else expect(parts.filter((p) => !p.dashed).map((p) => p.entity.id), kind).toEqual([]);
       }
     });
   }

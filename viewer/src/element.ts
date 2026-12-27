@@ -1194,7 +1194,7 @@ export class NosquareViewer extends HTMLElement {
     ui.detail.dataset.for = e.id;
     ui.detail.replaceChildren(detailPanel(e, {
       model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, spot: this.spot, lit: this.engine!.lit, shut: this.engine!.shut, live: this.now && { now: this.engine!.live.get(e.id) },
-      sun: this.sunshine, walls: this.getAttribute('walls-href'), roof: this.getAttribute('roof-href'), panels: this.getAttribute('panels-href'), rafters: state.rafters, battens: state.battens, mark: state.mark,
+      sun: this.sunshine, walls: this.getAttribute('walls-href'), roof: this.getAttribute('roof-href'), panels: this.getAttribute('panels-href'), planned: state.states.includes('planned'), rafters: state.rafters, battens: state.battens, mark: state.mark,
       actions: {
         side: (ids) => this.patch(ids.length ? { mark: ids, sel: ids.includes(state.sel!) ? state.sel : ids[0] } : { mark: [] }),
         rafters: () => this.patch({ rafters: !state.rafters }),

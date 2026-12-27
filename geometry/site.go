@@ -46,7 +46,9 @@ func (w *work) site() {
 	}
 	w.vagueSteps()
 	var above plane.Shape // what lies on top of the areas that are still to come
-	for _, e := range slices.Backward(p.Elements) {
+	recorded := map[string]int{}
+	for at, e := range slices.Backward(p.Elements) {
+		recorded[e.ID] = at
 		w.At(e.ID)
 		if w.Err() != nil {
 			return
@@ -116,6 +118,17 @@ func (w *work) site() {
 	slices.Reverse(out.Objects)
 	slices.Reverse(out.Trenches)
 	slices.Reverse(out.Banks)
+	other := slices.ContainsFunc(out.Areas, func(a *SiteArea) bool { return !thereToday(a.State) }) ||
+		slices.ContainsFunc(out.Objects, func(x *SiteObject) bool { return x.outlined() && !thereToday(x.State) })
+	for _, x := range out.Objects {
+		below := slices.IndexFunc(out.Areas, func(a *SiteArea) bool { return recorded[a.ID] > recorded[x.ID] })
+		if !x.outlined() || below < 0 {
+			continue
+		}
+		if x.below = &below; other {
+			x.AreasBelow = &below
+		}
+	}
 }
 
 func counterClockwise(r plane.Ring) plane.Ring {

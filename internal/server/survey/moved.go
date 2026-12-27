@@ -8,6 +8,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
 // What moves because of new measurements, although nobody has edited it.
@@ -54,6 +55,7 @@ type form struct {
 	fall                            *float64    // of a bank
 	size                            [3]*float64 // width, depth and height, without what follows from points
 	sill, floor                     *float64
+	laid                            [][]geometry.Point3 // of a planned surface: the ground below it and its own height
 }
 
 func formsOf(ctx context.Context, g *geometry.Geometry) map[string]form {
@@ -120,8 +122,13 @@ func formsOf(ctx context.Context, g *geometry.Geometry) map[string]form {
 			f.points, f.area = s.Boundary.Points, s.Boundary.Area.Value
 		}
 		forms[s.ID] = f
+		today := g.Today(plane.NewKit(ctx))
 		for _, a := range s.Areas {
-			forms[a.ID] = form{Named: Named{"element", a.ID, name(a.Named)}, points: a.Points, area: g.AreaToday(ctx, a)}
+			f := form{Named: Named{"element", a.ID, name(a.Named)}, points: a.Points, area: today.Area(a)}
+			if a.State == building.Planned {
+				f.laid = append(today.OnTerrain(today.Extent(a)), a.Planned)
+			}
+			forms[a.ID] = f
 		}
 		for _, x := range s.Banks {
 			forms[x.ID] = form{Named: Named{"element", x.ID, name(x.Named)}, points: x.Points, step: true, fall: heightOf(x)}

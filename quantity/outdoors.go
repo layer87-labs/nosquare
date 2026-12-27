@@ -1,7 +1,6 @@
 package quantity
 
 import (
-	"context"
 	"maps"
 	"math"
 	"slices"
@@ -81,6 +80,7 @@ func (c *counter) outdoors() {
 		}
 		c.add(Line{Group: Outdoors, Type: kind, Name: c.typeName(kind), Unit: unit, Details: details}, outside, n, basis, id)
 	}
+	today := c.g.Geometry.Today(c.kit)
 	for _, x := range site.Areas {
 		if n := x.Bays(); n > 0 {
 			line(x.Type, "", float64(n), x.State, x.Provenance, x.Props, x.ID, c.details(x.Props, "site.reserved_for", "site.surface")...)
@@ -92,7 +92,11 @@ func (c *counter) outdoors() {
 				continue
 			}
 		}
-		line(x.Type, "m2", *c.g.Geometry.AreaToday(context.Background(), x), x.State, x.Provenance, x.Props, x.ID, c.details(x.Props, "site.surface")...)
+		area := today.Area(x)
+		if area == nil {
+			continue // the kit says why
+		}
+		line(x.Type, "m2", *area, x.State, x.Provenance, x.Props, x.ID, c.details(x.Props, "site.surface")...)
 	}
 	for _, x := range site.Barriers {
 		var details []string

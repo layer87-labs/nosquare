@@ -7,8 +7,10 @@ import (
 	"slices"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/dig"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/observation"
 )
 
 // What it takes to lay a planned surface: how high it comes to lie, what has to be dug off and filled up, and what is
@@ -17,19 +19,46 @@ import (
 const (
 	leastPiece  = 0.05 // m² that two areas have to share, less comes from rounding
 	leastLength = 20.0 // mm of a line inside an area
+	nearHeight  = 5000 // mm around a surface in which a height still says something about the ground in it
+	leastWidth  = 300  // mm that a height has to lie off the line through two others
+)
+
+// Why something about earth is not known. They have a translation.
+const (
+	NoEarth  = "How much earth goes and comes needs the height of the ground at three places or more, in the surface or within 5 m of it and not all in one line."
+	noGround = "The ground is only known up to the boundary of the plot, and beyond it where its height is recorded at every corner. The m³ of earth leave out the rest."
+	noPlot   = "Nobody has recorded the boundary of the plot, so the ground is only known between the places where its height is recorded. The m³ of earth leave out the rest."
 )
 
 // Works are the heights and amounts of a planned surface. Lengths are mm.
 type Works struct {
 	Corners []WorksCorner `json:"corners"`
 	Sides   []WorksSide   `json:"sides"`
-	Over    float64       `json:"computed_over_m2"`
-	Heights int           `json:"ground_heights_inside"` // points with a measured height in it or on its edge
-	Surface *Earth        `json:"to_the_surface,omitempty"`
+	Area    float64       `json:"area_m2"`                    // without the house and what stands there
+	Over    float64       `json:"computed_over_m2,omitempty"` // of it whose ground is known: the m³ of earth hold for that
+	Left    float64       `json:"left_out_m2,omitempty"`      // of it that they leave out
+	WhyLeft string        `json:"left_out_because,omitempty"`
+	Also    []AlsoPlanned `json:"also_planned_here,omitempty"`
+
+	// The heights of the ground in the surface or on its edge: how many were measured on site, and how many were read off a
+	// plan, told or assumed.
+	Heights int                 `json:"ground_heights_inside"`
+	Unsure  int                 `json:"ground_heights_inside_not_measured,omitempty"`
+	Source  geometry.Provenance `json:"ground_source,omitempty"`         // the weakest height in it or near it
+	Outside float64             `json:"beyond_the_heights_m2,omitempty"` // of Over that does not lie between known heights: up to the boundary the ground is taken further
+	Surface *Earth              `json:"to_the_surface,omitempty"`
+	NoEarth string              `json:"earth_unknown,omitempty"`
 
 	Thickness *geometry.Quantity `json:"thickness_mm,omitempty"` // of everything that is laid
 	Bottom    *Earth             `json:"to_the_bottom,omitempty"`
-	Layers    *float64           `json:"layers_m3,omitempty"` // area times thickness
+	Layers    *float64           `json:"layers_m3,omitempty"` // the whole area times the thickness, also where the ground is not known
+}
+
+// AlsoPlanned is another planned surface on the same ground, such as a second variant. Each is computed as if it were alone.
+type AlsoPlanned struct {
+	ID   string  `json:"id"`
+	Name string  `json:"name,omitempty"`
+	Area float64 `json:"area_m2"` // that both have
 }
 
 // Earth is what goes and what comes between the ground as it is and a level to come, in m³ as it lies.
@@ -40,11 +69,14 @@ type Earth struct {
 
 // WorksCorner is a corner of the surface.
 type WorksCorner struct {
-	At       string   `json:"at"`
-	Height   float64  `json:"height_mm"`
-	Ground   *float64 `json:"ground_mm,omitempty"`
-	Measured bool     `json:"ground_measured"` // otherwise it lies between heights that were measured elsewhere
-	Above    *float64 `json:"above_ground_mm,omitempty"`
+	At     string   `json:"at"`
+	Height float64  `json:"height_mm"`
+	Ground *float64 `json:"ground_mm,omitempty"`
+	Sigma  *float64 `json:"ground_sigma_mm,omitempty"`
+	// Source is who knows the ground at this point. Without it the ground is computed from heights beside it.
+	Source   geometry.Provenance `json:"ground_source,omitempty"`
+	Measured bool                `json:"ground_measured"` // on site and at this point
+	Above    *float64            `json:"above_ground_mm,omitempty"`
 }
 
 // WorksSide is a side of the surface.
@@ -66,8 +98,13 @@ func WorksOf(ctx context.Context, b *building.Building, g *geometry.Geometry, a 
 		points[p.ID] = p
 	}
 	w := &Works{}
-	known := g.Site.Terrain.Determined
+	ring := plane.PlanRing(a.Ring)
+	known := w.heights(g, ring) && g.Site.Terrain.Determined
 	paved := pavements(g, a, points)
+	edge := knownGround(g)
+	told := func(p plane.P2) bool { // whether the ground at a place without a height of its own can be told
+		return known && (len(edge) > 2 && onRing(edge, p) || slices.ContainsFunc(paved, func(x pavement) bool { return onRing(plane.PlanRing(x.area.Ring), p) }))
+	}
 	ground := func(p plane.P2) float64 { // of the ring, which lies on the ground
 		for _, x := range slices.Backward(paved) {
 			if ring := plane.PlanRing(x.area.Ring); onRing(ring, p) {
@@ -90,12 +127,13 @@ func WorksOf(ctx context.Context, b *building.Building, g *geometry.Geometry, a 
 		}
 		here := plane.P2{*p.X, *p.Y}
 		at = append(at, here)
-		c := WorksCorner{At: id, Height: math.Round(level.Z(here)), Measured: p.Ground != nil}
-		if known {
+		c := WorksCorner{At: id, Height: math.Round(level.Z(here))}
+		if h := p.Ground; h != nil {
+			c.Ground, c.Sigma, c.Source, c.Measured = new(math.Round(*h.Value)), h.Sigma, h.Provenance, h.Provenance == observation.Survey
+		} else if told(here) {
 			c.Ground = new(math.Round(ground(here)))
-			if c.Measured {
-				c.Ground = new(math.Round(*p.Ground.Value))
-			}
+		}
+		if c.Ground != nil {
 			c.Above = new(c.Height - *c.Ground)
 		}
 		w.Corners = append(w.Corners, c)
@@ -108,32 +146,132 @@ func WorksOf(ctx context.Context, b *building.Building, g *geometry.Geometry, a 
 		}
 		w.Sides = append(w.Sides, side)
 	}
-	ring := plane.PlanRing(a.Ring)
-	for _, p := range g.Points {
-		if p.Ground != nil && p.X != nil && p.Y != nil {
-			if onRing(ring, plane.P2{*p.X, *p.Y}) {
-				w.Heights++
-			}
-		}
-	}
 	w.Thickness = geometry.Taken(b, a.ID, "thickness")
-	if a.Area.Value != nil {
-		w.Over = *a.Area.Value
-	}
 	k := plane.NewKit(ctx)
 	k.At(a.ID)
-	pieces := groundBelow(k, a, paved)
+	today := g.Today(k)
+	whole := today.Extent(a)
+	w.Also = alsoPlanned(k, g, a, whole)
+	w.Area = plane.Round(whole.Area()/1e6, 2)
 	if known {
-		w.Surface = earth(pieces, level)
-	}
-	if w.Thickness != nil && w.Thickness.Value != nil {
-		w.Layers = new(plane.Round(w.Over**w.Thickness.Value/1000, 1))
-		if known {
+		pieces := groundBelow(k, today, g, whole, paved)
+		var covered []plane.Shape
+		for _, f := range pieces {
+			covered = append(covered, k.Sound(plane.PlanRing(f)))
+		}
+		on := k.Union(covered...)
+		w.Surface, w.Over = earth(pieces, level), plane.Round(on.Area()/1e6, 2)
+		w.beyond(k, g, on)
+		if left := (whole.Area() - on.Area()) / 1e6; left >= leastPiece {
+			w.Left, w.WhyLeft = plane.Round(left, 2), noGround
+			if g.Site.Boundary == nil {
+				w.WhyLeft = noPlot
+			}
+		}
+		if w.Thickness != nil && w.Thickness.Value != nil {
 			level.C -= *w.Thickness.Value
 			w.Bottom = earth(pieces, level)
 		}
+		if w.Left > 0 && len(pieces) == 0 {
+			w.Surface, w.Bottom, w.NoEarth = nil, nil, w.WhyLeft
+		}
+	} else {
+		w.NoEarth = NoEarth
+	}
+	if w.Thickness != nil && w.Thickness.Value != nil {
+		w.Layers = new(plane.Round(whole.Area()/1e6**w.Thickness.Value/1000, 1))
 	}
 	return w, k.Err()
+}
+
+// heights counts what is known about the ground in a surface, and reports whether that and what is known near it is enough
+// to say how the ground runs there.
+func (w *Works) heights(g *geometry.Geometry, ring plane.Ring) bool {
+	var near []plane.P2
+	var from []geometry.Provenance
+	for _, p := range g.Points {
+		if p.Ground == nil || p.X == nil || p.Y == nil {
+			continue
+		}
+		at := plane.P2{*p.X, *p.Y}
+		if _, away := ring.Nearest(at); away > nearHeight && !ring.Contains(at) {
+			continue
+		}
+		near, from = append(near, at), append(from, p.Ground.Provenance)
+		switch {
+		case !onRing(ring, at):
+		case p.Ground.Provenance == observation.Survey:
+			w.Heights++
+		default:
+			w.Unsure++
+		}
+	}
+	if len(from) > 0 {
+		w.Source = observation.Weakest(from...)
+	}
+	var p, q plane.P2 // the two that lie furthest from each other, seen from the first one
+	for i, at := range near {
+		if i == 0 {
+			p, q = at, at
+		} else if plane.Dist(near[0], at) > plane.Dist(near[0], q) {
+			q = at
+		}
+	}
+	for _, at := range near {
+		if plane.Dist(q, at) > plane.Dist(q, p) {
+			p = at
+		}
+	}
+	along := plane.Unit(p, q)
+	return plane.Dist(p, q) >= leastWidth && slices.ContainsFunc(near, func(at plane.P2) bool { return math.Abs(along.Cross(at.Sub(p))) >= leastWidth })
+}
+
+// beyond says for how much of the known ground no height lies on the other side.
+func (w *Works) beyond(k *plane.Kit, g *geometry.Geometry, whole plane.Shape) {
+	if out := k.Difference(whole, plane.Hull(recorded(g)...)).Area() / 1e6; out >= leastPiece {
+		w.Outside = plane.Round(out, 2)
+	}
+}
+
+// recorded are the places where somebody has recorded the height of the ground.
+func recorded(g *geometry.Geometry) (at []plane.P2) {
+	for _, p := range g.Points {
+		if p.Ground != nil && p.X != nil && p.Y != nil {
+			at = append(at, plane.P2{*p.X, *p.Y})
+		}
+	}
+	return at
+}
+
+// knownGround is how far the ground is known: to the boundary, or without one between the recorded heights. The corners of
+// what is planned tell nothing about it.
+func knownGround(g *geometry.Geometry) plane.Ring {
+	if g.Site.Boundary != nil {
+		return plane.PlanRing(g.Site.Boundary.Ring)
+	}
+	return plane.Hull(recorded(g)...).Outline()
+}
+
+// alsoPlanned are the other planned surfaces on the ground of one.
+func alsoPlanned(k *plane.Kit, g *geometry.Geometry, a *geometry.SiteArea, whole plane.Shape) (found []AlsoPlanned) {
+	for _, x := range g.Site.Areas {
+		if x == a || x.State != building.Planned || !boxesMeet(a.Ring, x.Ring) {
+			continue
+		}
+		if both := k.Intersection(whole, k.Sound(plane.PlanRing(x.Ring))).Area() / 1e6; both >= leastPiece {
+			found = append(found, AlsoPlanned{x.ID, nameOf(x.Named), plane.Round(both, 2)})
+		}
+	}
+	return found
+}
+
+func boxesMeet(a, b []geometry.Point3) bool {
+	if len(a) == 0 || len(b) == 0 {
+		return false
+	}
+	low, high := plane.PlanRing(a).Bounds()
+	from, to := plane.PlanRing(b).Bounds()
+	return from[0] <= high[0] && to[0] >= low[0] && from[1] <= high[1] && to[1] >= low[1]
 }
 
 func onRing(ring plane.Ring, p plane.P2) bool {
@@ -166,34 +304,56 @@ func pavements(g *geometry.Geometry, planned *geometry.SiteArea, points map[stri
 	return found
 }
 
-// groundBelow is the ground under a planned surface. The terrain runs straight between all measured heights, also those
-// beside a surface that is there: a corner of the house would dent a driveway in front of it. Where one with a measured
-// fall lies, its own plane counts.
-func groundBelow(k *plane.Kit, a *geometry.SiteArea, paved []pavement) [][]geometry.Point3 {
+// groundBelow is the ground under a planned surface, as far as it is known. The terrain runs straight between all measured
+// heights, also those beside a surface that is there: a corner of the house would dent a driveway in front of it. Where one
+// with a measured fall lies, its own plane counts, also beyond the boundary.
+func groundBelow(k *plane.Kit, today *geometry.Today, g *geometry.Geometry, whole plane.Shape, paved []pavement) [][]geometry.Point3 {
 	var found [][]geometry.Point3
-	lay := func(on plane.Plane, part plane.Shape) {
-		for _, x := range k.WithoutHoles(part) {
+	rest := whole
+	for _, x := range slices.Backward(paved) { // the last one lies on top
+		shape := k.Sound(plane.PlanRing(x.area.Ring))
+		for _, part := range k.WithoutHoles(k.Intersection(rest, shape)) {
 			var piece []geometry.Point3
-			for _, p := range x.Outline() {
-				piece = append(piece, p.At(on.Z(p)))
+			for _, p := range part.Outline() {
+				piece = append(piece, p.At(x.lies.Z(p)))
 			}
 			found = append(found, piece)
 		}
+		rest = k.Difference(rest, shape)
 	}
-	whole := pieces(k, a.Facets)
-	var done []plane.Shape
-	for _, x := range slices.Backward(paved) { // the last one lies on top
-		if part := k.Intersection(k.Difference(whole, k.Union(done...)), k.Sound(plane.PlanRing(x.area.Ring))); !part.Empty() {
-			lay(x.lies, part)
-			done = append(done, part)
+	edge := knownGround(g)
+	if len(edge) < 3 {
+		return found
+	}
+	found = append(found, today.OnTerrain(k.Intersection(rest, k.Sound(edge)))...)
+	terrain := plane.NewSurface(g.Site.Terrain.Facets)
+	height := func(p plane.P2) (float64, bool) {
+		for _, x := range g.Points {
+			if x.Ground != nil && x.X != nil && x.Y != nil && plane.Dist(plane.P2{*x.X, *x.Y}, p) < 1 {
+				return *x.Ground.Value, true
+			}
 		}
+		for _, x := range slices.Backward(paved) {
+			if ring := plane.PlanRing(x.area.Ring); onRing(ring, p) {
+				return x.lies.Z(p), true
+			}
+		}
+		_, away := edge.Nearest(p)
+		return terrain.Z(p), away < 1
 	}
-	if len(done) == 0 {
-		return a.Facets
-	}
-	rest := k.Union(done...)
-	for _, f := range a.Facets {
-		lay(plane.Fit(f), k.Difference(k.Sound(plane.PlanRing(f)), rest))
+	for _, part := range k.WithoutHoles(k.Difference(rest, k.Sound(edge))) { // straight between heights that were measured there
+		var corners []geometry.Point3
+		for _, p := range part.Outline() {
+			if z, known := height(p); known {
+				corners = append(corners, p.At(z))
+			}
+		}
+		if len(corners) < len(part.Outline()) {
+			continue
+		}
+		for _, t := range k.Triangles(plane.PlanRing(corners)) {
+			found = append(found, []geometry.Point3{corners[t[0]], corners[t[1]], corners[t[2]]})
+		}
 	}
 	return found
 }
@@ -238,30 +398,26 @@ func above(piece []plane.P3) float64 {
 
 // InTheWay is something recorded where something else is planned.
 type InTheWay struct {
-	Kind   string         `json:"kind"` // surface, object, wall, bank, trench, device or line
-	ID     string         `json:"id"`
-	Name   string         `json:"name,omitempty"`
-	Type   string         `json:"type"`
-	State  building.State `json:"state"`
-	Area   *float64       `json:"area_m2,omitempty"`   // of it that lies in the outline
-	Whole  bool           `json:"all_of_it,omitempty"` // nothing of the surface is left outside
-	Length *float64       `json:"length_mm,omitempty"` // of it that lies in the outline
-	Points []Buried       `json:"points,omitempty"`    // of a line, trench or device
+	Kind  string         `json:"kind"` // line, device, trench or found, which lie in the ground; surface, object, wall or bank
+	ID    string         `json:"id"`
+	Name  string         `json:"name,omitempty"`
+	Type  string         `json:"type"`
+	State building.State `json:"state"`
+	Area  *float64       `json:"area_m2,omitempty"`   // of it that lies in the outline
+	Whole bool           `json:"all_of_it,omitempty"` // nothing of the surface is left outside
+	dig.Course
 }
 
-// Buried is how deep something lies at a point, up to its upper edge.
-type Buried struct {
-	At      string   `json:"at"`
-	Depth   *float64 `json:"depth_mm,omitempty"`                // below the ground as it is
-	Below   *float64 `json:"below_new_surface_mm,omitempty"`    // negative: it would stick out
-	Sigma   *float64 `json:"below_new_surface_sigma,omitempty"` // of Below
-	Reached bool     `json:"within_the_layers,omitempty"`       // the layers that are entered reach down to it
-	Unknown string   `json:"unknown,omitempty"`
+// InGround reports whether it is a line or something else that somebody could hit when digging.
+func (x InTheWay) InGround() bool {
+	return x.Kind == dig.Line || x.Kind == dig.Device || x.Kind == dig.Trench || x.Kind == dig.Found
 }
 
-// WhatIsInTheWay lists what is recorded where something with an outline is planned: what is there today, and lines and
-// devices that are planned too. The second answer is how many m² of the outline lie outside the boundary.
-func WhatIsInTheWay(ctx context.Context, b *building.Building, g *geometry.Geometry, id string, outline []geometry.Point3) ([]InTheWay, float64, error) {
+// WhatIsInTheWay lists what is recorded where something with an outline is planned: first everything in the ground, planned
+// or not, by the rules of dig, then what is there today. The second answer is how many m² of the outline lie outside the
+// boundary, nil when that is not known.
+func WhatIsInTheWay(ctx context.Context, b *building.Building, r *geometry.Result, id string, outline []geometry.Point3) ([]InTheWay, *float64, error) {
+	g := r.Geometry
 	k := plane.NewKit(ctx)
 	k.At(id)
 	ring := plane.PlanRing(outline)
@@ -274,13 +430,6 @@ func WhatIsInTheWay(ctx context.Context, b *building.Building, g *geometry.Geome
 	there := func(x geometry.SiteItem) bool {
 		return x.ID != id && (x.State.Or() == building.Existing || x.State.Or() == building.UnderConstruction)
 	}
-	inside := func(p plane.P2) bool { return onRing(ring, p) }
-	shared := func(other []geometry.Point3) float64 {
-		if len(other) < 3 {
-			return 0
-		}
-		return k.Intersection(whole, k.Sound(plane.PlanRing(other))).Area() / 1e6
-	}
 	along := func(line []geometry.Point3) *float64 {
 		parts, _ := plane.Line(plane.PlanRing(line)).Split(whole.Areas())
 		sum := 0.0
@@ -292,111 +441,63 @@ func WhatIsInTheWay(ctx context.Context, b *building.Building, g *geometry.Geome
 		}
 		return new(math.Round(sum))
 	}
-	thickness := geometry.Taken(b, id, "thickness")
-	buried := func(ground *geometry.Ground) Buried {
-		x := Buried{At: ground.Point, Depth: ground.Depth}
-		p := ground.Planned
-		switch {
-		case p != nil && p.Area == id && p.Depth != nil:
-			x.Below, x.Sigma = new(math.Round(*p.Depth)), p.DepthSigma
-			x.Reached = thickness != nil && thickness.Value != nil && *x.Below <= *thickness.Value
-		case ground.Depth == nil:
-			x.Unknown = "nobody has measured how deep it lies here"
-		case p == nil || p.Area != id:
-			// a planned building or a surface without a wanted fall: its height is not known
-		case p.Terrain == nil:
-			x.Unknown = "the height of the new surface is not known"
-		default:
-			x.Unknown = "the depth below the new surface needs the height of the ground at this point, and nobody has measured that"
-		}
-		return x
-	}
-	points := func(ground []*geometry.Ground, line []geometry.Point3) (all []Buried) {
-		for i, x := range ground {
-			if x != nil && i < len(line) && inside(line[i].Plan()) {
-				all = append(all, buried(x))
-			}
-		}
-		return all
-	}
 
 	s := g.Site
+	on := dig.Surface{ID: id, Two: TwoPlaces(b, r), Thickness: geometry.Taken(b, id, "thickness")}
+	for _, a := range s.Areas {
+		if a.ID == id && len(a.Planned) > 2 {
+			on.Level, on.From = new(plane.Fit(a.Planned)), a.PlannedFrom
+		}
+	}
+	for _, x := range dig.Under(g, outline, on) {
+		found = append(found, InTheWay{Kind: x.Kind, ID: x.ID, Name: nameOf(x.Named), Type: x.Type, State: x.State, Course: x.Course})
+	}
+	today := g.Today(k)
 	for _, x := range s.Areas {
-		if !there(x.SiteItem) || x.Area.Value == nil {
+		if !there(x.SiteItem) || x.Area.Value == nil || !boxesMeet(outline, x.Ring) {
 			continue
 		}
-		today := k.Union(g.BelowPlan(k, x), pieces(k, x.Facets))
-		if in := k.Intersection(whole, today).Area() / 1e6; in >= leastPiece {
-			add("surface", x.SiteItem, InTheWay{Area: new(plane.Round(in, 2)), Whole: today.Area()/1e6-in < leastPiece})
+		shape := today.Extent(x)
+		if in := k.Intersection(whole, shape).Area() / 1e6; in >= leastPiece {
+			add("surface", x.SiteItem, InTheWay{Area: new(plane.Round(in, 2)), Whole: shape.Area()/1e6-in < leastPiece})
+		}
+	}
+	for _, x := range s.Barriers {
+		if there(x.SiteItem) {
+			if length := along(x.Line); length != nil {
+				add("wall", x.SiteItem, InTheWay{Course: dig.Course{Length: length}})
+			}
+		}
+	}
+	for _, x := range s.Banks {
+		if there(x.SiteItem) {
+			if length := along(x.Top); length != nil {
+				add("bank", x.SiteItem, InTheWay{Course: dig.Course{Length: length}})
+			}
 		}
 	}
 	for _, x := range s.Objects {
 		if !there(x.SiteItem) || geometry.Overhead(x.Type) || x.Type == geometry.VehicleType {
 			continue
 		}
-		if in := shared(x.Ring); in >= leastPiece {
-			add("object", x.SiteItem, InTheWay{Area: new(plane.Round(in, 2))})
-		} else if len(x.Ring) == 0 && inside(x.Position.Plan()) {
-			add("object", x.SiteItem, InTheWay{})
-		}
-	}
-	for _, x := range s.Banks {
-		if there(x.SiteItem) {
-			if length := along(x.Top); length != nil {
-				add("bank", x.SiteItem, InTheWay{Length: length})
+		if len(x.Ring) == 0 {
+			if onRing(ring, x.Position.Plan()) {
+				add("object", x.SiteItem, InTheWay{})
+			}
+		} else if boxesMeet(outline, x.Ring) {
+			if in := k.Intersection(whole, k.Sound(plane.PlanRing(x.Ring))).Area() / 1e6; in >= leastPiece {
+				add("object", x.SiteItem, InTheWay{Area: new(plane.Round(in, 2))})
 			}
 		}
 	}
-	for _, x := range s.Barriers {
-		if there(x.SiteItem) {
-			if length := along(x.Line); length != nil {
-				add("wall", x.SiteItem, InTheWay{Length: length})
-			}
-		}
+	if s.Boundary == nil {
+		return found, nil, k.Err()
 	}
-	for _, x := range s.Trenches {
-		if there(x.SiteItem) {
-			if length := along(x.Line); length != nil {
-				depths := slices.DeleteFunc(points(x.Ground, x.Line), func(p Buried) bool { return p.Depth == nil }) // its lines say what is unknown
-				add("trench", x.SiteItem, InTheWay{Length: length, Points: depths})
-			}
-		}
+	beyond := k.Difference(whole, k.Sound(plane.PlanRing(s.Boundary.Ring))).Area() / 1e6
+	if beyond < leastPiece {
+		beyond = 0
 	}
-	for _, y := range g.Systems {
-		for _, x := range y.Nodes {
-			if x.Ground != nil && x.State != building.Removed && inside(x.Position.Plan()) {
-				device := InTheWay{Kind: "device", ID: x.ID, Name: nameOf(x.Named), Type: x.Type, State: x.State.Or()}
-				if at := buried(x.Ground); at.Depth != nil || at.Below != nil {
-					device.Points = []Buried{at}
-				}
-				found = append(found, device)
-			}
-		}
-		for _, x := range y.Segments {
-			if x.State == building.Removed || !slices.ContainsFunc(x.Ground, func(p *geometry.Ground) bool { return p != nil }) ||
-				x.Type == geometry.GutterType || x.Type == geometry.RainPipeType {
-				continue
-			}
-			if length := along(x.Polyline); length != nil {
-				found = append(found, InTheWay{Kind: "line", ID: x.ID, Name: nameOf(x.Named), Type: x.Type, State: x.State.Or(), Length: length, Points: points(x.Ground, x.Polyline)})
-			}
-		}
-	}
-	beyond := 0.0
-	if s.Boundary != nil {
-		if beyond = k.Difference(whole, k.Sound(plane.PlanRing(s.Boundary.Ring))).Area() / 1e6; beyond < leastPiece {
-			beyond = 0
-		}
-	}
-	return found, plane.Round(beyond, 2), k.Err()
-}
-
-func pieces(k *plane.Kit, facets [][]geometry.Point3) plane.Shape {
-	var all []plane.Shape
-	for _, f := range facets {
-		all = append(all, k.Sound(plane.PlanRing(f)))
-	}
-	return k.Union(all...)
+	return found, new(plane.Round(beyond, 2)), k.Err()
 }
 
 func nameOf(n building.Named) string { return *cmp.Or(n.Name, new(string)) }
