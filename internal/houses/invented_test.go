@@ -39,16 +39,7 @@ var known = []struct {
 	rule  string
 	line  *regexp.Regexp
 	when  func(Design, finding) bool
-}{
-	// a strip between the front edge of the dormer and the back of the wall below it
-	{279, "windows free", regexp.MustCompile(`^wall \S+ stands in op-attic-`), func(d Design, f finding) bool {
-		return d.DormerSetback > 0 && f.y >= float64(d.DormerSetback-d.DormerOverhang) && f.y <= float64(d.Wall) && f.x > float64(d.DormerFrom) && f.x < float64(d.DormerTo)
-	}},
-	{280, "walls alone", regexp.MustCompile(`^piece below the edge of e-dormer stands in front of wall w-attic-4 `), func(d Design, f finding) bool {
-		return d.DormerSetback > 0 && d.Walls["w-attic-4"] == "low" && f.x > float64(d.DormerTo) && f.x < float64(d.DormerTo+d.DormerVerge) &&
-			f.y > float64(d.DormerSetback+d.Wall) && f.y < float64(d.DormerSetback+d.Wall+100)
-	}},
-}
+}{}
 
 // finding is a line that a rule gives: its place, its size in litres or m², and what the parentheses of a pattern found.
 type finding struct {
@@ -154,23 +145,62 @@ var named = []struct {
 		attic(d)
 		d.Width, d.Wall, d.Pitch, d.Overhang, d.Knee, d.Setback = 9750, 370, 33, 0, 710, 1000
 		d.Dormer, d.DormerFrom, d.DormerTo, d.DormerSetback, d.DormerOverhang = "shed", 4840, 8230, 500, 150
-	}, "windows free", 279},
+	}, "windows free", 0},
 	{"strip of wall between the ridge of a dormer and a window", func(d *Design) {
 		attic(d)
 		d.Wall, d.Storeys, d.Split, d.WingWidth, d.WingDepth, d.Window = 370, 2, 6190, 3330, 1930, 1010
 		d.Pitch, d.Thick, d.Overhang, d.Knee, d.Setback = 51, 150, 0, 510, 500
 		d.Dormer, d.DormerFrom, d.DormerTo, d.DormerSetback, d.DormerOverhang = "gable", 2820, 4680, 500, 300
-	}, "windows free", 279},
+	}, "windows free", 0},
 	{"strip of wall in thinner walls", func(d *Design) {
 		attic(d)
 		d.Wall, d.Pitch, d.Overhang, d.Knee, d.Setback = 220, 44, 0, 410, 1000
 		d.Dormer, d.DormerFrom, d.DormerTo, d.DormerSetback, d.DormerOverhang = "shed", 2530, 5330, 500, 300
-	}, "windows free", 279},
+	}, "windows free", 0},
 	{"piece at the side of a dormer with a low wall", func(d *Design) {
 		attic(d)
 		d.Wall, d.Pitch, d.Thick, d.Overhang, d.Knee, d.Setback, d.Walls = 210, 39, 160, 0, 720, 1000, map[string]string{"w-attic-4": "low"}
 		d.Dormer, d.DormerFrom, d.DormerTo, d.DormerSetback, d.DormerOverhang, d.DormerVerge = "gable", 1580, 4950, 500, 150, 150
-	}, "walls alone", 280},
+	}, "walls alone", 0},
+	{"wall in front of the eaves, below a planned roof", func(d *Design) {
+		d.Depth, d.Storeys, d.WingWidth, d.WingDepth, d.Jambs, d.Roof, d.Pitch = 7650, 2, 2580, 7650, 30, "shed", 10
+		d.Over, d.OverAt = "planned", 8310
+	}, "as without", 0},
+	{"sheet in front of the windows of a house with a planned roof", func(d *Design) {
+		d.Width, d.Depth, d.Wall, d.Storeys, d.Height, d.Split = 8200, 10490, 230, 3, 3030, 4790
+		d.Window, d.Sill, d.Jambs, d.Roof, d.Pitch, d.Thick, d.Overhang, d.Verge = 740, 500, -20, "gable", 33, 260, 200, 500
+		d.Over, d.OverAt = "planned", 2520
+	}, "no sheets", 0},
+	{"no side wall below a dormer that hangs over at the side", func(d *Design) {
+		attic(d)
+		d.Overhang, d.Setback, d.Dormer, d.DormerOverhang, d.DormerVerge = 0, 1000, "shed", 150, 300
+		d.Walls = map[string]string{"w-attic-2": "planned"}
+	}, "dormer closed", 0},
+	{"no side wall below a dormer that ends at its front", func(d *Design) {
+		attic(d)
+		d.Overhang, d.Setback, d.Dormer, d.DormerVerge, d.Walls = 0, 500, "shed", 300, map[string]string{"w-attic-4": "planned"}
+	}, "dormer closed", 0},
+	{"gable dormer above rooms that end below it", func(d *Design) {
+		attic(d)
+		d.Depth, d.Low, d.Dormer = 9000, true, "gable"
+	}, "dormer closed", 0},
+	{"inner wall below a dormer, between rooms that end below it", func(d *Design) {
+		attic(d)
+		d.Split, d.Knee, d.Low, d.Dormer, d.DormerVerge = 4000, 900, true, "shed", 300
+	}, "dormer closed", 0},
+	{"planned front of a dormer, an inner wall behind it", func(d *Design) {
+		attic(d)
+		d.Setback, d.DormerSetback, d.Split, d.Low, d.Dormer = 500, 500, 4000, true, "shed"
+		d.Walls = map[string]string{"w-attic-1": "planned"}
+	}, "dormer closed", 0},
+	{"side of a dormer that only just lies in an inner wall", func(d *Design) {
+		attic(d)
+		d.Split, d.Dormer, d.DormerFrom, d.DormerTo, d.DormerVerge = 4480, "shed", 1840, 4140, 300
+	}, "dormer closed", 0},
+	{"shed dormer above rooms that end below it, its front in the wall", func(d *Design) {
+		attic(d)
+		d.Pitch, d.Knee, d.Low, d.Dormer, d.DormerOverhang = 38, 900, true, "shed", -250
+	}, "dormer closed", 0},
 	{"tower in a flat roof that nobody has cut out", func(d *Design) { d.Storeys, d.Height, d.Through = 2, 3200, 800 }, "as without", 0},
 	{"wall below a dormer too low", func(d *Design) {
 		attic(d)
