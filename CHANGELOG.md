@@ -2,6 +2,23 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+### Fixes
+
+- Heat loss: when a room or storey cannot be computed, the estimate leaves it out, names it and goes on with the rest. Before, there was no estimate at all. (#273)
+- Drawings: when one drawing cannot be made, its sheet says so and why, and all others are there. Before, a defect in one of them ended the whole program. Walls, rooms and stairs that are missing on a sheet or not exact are named in its title block. (#273)
+- IFC: a shape that cannot be computed is left out, and the file names it with the reason, in `Nosquare_Missing` of the building. A room stays with its size, only without a body. `nosquare export ifc` lists what is missing. (#273)
+- Shade on solar panels: something whose shape cannot be taken apart still casts shade, a little more than it should and never less. Before, its top and all that came after it could be missing without a word. When parts of the building itself could not be computed, the note says so. (#273)
+- A defect of the program in the points of the plot costs the plot and what stands on it. The house opens. (#273)
+- A side of a roof whose corners lie on one line is no longer listed with an area of 0 or as "measurements are missing". `check` says that a corner is wrong or missing. (#273)
+- The reason why something could not be computed is in German in a German sentence. (#273)
+
+### For programs that use the Go packages
+
+- `draw.Model.Draw` returns `([]*fault.Panic, error)` instead of `error`, and `draw.Model.Previews` returns `([]byte, []*fault.Panic, error)` instead of `([]byte, error)`. The panics are those that cost only a part; write them to a log. `Sheet.NotMade` says why a sheet has no drawing.
+- `ifc.Write` returns `(ifc.Written, error)` instead of `(ifc.Count, error)`. `Written` contains the `Count`, so its fields are read as before, and adds `Lost` and `Defects`.
+
 ## 0.15.0 — 2026-12-27
 
 ### Features
