@@ -516,6 +516,7 @@ type Change struct {
 	Twice        []heat.Twice      `json:"counts_twice,omitempty"` // measures of the heat loss that may be what is built now
 	Surfaces     []NewSurface      `json:"new_surfaces,omitempty"` // planned ones that are new or lie differently
 	SurfacesAre  string            `json:"new_surfaces_are,omitempty"`
+	Courses      []*CourseLaid     `json:"courses,omitempty"` // surfaces planned by their middle line, in the order of the steps
 	Difference   Difference        `json:"difference"`
 	Findings     FindingsChanged   `json:"findings"`
 	Before       Summary           `json:"before"`

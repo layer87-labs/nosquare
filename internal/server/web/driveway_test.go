@@ -116,6 +116,48 @@ func TestAnAIPlansADriveway(t *testing.T) {
 	}
 }
 
+// The same without working out a single corner: from the road to the garage with a bend, by its middle line and width.
+func TestAnAIPlansADrivewayByItsMiddleLine(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	made := ada.api("POST", "/buildings?name=House+on+a+slope", archive(t, "terraced-house", slope(t)), "Content-Type", "application/zip")
+	house := field(t, made, "building")
+	ai := ada.connect(true, house)
+	head := at(ai.must("building_status", map[string]any{"building_id": house}), "head_version.id")
+	edit := func(course map[string]any) map[string]any {
+		t.Helper()
+		args := map[string]any{"building_id": house, "base_version": head, "operations": []any{map[string]any{"op": "course", "id": "e-new",
+			"values": map[string]any{"name": "New driveway", "props": map[string]any{"site.surface": "grass pavers"}}, "course": course}}}
+		preview := ai.must("edit_model", args)
+		args["confirm"] = preview["confirm"]
+		head = at(ai.must("edit_model", args), "head_version.id")
+		laid, _ := at(preview, "result.courses").([]any)
+		if len(laid) != 1 {
+			t.Fatalf("the preview does not say what became of it: %v", preview)
+		}
+		return laid[0].(map[string]any)
+	}
+	course := map[string]any{"width": "3m", "radius": "4m", "fall_percent": 2, "height_mm": -650,
+		"along": []any{map[string]any{"at": "7300,-7000"}, map[string]any{"at": "7300,-2500"}, map[string]any{"at": "1000,-2500", "width": "4m"}}}
+	laid := edit(course)
+	if at(laid, "smallest_inner_radius_mm") == nil || at(laid, "smallest_width_mm") != 3000.0 || !strings.Contains(written(laid["is"]), "None of this says that a car") {
+		t.Errorf("%v", laid)
+	}
+	if ends := written(laid["ends"]); !strings.Contains(ends, `"what":"boundary"`) || !strings.Contains(ends, `"meets":true`) {
+		t.Errorf("it begins on the boundary: %s", ends)
+	}
+	course["width"], course["radius"] = "3.5m", "4.5m"
+	if wider := edit(course); at(wider, "smallest_width_mm") != 3500.0 {
+		t.Errorf("%v", wider)
+	}
+	plan := ai.must("read_plan", map[string]any{"building_id": house})
+	outside, _ := at(plan, "result.on_the_plot").([]any)
+	if len(outside) != 1 || at(outside[0], "name") != "New driveway" || at(outside[0], "surface") != "grass pavers" || at(outside[0], "area_m2") == nil {
+		t.Errorf("the plan names it: %v", outside)
+	}
+}
+
 func written(value any) string {
 	raw, _ := json.Marshal(value)
 	return string(raw)
