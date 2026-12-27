@@ -118,7 +118,7 @@ func (c *cover) depth(s float64) float64 {
 
 // overhang finds the walls behind the outer edges of a roof that one sees from outside, looking in under the roof. An
 // inner wall is none of them: in front of it there is a room, open up into the roof above.
-func (w *work) overhang(ring plane.Ring, fronts []front, lower lowerRoof, state building.State) *overhang {
+func (w *work) overhang(ring plane.Ring, fronts []front, lower lowerRoof, meets func(Point2) bool, state building.State) *overhang {
 	result := &overhang{}
 	if len(fronts) == 0 {
 		return result
@@ -136,6 +136,9 @@ func (w *work) overhang(ring plane.Ring, fronts []front, lower lowerRoof, state 
 	}
 	reach := w.Offset(lower.shape, leansTo)
 	for i := range ring {
+		if a, b := ring[i], ring[(i+1)%len(ring)]; meets(a) && meets(plane.Mid(a, b)) && meets(b) {
+			continue // what stands behind it stands inside
+		}
 		covers[i] = withoutSteps(w.covers(ring, i, fronts, lower, state), func(s, from, to float64) bool {
 			_, free := plane.Line{at(i, s, from), at(i, s, to)}.Split(closed)
 			return len(free) == 0
@@ -275,7 +278,7 @@ func (w *work) covers(ring plane.Ring, i int, fronts []front, lower lowerRoof, s
 		}
 		c := seen[nearest]
 		c.from, c.to, c.near, c.far = from, to, c.depth(from), c.depth(to)
-		if c.flush || w.outdoors(c, a, u, n, fronts, atEaves, lower.top, state) {
+		if c.flush || w.outdoors(c, a, u, n, fronts, atEaves, lower, state) {
 			result = append(result, c)
 		}
 	}
@@ -304,17 +307,41 @@ func square(p Point2) plane.Ring {
 
 // outdoors reports whether there is no room between a wall and the edge of the roof in front of it, or only one that ends
 // below the lower roof.
-func (w *work) outdoors(c cover, a, u, n Point2, fronts []front, atEaves bool, lower plane.Plane, state building.State) bool {
+func (w *work) outdoors(c cover, a, u, n Point2, fronts []front, atEaves bool, lower lowerRoof, state building.State) bool {
 	for _, along := range []float64{0.1, 0.5, 0.9} {
 		s := c.from + along*(c.to-c.from)
 		for _, into := range []float64{0.1, 0.5, 0.9} {
 			p := a.Add(s, u).Add(into*c.depth(s), n)
-			if slices.ContainsFunc(w.outlines[c.storey], func(r plane.Ring) bool { return r.Contains(p) }) && !(atEaves && w.noWall(c.storey, p, u, fronts)) && !w.endsBelow(c.storey, p, lower, state) {
+			if slices.ContainsFunc(w.outlines[c.storey], func(r plane.Ring) bool { return r.Contains(p) }) && !(atEaves && w.noWall(c.storey, p, u, fronts)) && !w.endsBelow(c.storey, p, lower.top, state) {
 				return false
 			}
 		}
+		if behind := w.behind(c, s, a, u, n, fronts); c.depth(s) > hangsOver && lower.shape.Near(plane.Polygon(square(behind)), 0) && w.endsBelow(c.storey, behind, lower.top, state) {
+			return false // between two rooms that both end below the lower roof
+		}
 	}
 	return true
+}
+
+// hangsOver is how far a roof may hang over a wall that stands between two rooms below it, in mm. One further in is an inner
+// wall below the roof.
+const hangsOver = 1000
+
+// behind is a place at the other side of a wall behind an edge.
+func (w *work) behind(c cover, s float64, a, u, n Point2, fronts []front) Point2 {
+	depth := c.depth(s) + 10
+	for again := true; again; {
+		again = false
+		for _, f := range fronts {
+			if f.storey != c.storey {
+				continue
+			}
+			if p := a.Add(s, u).Add(depth, n); f.ring.Contains(p) {
+				depth, again = depth+50, true
+			}
+		}
+	}
+	return a.Add(s, u).Add(depth, n)
 }
 
 // noWall reports whether a wall that runs along an edge has its place there and is not there, or too low: that is no room.
