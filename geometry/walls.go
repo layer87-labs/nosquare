@@ -370,7 +370,7 @@ func (w *work) endsAt(storey string, state building.State, shape, above plane.Sh
 	// The upper roof is that of a storey above this one, as over the front of a dormer or a wing below the eaves of the house.
 	next, ok := w.storeyBelowRoof(storey, floor, upper.roof)
 	if !ok || upper.plane.Z(shape.Inside()) <= next || w.onlyReachesIn(storey, lower.roof) {
-		w.goesThrough(storey, floor, lower.roof, upper.roof)
+		w.goesThrough(storey, floor, lower, upper)
 		return map[int]plane.Shape{high: shape}
 	}
 	if above.Empty() {
@@ -452,34 +452,61 @@ func (w *work) thin(shape plane.Shape) bool { return w.Offset(shape, -leansTo/2)
 
 type through struct{ storey, lower, upper string }
 
-// goesThrough reports a roof that goes on through a storey whose walls end at the roof above it. The main roof below a
-// dormer, that nobody has cut out, is none: it comes down so far there that nobody could stand.
-func (w *work) goesThrough(storey string, floor float64, lower, upper string) {
+// goesThrough reports a roof that goes on through a storey whose walls end at the roof above it, as below a tower that
+// stands in a flat roof. It keeps silent unless that is plain: the lower roof lies below the upper one in all of the
+// storey, and one could stand between them. So a dormer, the eaves above a garage or two shells of a roof are none, and
+// neither is a roof that a planned one takes the place of.
+func (w *work) goesThrough(storey string, floor float64, lower, upper underside) {
 	const (
-		standing = 2200.0 // mm above the floor
-		clear    = 500.0  // mm above it, a flat roof is not the one that the storey stands on
+		standing = 2200.0 // mm
+		clear    = 500.0  // mm above the floor, a flat roof is not the one that the storey stands on
 		level    = 0.1    // gradient; no main roof of a dormer is so flat
 	)
-	key := through{storey, lower, upper}
-	if _, known := w.through[key]; known || lower == upper {
+	key := through{storey, lower.roof, upper.roof}
+	if _, known := w.through[key]; known || lower.roof == upper.roof {
 		return
 	}
 	if w.through == nil {
 		w.through = map[through]bool{}
 	}
-	both := w.Intersection(w.Intersection(w.roofPlan(lower), w.roofPlan(upper)), union(w, w.outlines[storey]))
-	w.through[key] = !w.thin(both) && !slices.ContainsFunc(w.undersides, func(u underside) bool {
-		return u.roof == lower && slices.ContainsFunc(w.Intersection(both, u.shape).Rings(), func(r plane.Ring) bool {
-			least := standing
-			if u.plane.Gradient() < level {
-				least = clear
-			}
-			return slices.ContainsFunc(r, func(p Point2) bool { return u.plane.Z(p) < floor+least })
-		})
-	})
-	if w.through[key] {
-		w.skip(lower, "roof_through_storey", storey, lower, upper)
+	w.through[key] = false
+	if lower.state.Or() != upper.state.Or() || lower.state.Or() == building.Removed {
+		return
 	}
+	outline := union(w, w.outlines[storey])
+	var covered []plane.Shape
+	between := 0.0 // the two roofs
+	for _, u := range w.undersides {
+		if u.roof != lower.roof {
+			continue
+		}
+		least := floor + standing
+		if u.plane.Gradient() < level {
+			least = floor + clear
+		}
+		for _, o := range w.undersides {
+			if o.roof != upper.roof || !o.shape.Near(u.shape, 1) {
+				continue
+			}
+			common := w.Intersection(w.Intersection(u.shape, o.shape), outline)
+			low, high := common.Bounds()
+			common = w.Intersection(common, plane.Plane{A: u.plane.A - o.plane.A, B: u.plane.B - o.plane.B, C: u.plane.C - o.plane.C}.Below(0, low, high))
+			for _, ring := range common.Rings() {
+				for _, p := range ring {
+					if u.plane.Z(p) < least {
+						return
+					}
+					between = max(between, o.plane.Z(p)-u.plane.Z(p))
+				}
+			}
+			covered = append(covered, common)
+		}
+	}
+	if between < standing || !w.thin(w.Difference(outline, w.Union(covered...))) {
+		return
+	}
+	w.through[key] = true
+	w.skip(lower.roof, "roof_through_storey", storey, lower.roof, upper.roof)
 }
 
 // belowRoof cuts a part of a storey into pieces that end at the underside of the roof or, if lower, at the limit. Where

@@ -654,7 +654,45 @@ func TestARoofThroughAStorey(t *testing.T) {
 			t.Errorf("flat roof at %.0f: no finding", low)
 		}
 	}
-	for name, c := range map[string]cottage{"dormer": dormer(nil), "gable dormer": dormer(gabled), "lean-to in the wall": leanTo(300, "existing")} {
+	over := func(z float64) [][]float64 {
+		return [][]float64{{-300, -500, z}, {8300, -500, z}, {8300, 7500, z}, {-300, 7500, z}}
+	}
+	// a flat roof 3 m above the floor of the attic and one 2.4 m higher; low and high are fields of the two
+	two := func(low, high string) cottage {
+		return dormer(func(c *cottage) {
+			c.eaves = 0
+			c.change = func(h *houses.House) {
+				h.Edit("observations/test.jsonl", "6900]", "8200]")
+				h.Edit("observations/test.jsonl", "2900]", "8199]")
+				h.Edit("model/elements/roof.yaml", `{id: "e-roof", `, `{id: "e-roof", `+high)
+			}
+			c.roof("e-flat", over(5800))
+			before := c.change
+			c.change = func(h *houses.House) {
+				before(h)
+				h.Edit("model/elements/roof.yaml", `{id: "e-flat", `, `{id: "e-flat", `+low)
+			}
+		})
+	}
+	past := dormer(func(c *cottage) { // its underside meets that of the main roof at about 2500
+		c.change = func(h *houses.House) {
+			h.Edit("observations/test.jsonl", "2250,5650]", "2850,5770]")
+		}
+	})
+	// a bungalow: the only storey goes on by 3 m below a flat roof, and the eaves of the house hang 600 mm over that; the attic is out of the way
+	garage := dormer(func(c *cottage) {
+		c.eaves, c.eastOf, c.floor = 0, 3000, 20000
+		c.lowerRoof([][]float64{{8000, -100, 2500}, {11100, -100, 2500}, {11100, 7100, 2500}, {8000, 7100, 2500}})
+		before := c.change
+		c.change = func(h *houses.House) {
+			before(h)
+			h.Edit("observations/test.jsonl", `"value":[8300,`, `"value":[8600,`)
+		}
+	})
+	for name, c := range map[string]cottage{"dormer": dormer(nil), "gable dormer": dormer(gabled), "lean-to in the wall": leanTo(300, "existing"),
+		"a roof is renewed, the new one higher": two(`state: "removed", `, `state: "planned", `), "a roof is renewed, the new one lower": two(`state: "planned", `, `state: "removed", `),
+		"a planned roof over the one there": two("", `state: "planned", `), "a planned roof below the one there": two(`state: "planned", `, ""), "a removed roof below the one there": two(`state: "removed", `, ""),
+		"a dormer that reaches past the main roof": past, "a garage below the eaves": garage} {
 		if _, r := c.build(t).Derive(); slices.ContainsFunc(r.Report.Skipped, func(s geometry.Skipped) bool { return s.Rule == "roof_through_storey" }) {
 			t.Errorf("%s: a roof goes through a storey", name)
 		}
