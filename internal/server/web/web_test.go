@@ -34,6 +34,9 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/web"
 )
 
+// panicked is what a pool writes into the log when a computation has caught a panic.
+const panicked = "panic in a computation"
+
 // instance is a whole server on a real database; only the mail relay is replaced.
 type instance struct {
 	*testdb.DB
@@ -103,6 +106,11 @@ func start(t testing.TB, change ...func(*config.Config)) *instance {
 	done := make(chan struct{})
 	go func() { defer close(done); outbox.Run(ctx) }()
 	t.Cleanup(func() { server.Close(); cancel(); <-done })
+	t.Cleanup(func() { // the answer looks fine when a panic cost only a part of a building
+		if log := i.Log.String(); strings.Contains(log, panicked) {
+			t.Errorf("a panic was caught: %.4000s", log[strings.Index(log, panicked):])
+		}
+	})
 	i.URL = server.URL
 	return i
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/planning"
 )
 
@@ -367,4 +368,81 @@ func TestChangeOneThingNextDoor(t *testing.T) {
 	}
 	refused(t, files, planning.Request{Shade: &planning.Shade{ID: house, Clear: []string{"height"}}})
 	refused(t, files, planning.Request{Shade: &planning.Shade{ID: house, Height: ptr(0)}}) // it is no way to leave it out
+}
+
+// Every operation fails once. The shade is there all the same, never less of it, and nothing after the failure is lost.
+func TestShadeOfWhatCannotBeTakenApart(t *testing.T) {
+	files := house(t)
+	files, _ = apply(t, files, planning.Request{Sky: &planning.Sky{Latitude: ptr(48.1), Facing: &planning.Facing{Side: "A", Degrees: 180}}})
+	b, r := derive(t, files)
+	low, high := r.Geometry.Solar[0].Panels[0].Solid.Top[0], 9000.0
+	// something L-shaped and tall beside the panels
+	ring := [][2]float64{{0, 0}, {3000, 0}, {3000, 1000}, {1000, 1000}, {1000, 3000}, {0, 3000}}
+	var body geometry.Solid
+	for _, p := range ring {
+		x, y := low[0]+p[0], low[1]-4000+p[1]
+		body.Bottom, body.Top = append(body.Bottom, geometry.Point3{x, y, 0}), append(body.Top, geometry.Point3{x, y, high})
+	}
+	around := &geometry.Around{ID: "e-tower", Type: "site:shade"}
+	around.Solids = []geometry.Solid{body, body}
+	r.Geometry.Around = append(r.Geometry.Around, around)
+	whole, err := planning.Sun(t.Context(), b, r.Geometry, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Geometry.Around = r.Geometry.Around[:len(r.Geometry.Around)-1]
+	without, err := planning.Sun(t.Context(), b, r.Geometry, "en")
+	if err != nil || whole.Fields[0].Lost <= without.Fields[0].Lost {
+		t.Fatalf("%v: the tower throws no shade: %v and %v", err, whole.Fields[0].Lost, without.Fields[0].Lost)
+	}
+	r.Geometry.Around = append(r.Geometry.Around, around)
+	places := 0
+	count := plane.Probed(t.Context(), func() { places++ })
+	if _, err := planning.Sun(count, b, r.Geometry, "en"); err != nil || places < 2 {
+		t.Fatalf("%v, %d operations", err, places)
+	}
+	for chosen := range places {
+		n := 0
+		s, err := planning.Sun(plane.Probed(t.Context(), func() {
+			if n++; n == chosen+1 {
+				panic("a defect")
+			}
+		}), b, r.Geometry, "en")
+		if err != nil || len(s.Fields) != len(whole.Fields) || len(s.Defects) != 1 {
+			t.Fatalf("operation %d: %v, %d defects", chosen, err, len(s.Defects))
+		}
+		if s.Fields[0].Lost < whole.Fields[0].Lost-1e-9 {
+			t.Errorf("operation %d: %v is lost, and %v with all shapes", chosen, s.Fields[0].Lost, whole.Fields[0].Lost)
+		}
+	}
+}
+
+// What the geometry has lost throws no shade, and that has another reason than an outline that crosses itself.
+func TestShadeWithoutWhatIsLostSaysSo(t *testing.T) {
+	files := house(t)
+	files, _ = apply(t, files, planning.Request{Sky: &planning.Sky{Latitude: ptr(48.1), Facing: &planning.Facing{Side: "A", Degrees: 180}}})
+	b, r := derive(t, files)
+	r.Geometry.Broken = []*geometry.Broken{{ID: "e-barn", Rule: geometry.NotComputed, Reason: "x"}}
+	s, err := planning.Sun(t.Context(), b, r.Geometry, "en")
+	if err != nil || !strings.Contains(s.Note, "e-barn") || !strings.Contains(s.Note, planning.SunNote) {
+		t.Errorf("%v: %q", err, s.Note)
+	}
+}
+
+// Another step that is lost hides nothing: the outline next door still crosses itself. Only without the step that builds what
+// stands next door that is not known.
+func TestALostStepHidesNoOutlineNextDoor(t *testing.T) {
+	files := house(t)
+	files["model/elements/around.yaml"] = []byte(`elements:
+  - {id: "e-knot", name: "Barn", type: "core:neighbour", shade: {outline: [[-5000, 0], [-9000, 4000], [-5000, 4000], [-9000, 0]], height: 9000}}
+`)
+	files, _ = apply(t, files, planning.Request{Sky: &planning.Sky{Latitude: ptr(48.1), Facing: &planning.Facing{Side: "A", Degrees: 180}}})
+	b, r := derive(t, files)
+	for step, named := range map[string]int{geometry.PlotStep: 1, geometry.OutlinesStep: 1, geometry.AroundStep: 0} {
+		r.Geometry.Broken = []*geometry.Broken{{ID: "b", Rule: geometry.StepLost, Reason: "x", Step: step}}
+		s, err := planning.Sun(t.Context(), b, r.Geometry, "en")
+		if err != nil || len(s.Uncounted) != named {
+			t.Errorf("%s: %v, %v", step, err, s.Uncounted)
+		}
+	}
 }

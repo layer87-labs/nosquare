@@ -8,6 +8,8 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/storage"
+
+	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
 // The largest example, with the limits of an instance on which nothing was changed. Saying which rooms are heated and how cold it
@@ -86,4 +88,56 @@ func TestMaterialByWhatPeopleCallIt(t *testing.T) {
 			t.Errorf("%s: %q, %v", name, got, err)
 		}
 	}
+}
+
+// Nobody may confirm a figure of half a house without knowing it. The ground floor cannot be computed here.
+func TestWriteHeatNamesAStoreyThatIsMissing(t *testing.T) {
+	files, _, err := Unpack(zipped(t, "", example(t, "detached-house")), ArchiveLimits{Bytes: usual().Bytes, Files: usual().Files})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := func(v any) []byte { data, _ := json.Marshal(v); return data }
+	j := &job{Limits: usual(), Input: Input{Tool: &Tool{Name: ToolWriteHeat, Language: "en", By: "Ada", Time: "2026-12-23T10:00:00+00:00"}}}
+	now, err := j.open(t.Context(), files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rooms []string
+	for _, r := range now.result.Geometry.Rooms {
+		rooms = append(rooms, r.ID)
+	}
+	write := func(object string, chosen int) (*Result, error) {
+		j.Input.Tool.Args = raw(map[string]any{"rooms": []any{map[string]any{"rooms": rooms, "heated": true}}, "temperatures": map[string]any{"inside": 20, "outside": -10},
+			"values": []any{map[string]any{"objects": []string{object}, "u": 1}}})
+		n := 0
+		return j.writeHeat(plane.Probed(t.Context(), func() {
+			if n++; n == chosen+1 {
+				panic("a defect")
+			}
+		}), now)
+	}
+	for chosen := 0; chosen < 5000; chosen++ {
+		r, err := write("w-bath-out-1", chosen)
+		if err != nil {
+			continue // that wall is what is missing
+		}
+		var c Change
+		if err := json.Unmarshal(r.Answer, &c); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(c.Heat.Lacking, "Ground floor") {
+			continue
+		}
+		if len(c.Heat.Gaps) == 0 || len(c.Remarks) == 0 || c.Remarks[0] != c.Heat.Lacking || !strings.Contains(c.Heat.After.Text, ", without Ground floor") {
+			t.Errorf("%+v, %v", c.Heat, c.Remarks)
+		}
+		if _, err = write("w-living-out-1", chosen); err == nil || !strings.Contains(err.Error(), "this is in the model, but it could not be computed") {
+			t.Errorf("a wall that is missing: %v", err)
+		}
+		if _, err = write("w-none", chosen); err == nil || !strings.Contains(err.Error(), "no such part of the house") {
+			t.Errorf("a wall that nobody has: %v", err)
+		}
+		return
+	}
+	t.Error("the ground floor was never missing")
 }

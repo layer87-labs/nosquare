@@ -18,7 +18,7 @@ func namesOf(t *testing.T, g *geometry.Geometry) (names []string) {
 	for _, s := range sheets(t, m, Request{Types: Types()}) {
 		names = append(names, s.Name)
 	}
-	if _, err := m.Previews(context.Background(), Types()...); err != nil {
+	if _, _, err := m.Previews(context.Background(), Types()...); err != nil {
 		t.Error(err)
 	}
 	return names
