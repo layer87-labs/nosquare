@@ -34,7 +34,7 @@ function floating(id: string, storey: string, leftover: number) {
   return parseGeometry(raw);
 }
 
-describe.each([['terraced-house', 's-attic'], ['terraced-house', 's-upper'], ['detached-house', 's-upper'], ['office', 's-level-2']])('%s with nobody knowing how high %s lies', { timeout: 30_000 }, (id, storey) => {
+describe.each([['terraced-house', 's-attic'], ['terraced-house', 's-upper'], ['detached-house', 's-upper'], ['office', 's-level-2']])('%s with nobody knowing how high %s lies', (id, storey) => {
   const known = new Model(parseGeometry(read(id)));
   const model = new Model(floating(id, storey, -927));
   const level = model.storeyIds.indexOf(storey);

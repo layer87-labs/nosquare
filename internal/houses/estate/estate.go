@@ -1,7 +1,8 @@
 // Package estate makes up large old houses, as untidy as people measure and draw them: two wings with roofs that meet in
 // valleys, a dormer, a cross gable, chimneys, rafters, solar panels on every side, a plot on a slope. Nothing in them is
 // taken from a real house. Their points lie some millimetres beside where they should be, planes overlap or leave gaps,
-// heights are missing. Whatever comes out has to open: see the test of this package.
+// heights are missing. Whatever comes out has to open, see TestEveryInventedHouseOpens in geometry. The houses of
+// internal/houses are the opposite: exact, and rules have to hold in them.
 package estate
 
 import (

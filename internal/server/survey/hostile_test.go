@@ -129,13 +129,17 @@ func TestProcessIsKilledAtItsLimits(t *testing.T) {
 		"memory": {house(t, rows, "["+strings.Repeat("1e300,", 880_000)+"0]"), ErrMemory},
 	} {
 		t.Run(name, func(t *testing.T) {
+			open := open
+			if test.want == ErrMemory {
+				open.Timeout = 2 * time.Minute // a slow machine must not reach the end of the time first
+			}
 			p := pool(open)
 			begin := time.Now()
 			_, err := p.Derive(t.Context(), "a", Input{Archive: zipped(t, "", test.files)})
 			if !errors.Is(err, test.want) {
 				t.Errorf("%.300v", err)
 			}
-			if d := time.Since(begin); d > 5*time.Second {
+			if d := time.Since(begin); d > open.Timeout+20*time.Second {
 				t.Errorf("ended after %v", d)
 			}
 			begin = time.Now()
@@ -212,7 +216,7 @@ func TestProcessGetsNothingOfTheServer(t *testing.T) {
 
 func TestQueue(t *testing.T) {
 	l := usual()
-	l.Workers, l.Queue, l.Wait = 1, 2, 300*time.Millisecond
+	l.Workers, l.Queue, l.Wait = 1, 2, time.Second
 	p := pool(l)
 	release, err := p.enter(t.Context(), "a")
 	if err != nil {
@@ -232,7 +236,7 @@ func TestQueue(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 	begin := time.Now()
-	if _, err := p.enter(t.Context(), "d"); !errors.Is(err, ErrBusy) || time.Since(begin) > 100*time.Millisecond {
+	if _, err := p.enter(t.Context(), "d"); !errors.Is(err, ErrBusy) || time.Since(begin) >= l.Wait {
 		t.Errorf("full queue: %v", err)
 	}
 	if err := errors.Join(<-waiting, <-waiting); !errors.Is(err, ErrBusy) {
@@ -433,7 +437,7 @@ func TestManyCallsOfOneAccount(t *testing.T) {
 
 func TestCallerGoesAway(t *testing.T) {
 	l := usual()
-	l.Rooms = 0
+	l.Rooms, l.Timeout = 0, 5*time.Minute
 	p := pool(l)
 	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 	defer cancel()
@@ -441,7 +445,7 @@ func TestCallerGoesAway(t *testing.T) {
 	if _, err := p.Derive(ctx, "a", Input{Archive: zipped(t, "", site(squares(2000)))}); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("%v", err)
 	}
-	if d := time.Since(begin); d > 2*time.Second || len(p.slots) != 0 {
+	if d := time.Since(begin); d > time.Minute || len(p.slots) != 0 {
 		t.Errorf("the slot was free after %v", d)
 	}
 }

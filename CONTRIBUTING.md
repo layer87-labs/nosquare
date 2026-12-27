@@ -10,44 +10,19 @@ Never put data of a real building into this repository, an issue or a pull reque
 
 ## Set up
 
-You need Go (the version in `go.mod` is fetched by itself) and Node.js 24 for the viewer.
+You need Go (the version in `go.mod` is fetched by itself) and Node.js 24 for the 3D view. Then, on Linux, macOS and Windows:
 
 ```sh
-npm --prefix viewer ci && npm --prefix viewer run build
-CGO_ENABLED=0 go build -tags viewer ./cmd/nosquare     # without the tag everything but the 3D view works; with C the server needs more memory
-go test ./...
-npm --prefix viewer test
+go run ./internal/cmd/dev setup     # once: 3D view, program, browser for the tests
+./nosquare view examples/detached-house
+go run ./internal/cmd/dev quick     # before a commit: checks, and the tests of what you changed
 ```
 
-[docs/architecture.md](docs/architecture.md) says what lives where, [AGENTS.md](AGENTS.md) is a short map, also for AI agents. The website has its own [instructions](site/README.md).
+Nothing installed? The folder `.devcontainer` makes a machine with everything, in VS Code, GitHub Codespaces and other editors. On an empty Ubuntu 24.04 or Debian 13, or a newer one, `sh .devcontainer/install.sh` does the same as root; its first lines say what it adds.
 
-### An empty Linux machine
-
-Tried on Ubuntu 24.04 on x86-64, as root in a container. Start such a container with `docker run --init`: without it, ended processes stay behind, and the second run of the tests in the browser believes the first is still going.
-
-```sh
-apt-get update && apt-get install -y git curl ca-certificates xz-utils golang-go postgresql-common
-/usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && apt-get install -y postgresql-18
-node=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | grep -o 'node-v24.*linux-x64.tar.xz')
-curl -fsSL "https://nodejs.org/dist/latest-v24.x/$node" | tar -xJ -C /usr/local --strip-components=1
-```
-
-**Tests of the server** need PostgreSQL 18 and are skipped without it. They make and drop databases as a superuser, so take a server just for tests, never one with data:
-
-```sh
-service postgresql start
-su postgres -c "psql -c \"alter role postgres password 'test'\""
-# or, with Docker: docker run --rm -d -e POSTGRES_PASSWORD=test -p 127.0.0.1:5432:5432 postgres:18-alpine
-export NOSQUARE_TEST_DATABASE_URL='postgres://postgres:test@127.0.0.1:5432/postgres?sslmode=disable'
-go test ./internal/server/web -run TestInvitation
-```
-
-**Tests in the browser** need the built viewer and the program from above:
-
-```sh
-(cd viewer && npx playwright install --with-deps --only-shell chromium)
-NOSQUARE=$PWD/nosquare npm --prefix viewer run e2e     # without NOSQUARE the tests of the program are skipped
-```
+- **[Your first feature](docs/first-feature.md)** builds a small one from beginning to end, through every place it touches.
+- **[How to test](docs/testing.md)**: which test for which change, invented houses as test data, tests of the server and in the browser, and what to do when something does not work.
+- [docs/architecture.md](docs/architecture.md) says what lives where, [AGENTS.md](AGENTS.md) is a short map, also for AI agents. The website has its own [instructions](site/README.md).
 
 ## Rules that keep the program trustworthy
 
@@ -63,27 +38,12 @@ Nosquare is meant to be simple. [docs/design.md](docs/design.md) says how it loo
 
 ## Tests
 
-A test is there because it fails for a real defect. Use literal expected values, not the code's own formula.
-
-Deriving a building is what most tests spend their time on. `internal/houses` gives them the examples and derives the same files only once for a whole package. A test that changes more than the top fields of what it gets takes `houses.Fresh`; otherwise it fails and says so.
-
-Some tests compare files byte by byte. After an intended change, write them again and read the difference:
-
-```sh
-go test ./geometry -run ByteByByte -update
-go test ./draw -run Golden -update
-```
+A test is there because it fails for a real defect. Use literal expected values, not the code's own formula. [How to test](docs/testing.md) has the rest, also what to do when a stored file "has changed".
 
 The tests of the chart check it against schemas of the Kubernetes APIs in `deploy/helm/testdata/schemas`, so that they need no network. When the chart gets a new kind of object, or `chart_test.go` names another commit or version of Kubernetes, download them again (needs `helm`):
 
 ```sh
 go test -tags chart ./deploy/helm -run SchemasAreComplete -update
-```
-
-To look at the mails, write every kind in both languages as `.html` and `.txt` into a directory you have made:
-
-```sh
-NOSQUARE_MAIL_PREVIEW=/tmp/mails go test ./internal/server/mail -run Letters -count=1
 ```
 
 ## Pull requests

@@ -2,6 +2,13 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+### Fixes
+
+- A roof that is only planned, or that is gone, no longer adds pieces of wall to the house as it is, in the worst case across a window. With the plan, a planned roof counts. Nothing is stored differently; the pieces are gone when a building is opened. (#267)
+- No narrow slot is left any more between a dormer and the roof below it where a side wall of the dormer is too low. (#267)
+
 ## 0.15.0 — 2026-12-27
 
 ### Features

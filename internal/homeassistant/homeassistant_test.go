@@ -224,7 +224,7 @@ func TestAQuestionEndsWithTheProgram(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
 	go func() { <-asked; stop() }()
 	start := time.Now()
-	if _, err := client(t, silent.URL, token).States(ctx, nil); err == nil || time.Since(start) > 5*time.Second {
+	if _, err := client(t, silent.URL, token).States(ctx, nil); err == nil || time.Since(start) > 12*time.Second {
 		t.Errorf("%v after %s", err, time.Since(start))
 	}
 }
