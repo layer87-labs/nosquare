@@ -88,6 +88,9 @@ type Answer struct {
 	Unplaced []geometry.Unplaced `json:"unplaced"`
 	// Passing are found lines seen within Reach but not within the distance: where they lead is not known, maybe here.
 	Passing []Seen `json:"passing"`
+	// Elsewhere is drawn further away, but a second place fits its measurements: it may lie here as well. Missing are the
+	// points that a distance more would settle.
+	Elsewhere []geometry.Unplaced `json:"elsewhere,omitempty"`
 	// Notice belongs to every answer, also to an empty one.
 	Notice string `json:"notice"`
 }

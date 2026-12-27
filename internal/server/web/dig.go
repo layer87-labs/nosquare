@@ -221,7 +221,7 @@ func (m *client) whatLiesHere(in digArgs) (answerOf, error) {
 			q.Add("from", f.Point)
 			q.Add("distance", strconv.FormatFloat(f.Distance/1000, 'f', -1, 64))
 		}
-		a.Remark = "Tell the person the notice, every line whose place is not certain, that a line of the kind \"found\" was seen only in places and its way between them is a guess, that of a line with \"partly\" only that part is known, every depth that is unknown or not measured on site, and what is in unplaced, with the points that are missing, and in passing. An empty list does not mean that the ground is free. Never say that it is safe to dig. The person sees it at " + m.s.page(a.Building.ID, "/dig", q)
+		a.Remark = "Tell the person the notice, every line whose place is not certain, that a line of the kind \"found\" was seen only in places and its way between them is a guess, that of a line with \"partly\" only that part is known, every depth that is unknown or not measured on site, and what is in unplaced, with the points that are missing, in elsewhere, with the points that need one more distance, and in passing. An empty list does not mean that the ground is free. Never say that it is safe to dig. The person sees it at " + m.s.page(a.Building.ID, "/dig", q)
 	}
 	return a, err
 }

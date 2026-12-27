@@ -35,6 +35,7 @@ const (
 	foundLine  = "Somebody came across it at some spots. How it runs between and beyond them is not known."
 	foundNear  = "Somebody came across it near here. Where it leads is not known, maybe here."
 	loosePlace = "The measurements allow another place for it too."
+	otherPlace = "It is drawn beside the outline, but the measurements allow another place for it too. That one may be here."
 	besideIt   = "It is recorded beside the outline, but its place is not sure enough to rule it out here."
 )
 
@@ -44,6 +45,7 @@ type Surface struct {
 	Level     *plane.Plane       // nil when its height is not known
 	From      *geometry.Quantity // the height of the ground that Level starts from; nil when somebody has entered one
 	Thickness *geometry.Quantity // of its layers, nil when nobody has entered it
+	Two       map[string]bool    // points for which a second place fits the measurements
 }
 
 // Below is something in the ground at an outline.
@@ -67,6 +69,7 @@ type Course struct {
 	// Layers says whether the layers that are entered reach down to it: yes, no or cannot be said.
 	Layers  string                  `json:"within_the_layers,omitempty"`
 	Missing []geometry.MissingPlace `json:"points_without_a_place,omitempty"`
+	Two     []string                `json:"points_with_two_places,omitempty"`
 	Unknown []string                `json:"unknown,omitempty"`
 }
 
@@ -93,7 +96,7 @@ const mostSpots = 20
 func Under(g *geometry.Geometry, outline []geometry.Point3, on Surface) []Below {
 	u := &under{ring: plane.PlanRing(outline), on: on, uncertain: map[string]bool{}, points: map[string]plane.P2{}}
 	for _, p := range g.Points {
-		u.uncertain[p.ID] = !p.Determined
+		u.uncertain[p.ID] = !p.Determined || on.Two[p.ID]
 		if p.X != nil && p.Y != nil {
 			u.points[p.ID] = plane.P2{*p.X, *p.Y}
 		}
@@ -145,6 +148,56 @@ func Under(g *geometry.Geometry, outline []geometry.Point3, on Surface) []Below 
 	return u.all
 }
 
+// Beside looks once more at what is recorded elsewhere: a second place fits the measurements of some points, so what hangs on
+// them may lie here although it is drawn further away. Two are these points.
+func (a *Answer) Beside(g *geometry.Geometry, two map[string]bool) {
+	if len(two) == 0 {
+		return
+	}
+	names := map[string]building.Named{}
+	for _, p := range g.Points {
+		names[p.ID] = building.Named{Name: p.Label}
+	}
+	listed := map[string]bool{}
+	for _, x := range a.Found {
+		listed[x.ID] = true
+	}
+	for _, x := range a.Unplaced {
+		listed[x.ID] = true
+	}
+	add := func(x geometry.Unplaced, ground ...*geometry.Ground) {
+		for _, at := range ground {
+			if at != nil && two[at.Point] && !slices.ContainsFunc(x.Missing, func(m geometry.MissingPlace) bool { return m.ID == at.Point }) {
+				x.Missing = append(x.Missing, geometry.MissingPlace{ID: at.Point, Named: names[at.Point], Kind: "point"})
+			}
+		}
+		if x.Missing != nil && x.State.Or() != building.Removed && !listed[x.ID] {
+			a.Elsewhere, listed[x.ID] = append(a.Elsewhere, x), true
+		}
+	}
+	for _, system := range g.Systems {
+		for _, n := range system.Nodes {
+			if n.Ground != nil && underground(n) {
+				add(geometry.Unplaced{ID: n.ID, Named: n.Named, Kind: Device, Type: n.Type, System: system.ID, State: n.State}, n.Ground)
+			}
+		}
+		for _, s := range system.Segments {
+			if inGround(s) {
+				add(geometry.Unplaced{ID: s.ID, Named: s.Named, Kind: Line, Type: s.Type, System: system.ID, State: s.State}, s.Ground...)
+			}
+		}
+	}
+	if g.Site == nil {
+		return
+	}
+	for _, f := range g.Site.Found {
+		add(geometry.Unplaced{ID: f.ID, Kind: Found, Type: f.Kind}, f.Ground...)
+	}
+	for _, t := range g.Site.Trenches {
+		add(geometry.Unplaced{ID: t.ID, Named: t.Named, Kind: Trench, Type: t.Type, State: t.State}, t.Ground...)
+	}
+}
+
 // inGround is false for what runs along the roof or the wall of the house.
 func inGround(s *geometry.Segment) bool {
 	return s.Type != geometry.GutterType && s.Type != geometry.RainPipeType && slices.ContainsFunc(s.Ground, func(p *geometry.Ground) bool { return p != nil })
@@ -169,7 +222,11 @@ func (u *under) outside(p plane.P2) float64 {
 func (u *under) device(n *geometry.Node) {
 	x := Below{ID: n.ID, Named: n.Named, Kind: Device, Type: n.Type, State: n.State.Or()}
 	away := max(0, u.outside(n.Position.Plan())-math.Hypot(n.Size[0], n.Size[1])/2) // to its corners, as in At
+	u.two(&x, []*geometry.Ground{n.Ground})
 	if away > 2*n.Ground.Sigma {
+		if x.Two != nil {
+			u.elsewhere(&x, away)
+		}
 		return
 	}
 	x.Sigma = n.Ground.Sigma
@@ -194,12 +251,31 @@ func (u *under) place(x *Below, away float64, uncertain bool) {
 	}
 }
 
+// two names the points of something for which a second place fits the measurements.
+func (u *under) two(x *Below, ground []*geometry.Ground) {
+	for _, g := range ground {
+		if g != nil && u.on.Two[g.Point] && !slices.Contains(x.Two, g.Point) {
+			x.Two = append(x.Two, g.Point)
+		}
+	}
+}
+
+// elsewhere adds something that is drawn beside the outline, but may lie at its other place.
+func (u *under) elsewhere(x *Below, away float64) {
+	if !math.IsInf(away, 0) {
+		x.Beside = new(math.Round(away))
+	}
+	x.Unknown, x.Layers = []string{otherPlace}, Unsaid
+	u.all = append(u.all, *x)
+}
+
 // line adds a line of which one or more runs have a place, or none.
 func (u *under) line(x Below, runs ...geometry.KnownRun) {
 	here := &reach{u: u, x: &x, nearest: math.Inf(1)}
 	partly := x.Missing != nil || x.Unknown != nil
 	for _, run := range runs {
 		here.run(twice(run.Line), twice(run.Ground))
+		u.two(&x, run.Ground)
 	}
 	if !here.any {
 		switch {
@@ -213,6 +289,8 @@ func (u *under) line(x Below, runs ...geometry.KnownRun) {
 				x.Unknown = []string{partPlace}
 			}
 			u.all = append(u.all, x)
+		case x.Two != nil:
+			u.elsewhere(&x, here.nearest)
 		}
 		return
 	}
@@ -286,7 +364,7 @@ func (r *reach) run(line []geometry.Point3, ground []*geometry.Ground) {
 		whys := map[string]bool{}
 		for _, t := range slices.Compact(at) {
 			k, end := -1, ground[i-1]
-			if t*size < 1 {
+			if t*size < 1 && (size >= 1 || end != nil) {
 				k = i - 1
 			} else if (1-t)*size < 1 {
 				k, end = i, ground[i]

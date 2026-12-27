@@ -526,6 +526,8 @@
   "dig.nothing": "Nothing is recorded here. A line that nobody recorded may still be there.",
   "dig.unplaced": "Recorded in the garden, but nobody has measured where, or only for a part. It may lie here as well:",
   "dig.partly": "only this part is known; nobody has measured where the rest runs",
+  "dig.elsewhere": "Drawn further away, but a second place fits the measurements. It may lie here as well:",
+  "dig.settles": "one more distance settles it: {points}",
   "dig.missing": "no place yet: {points}",
   "dig.passing": "Somebody came across these lines nearby. Nobody knows where they lead, maybe through here:",
   "dig.seen": "seen {distance} away",

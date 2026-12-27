@@ -29,10 +29,10 @@ const (
 	areaToday        = "as it is today, seen from above, without the house and without what lies on top of it; what is only planned on it does not count. outline_m2 is the whole outline"
 	areaPlanned      = "as planned, seen from above, without the house and without what stands there or is planned to stand there. Other surfaces do not count, neither those of today nor other planned ones. outline_m2 is the whole outline"
 	areaPlannedUnder = areaPlanned + ". Another plan that was recorded later lies on a part or on all of it: there the site plan, the overview and the quantities count only the later one"
-	newSurfaceIs     = "computed for the surface that is planned, a rough estimate. height_mm and ground_mm count like ground_mm of a point. ground_source says who knows the ground at a corner: survey was measured on site, plan was read off a drawing, assumed is neither; without ground_source it is computed from heights beside it. ground_source of the surface is the weakest of the heights in it and within 5 m, and the m³ are no surer than that. Between known heights the ground is taken as straight, also from heights beside the surface; where a surface with a measured fall lies today, its own plane counts. beyond_the_heights_m2 is the part that does not lie between known heights. " +
-		"computed_over_m2 leaves out the house and what stands there or is planned to stand there, but no other surface: an old one that is still there gets dug up. also_planned_here names other planned surfaces on the same ground, for example a second variant; each is computed as if it were alone, so their m³ do not add up. " +
+	newSurfaceIs     = "computed for the surface that is planned, a rough estimate. height_mm and ground_mm count like ground_mm of a point. ground_source says who knows the ground at a corner: survey was measured on site, plan was read off a drawing, assumed is neither; without ground_source it is computed from heights beside it. ground_source of the surface is the weakest of the heights in it and within 5 m, and the m³ are no surer than that. Between known heights the ground is taken as straight, also from heights beside the surface; where a surface with a measured fall lies today, its own plane counts. The m³ of earth hold for computed_over_m2 and nothing else: left_out_m2 is the rest of area_m2, and left_out_because says why nobody can tell the earth there. Beyond the boundary the ground is only known where its height is recorded at every corner, or where a surface with a measured fall lies. beyond_the_heights_m2 is the part of computed_over_m2 that does not lie between known heights; there the ground is taken further. " +
+		"area_m2 leaves out the house and what stands there or is planned to stand there, but no other surface: an old one that is still there gets dug up. layers_m3 holds for all of area_m2. also_planned_here names other planned surfaces on the same ground, for example a second variant; each is computed as if it were alone, so their m³ do not add up. " +
 		"dig_m3 and fill_m3 compare the ground as it is with the new surface, and with the bottom of its layers when thickness_mm is known; earth as it lies, not loosened, without working space, slopes at the edge or a layer under kerbs. Nothing here says what the layers should be or where water runs"
-	inTheWayIs = "what is recorded inside the outline. Lines, shafts, trenches and found lines come first and are all listed, also those whose place or course is not known; in_the_way_not_listed counts what is left out of the rest, by kind. Depths go to the upper edge. A point with between lies on the way between two points of the line and is computed as if the line ran evenly there; of all places on the way, the one where it lies highest is listed. depth_source and below_new_surface_source: survey was measured on site, plan was read off a drawing, assumed is neither. " +
+	inTheWayIs = "what is recorded inside the outline. Lines, shafts, trenches and found lines come first and are all listed, also those whose place or course is not known, and those drawn beside it that may lie here because a second place fits their measurements: points_with_two_places names the points, and one more distance settles them; in_the_way_not_listed counts what is left out of the rest, by kind. Depths go to the upper edge. A point with between lies on the way between two points of the line and is computed as if the line ran evenly there; of all places on the way, the one where it lies highest is listed. depth_source and below_new_surface_source: survey was measured on site, plan was read off a drawing, assumed is neither. " +
 		"within_the_layers: yes when the entered layers reach down to it, no when they do not, cannot be said when a depth, a height or the thickness is missing, is only assumed or differs by less than twice its uncertainty. A yes can rest on an assumed depth, a no never does"
 	halfway    = "halfway along; ends has both ends, which can differ"
 	areaOfBank = "seen from above, between its top and its foot, without the house; the slope itself is larger"
@@ -374,7 +374,7 @@ func (r *plotReader) toCome(a *geometry.SiteArea, e *building.Element) {
 		return
 	}
 	r.out.NewIs = newSurfaceIs
-	r.out.New.NoEarth = r.say(r.out.New.NoEarth)
+	r.out.New.NoEarth, r.out.New.WhyLeft = r.say(r.out.New.NoEarth), r.say(r.out.New.WhyLeft)
 	if r.out.New.Thickness == nil {
 		r.out.Unknown["layers_m3"] = "nobody has entered how thick everything is that will be laid: the dimension thickness of this surface, in mm. The person has to say it; do not fill in a usual one"
 	}
@@ -468,7 +468,7 @@ func (r *plotReader) inTheWay(id string, ring []geometry.Point3) {
 	if r.err != nil {
 		return
 	}
-	found, beyond, err := plot.WhatIsInTheWay(r.ctx, r.now.b, r.now.result.Geometry, id, ring)
+	found, beyond, err := plot.WhatIsInTheWay(r.ctx, r.now.b, r.now.result, id, ring)
 	if r.err = err; err != nil {
 		return
 	}

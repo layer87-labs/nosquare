@@ -7,13 +7,14 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
+	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
 )
 
 var square = []geometry.Point3{{0, 0, 0}, {4000, 0, 0}, {4000, 4000, 0}, {0, 4000, 0}}
 
 func TestReasonsHaveAGermanText(t *testing.T) {
-	for _, text := range []string{Notice, noDepth, noDepths, unevenWay, fromDevice, noSurface, noGround, noGrounds, noPlace, partPlace, foundLine, foundNear, loosePlace, besideIt} {
+	for _, text := range []string{Notice, noDepth, noDepths, unevenWay, fromDevice, noSurface, noGround, noGrounds, otherPlace, noPlace, partPlace, foundLine, foundNear, loosePlace, besideIt} {
 		if !i18n.Has(text) {
 			t.Errorf("no German text for %q", text)
 		}
@@ -95,5 +96,63 @@ func TestAPlaceThatIsNotSettledClearsNothing(t *testing.T) {
 	g.Points = []*geometry.Point{{ID: "p-1"}, {ID: "p-2", Determined: true}}
 	if x := one(t, g); !slices.Contains(x.Unknown, loosePlace) {
 		t.Errorf("%+v", x)
+	}
+}
+
+// layered is the square with a flat new surface at 0 and layers.
+func layered(thickness, sigma float64) Surface {
+	return Surface{ID: "e-new", Level: &plane.Plane{}, Thickness: &geometry.Quantity{Value: &thickness, Sigma: &sigma}}
+}
+
+// below puts a cable with two known ends below the square, its place off by sigma and x mm to the right of its left edge.
+func below(x, sigma, depth float64) *geometry.Geometry {
+	end := func(id string) *geometry.Ground {
+		g := at(id, depth)
+		g.Sigma = sigma
+		g.Planned = &geometry.PlannedGround{Area: "e-new", Depth: &depth, DepthSigma: new(10.0), DepthProvenance: observation.Survey}
+		return g
+	}
+	g := with([]geometry.Point3{{x, -1000, 0}, {x, 5000, 0}}, end("p-1"), end("p-2"))
+	for _, p := range []string{"p-1", "p-2"} {
+		g.Points = append(g.Points, &geometry.Point{ID: p, Determined: true})
+	}
+	return g
+}
+
+func TestANoNeedsCertainty(t *testing.T) {
+	verdict := func(g *geometry.Geometry, on Surface) string {
+		t.Helper()
+		all := Under(g, square, on)
+		if len(all) != 1 {
+			t.Fatalf("%+v", all)
+		}
+		return all[0].Layers
+	}
+	g := below(2000, 20, 600)
+	if got := verdict(g, layered(450, 20)); got != No {
+		t.Error("150 mm deeper than the layers:", got)
+	}
+	if got := verdict(g, layered(450, 100)); got != Unsaid {
+		t.Error("the thickness is only roughly known:", got)
+	}
+	g.Points[0].Determined = false
+	if got := verdict(g, layered(450, 20)); got != Unsaid {
+		t.Error("its place is not settled:", got)
+	}
+	g.Points[0].Determined = true
+	two := layered(450, 20)
+	two.Two = map[string]bool{"p-2": true}
+	if got := verdict(g, two); got != Unsaid {
+		t.Error("it has a second possible place:", got)
+	}
+}
+
+// What lies beside the outline is listed up to twice the uncertainty of its place.
+func TestBesideTheOutlineCountsTwiceTheUncertainty(t *testing.T) {
+	for away, want := range map[float64]int{50: 1, 150: 1, 199: 1, 201: 0} {
+		all := Under(below(-away, 100, 600), square, layered(450, 20))
+		if len(all) != want || want > 0 && (all[0].Layers != Unsaid || all[0].Beside == nil) {
+			t.Errorf("%v mm beside: %+v", away, all)
+		}
 	}
 }
