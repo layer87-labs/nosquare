@@ -519,6 +519,7 @@ type Change struct {
 	Twice        []heat.Twice      `json:"counts_twice,omitempty"` // measures of the heat loss that may be what is built now
 	Surfaces     []NewSurface      `json:"new_surfaces,omitempty"` // planned ones that are new or lie differently
 	SurfacesAre  string            `json:"new_surfaces_are,omitempty"`
+	MoreSurfaces []string          `json:"new_surfaces_not_listed,omitempty"` // ids of more of them
 	Difference   Difference        `json:"difference"`
 	Findings     FindingsChanged   `json:"findings"`
 	Before       Summary           `json:"before"`
@@ -601,8 +602,9 @@ func (j *job) changedTo(ctx context.Context, now, after *state, c Change) (*Resu
 		if now.forms == nil {
 			now.forms = formsOf(ctx, now.result.Geometry)
 		}
-		c.Difference.tellMoves(now.forms, formsOf(ctx, after.result.Geometry))
-		if c.Surfaces = newSurfaces(ctx, c, after); c.Surfaces != nil {
+		forms := formsOf(ctx, after.result.Geometry)
+		c.Difference.tellMoves(now.forms, forms)
+		if c.Surfaces, c.MoreSurfaces = newSurfaces(ctx, c, now.forms, forms, after, j.Input.Tool.Language); c.Surfaces != nil {
 			c.SurfacesAre = newSurfaceIs
 		}
 	}

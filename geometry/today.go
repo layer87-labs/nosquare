@@ -1,7 +1,6 @@
 package geometry
 
 import (
-	"context"
 	"slices"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -15,68 +14,178 @@ func thereToday(s building.State) bool {
 	return s.Or() == building.Existing || s.Or() == building.UnderConstruction
 }
 
-// BelowPlan is the part of an area that is there today although its facets leave it out: only something planned or removed
-// lies on it.
-func (g *Geometry) BelowPlan(k *plane.Kit, a *SiteArea) plane.Shape {
-	s := g.Site
-	if s == nil || !thereToday(a.State) {
-		return plane.Shape{}
+// Today tells how large surfaces are without what is only planned on them. It holds for one geometry and is not safe for
+// use by several goroutines. What fails is said by its kit.
+type Today struct {
+	g *Geometry
+	k *plane.Kit
+
+	low, high plane.P2 // around everything that is planned or gone
+	some      bool     // there is something
+	house     *plane.Shape
+	upper     []onTop // by the place of an area: what lies on top of it; built from the last one on
+}
+
+// onTop is what lies on top of an area.
+type onTop struct{ there, gone plane.Shape }
+
+// Today begins with the areas of a plot.
+func (g *Geometry) Today(k *plane.Kit) *Today {
+	t := &Today{g: g, k: k}
+	if g.Site == nil {
+		return t
 	}
-	var gone, there []plane.Shape
 	add := func(x *SiteItem, ring []Point3) {
-		switch {
-		case x == &a.SiteItem || len(ring) < 3:
-		case thereToday(x.State):
-			there = append(there, k.Sound(plane.PlanRing(ring)))
-		default:
-			gone = append(gone, k.Sound(plane.PlanRing(ring)))
+		if thereToday(x.State) || len(ring) < 3 {
+			return
 		}
+		low, high := plane.PlanRing(ring).Bounds()
+		if !t.some {
+			t.low, t.high, t.some = low, high, true
+			return
+		}
+		t.low = plane.P2{min(t.low[0], low[0]), min(t.low[1], low[1])}
+		t.high = plane.P2{max(t.high[0], high[0]), max(t.high[1], high[1])}
 	}
-	at := slices.Index(s.Areas, a)
-	for i, x := range s.Areas {
-		if i > at { // the later one lies on top
+	for _, x := range g.Site.Areas {
+		add(&x.SiteItem, x.Ring)
+	}
+	for _, x := range g.Site.Objects {
+		if stands(x) {
 			add(&x.SiteItem, x.Ring)
 		}
 	}
-	for _, x := range s.Objects {
-		if !Overhead(x.Type) && x.Object == "" {
-			add(&x.SiteItem, x.Ring)
+	return t
+}
+
+// Err is what made something impossible to compute.
+func (t *Today) Err() error { return t.k.Err() }
+
+// stands reports whether an object covers the ground below it.
+func stands(x *SiteObject) bool { return !Overhead(x.Type) && x.Object == "" }
+
+// touches is false for most of what has nothing to do with a plan.
+func (t *Today) touches(ring []Point3) bool {
+	return t.some && len(ring) > 2 && boxesMeet(plane.PlanRing(ring), t.low, t.high)
+}
+
+func boxesMeet(r plane.Ring, low, high plane.P2) bool {
+	from, to := r.Bounds()
+	return from[0] < high[0] && to[0] > low[0] && from[1] < high[1] && to[1] > low[1]
+}
+
+// above is what lies on top of the area at a place in the list: objects and every later area.
+func (t *Today) above(at int) onTop {
+	areas := t.g.Site.Areas
+	if t.upper == nil {
+		var there, gone []plane.Shape
+		for _, x := range t.g.Site.Objects {
+			switch {
+			case !stands(x) || !t.touches(x.Ring):
+			case thereToday(x.State):
+				there = append(there, t.k.Sound(plane.PlanRing(x.Ring)))
+			default:
+				gone = append(gone, t.k.Sound(plane.PlanRing(x.Ring)))
+			}
 		}
+		t.upper = []onTop{{t.k.Union(there...), t.k.Union(gone...)}}
 	}
-	if len(gone) == 0 {
+	for n := len(t.upper); n < len(areas)-at; n++ { // upper[n] holds for areas[len(areas)-1-n]
+		c, x := t.upper[n-1], areas[len(areas)-n]
+		if t.touches(x.Ring) {
+			if shape := t.k.Sound(plane.PlanRing(x.Ring)); thereToday(x.State) {
+				c.there = t.k.Union(c.there, shape)
+			} else {
+				c.gone = t.k.Union(c.gone, shape)
+			}
+		}
+		t.upper = append(t.upper, c)
+	}
+	return t.upper[len(areas)-1-at]
+}
+
+func (t *Today) onGround() plane.Shape {
+	if t.house == nil {
+		t.house = new(t.g.houseOnGround(t.k))
+	}
+	return *t.house
+}
+
+// belowPlan is the part of an area that is there today although its facets leave it out: only something planned or removed
+// lies on it.
+func (t *Today) belowPlan(a *SiteArea) plane.Shape {
+	if t.g.Site == nil || !thereToday(a.State) || !t.touches(a.Ring) {
 		return plane.Shape{}
 	}
-	for _, f := range a.Facets {
-		there = append(there, k.Sound(plane.PlanRing(f)))
+	at := slices.Index(t.g.Site.Areas, a)
+	if at < 0 {
+		return plane.Shape{}
 	}
-	there = append(there, g.houseOnGround(k))
-	return k.Difference(k.Intersection(k.Sound(plane.PlanRing(a.Ring)), k.Union(gone...)), k.Union(there...))
+	on := t.above(at)
+	below := t.k.Intersection(t.k.Sound(plane.PlanRing(a.Ring)), on.gone)
+	if below.Empty() {
+		return below
+	}
+	return t.k.Difference(below, t.k.Union(on.there, t.onGround()))
 }
 
-// AreaToday is the area of a surface in m²: of one that is there as it is today, otherwise the recorded one. Nil when it is
-// not known.
-func (g *Geometry) AreaToday(ctx context.Context, a *SiteArea) *float64 {
-	if a.Area.Value == nil || !thereToday(a.State) {
-		return a.Area.Value
+// Extent is a surface as it is today. One that is planned or gone has all its outline but the house and what stands there or
+// is planned to: it does not matter which other surfaces were recorded after it.
+func (t *Today) Extent(a *SiteArea) plane.Shape {
+	if thereToday(a.State) {
+		all := []plane.Shape{t.belowPlan(a)}
+		for _, f := range a.Facets {
+			all = append(all, t.k.Sound(plane.PlanRing(f)))
+		}
+		return t.k.Union(all...)
 	}
-	k := plane.NewKit(ctx)
-	below := g.BelowPlan(k, a).Area() / 1e6
-	if k.Err() != nil || below < 0.005 {
-		return a.Area.Value
+	off := []plane.Shape{t.onGround()}
+	for _, x := range t.g.Site.Objects {
+		if x.State.Or() != building.Removed && stands(x) && len(x.Ring) > 2 {
+			off = append(off, t.k.Sound(plane.PlanRing(x.Ring)))
+		}
 	}
-	return pointer(plane.Round(*a.Area.Value+below, 2))
+	return t.k.Difference(t.k.Sound(plane.PlanRing(a.Ring)), t.k.Union(off...))
 }
 
-// FacetsToday are the pieces of a surface as it is today, on the ground.
-func (g *Geometry) FacetsToday(k *plane.Kit, a *SiteArea) [][]Point3 {
-	below := g.BelowPlan(k, a)
+// Area is the area of a surface in m²: of one that is there as it is today, otherwise the recorded one, which leaves out other
+// planned surfaces on top of it, so that a sum counts no place twice. Nil when it is not known, also when it could not be
+// computed.
+func (t *Today) Area(a *SiteArea) *float64 {
+	const least = 0.005 // m², less comes from rounding
+	if a.Area.Value == nil {
+		return nil
+	}
+	switch more := t.belowPlan(a).Area() / 1e6; {
+	case t.k.Err() != nil && t.touches(a.Ring):
+		return nil
+	case more >= least:
+		return new(plane.Round(*a.Area.Value+more, 2))
+	}
+	return a.Area.Value
+}
+
+// Facets are the pieces of a surface as it is today, on the ground.
+func (t *Today) Facets(a *SiteArea) [][]Point3 {
+	below := t.belowPlan(a)
 	if below.Empty() {
 		return a.Facets
 	}
-	facets := slices.Clone(a.Facets)
-	for _, f := range g.Site.Terrain.Facets {
+	return append(slices.Clone(a.Facets), t.OnTerrain(below)...)
+}
+
+// OnTerrain cuts a shape along the pieces of the ground as it is.
+func (t *Today) OnTerrain(s plane.Shape) (facets [][]Point3) {
+	if s.Empty() {
+		return nil
+	}
+	low, high := s.Bounds()
+	for _, f := range t.g.Site.Terrain.Facets {
+		if !boxesMeet(plane.PlanRing(f), low, high) {
+			continue
+		}
 		ground := plane.Fit(f)
-		for _, part := range k.WithoutHoles(k.Intersection(k.Sound(plane.PlanRing(f)), below)) {
+		for _, part := range t.k.WithoutHoles(t.k.Intersection(t.k.Sound(plane.PlanRing(f)), s)) {
 			var facet []Point3
 			for _, p := range part.Outline() {
 				facet = append(facet, p.At(ground.Z(p)).Round())

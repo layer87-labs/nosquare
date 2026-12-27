@@ -16,6 +16,7 @@ import (
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/furniture"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/plot"
 	"github.com/layer87-labs/nosquare/storage"
 	"github.com/layer87-labs/nosquare/survey"
@@ -420,8 +421,13 @@ func plotListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string) (r
 			}
 			elements := []element{}
 			if g.Site != nil {
+				kit := plane.NewKit(ctx)
+				now := g.Today(kit)
 				for _, x := range g.Site.Areas {
-					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Area: number(g.AreaToday(ctx, x))})
+					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Area: number(now.Area(x))})
+				}
+				if kit.Err() != nil {
+					return result{}, kit.Err()
 				}
 				for _, x := range g.Site.Barriers {
 					elements = append(elements, element{ID: x.ID, Type: x.Type, Name: nameIn(x.Named, a.lang, x.Type), Along: x.Length})

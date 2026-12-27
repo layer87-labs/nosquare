@@ -101,6 +101,16 @@ func TestAnAIPlansADriveway(t *testing.T) {
 	if raw, _ := json.Marshal(planned["in_the_way"]); !strings.Contains(string(raw), "below_new_surface_mm") {
 		t.Errorf("the ground above the pipe is known now: %s", raw)
 	}
+	if text := written(planned["before_digging"]); !strings.Contains(text, "plans") {
+		t.Errorf("nothing says what the list is worth: %s", text)
+	}
+	for _, x := range planned["in_the_way"].([]any)[:4] {
+		if kind := at(x, "kind"); kind != "line" && kind != "device" && kind != "trench" {
+			t.Errorf("lines come first, not %v", x)
+		} else if at(x, "within_the_layers") == nil {
+			t.Errorf("nothing about the layers: %v", x)
+		}
+	}
 
 	before := head
 	store("edit_model", map[string]any{"operations": []any{map[string]any{"op": "set", "kind": "element", "id": "e-new", "values": map[string]any{"grade": map[string]any{"height": -250}}}}})

@@ -547,11 +547,15 @@ func (s *scene) site() {
 	for _, x := range site.Banks {
 		lay(&x.SiteItem, x.Facets, 0, false)
 	}
-	kit := plane.NewKit(context.Background())
+	today := s.g.Today(plane.NewKit(context.Background()))
 	for _, x := range site.Areas {
 		facets := x.Facets
 		if s.what.Without {
-			facets = s.g.FacetsToday(kit, x)
+			facets = today.Facets(x)
+		}
+		if today.Err() != nil {
+			s.missing(x.ID, x.Named, x.State, "its area could not be computed")
+			continue
 		}
 		lay(&x.SiteItem, facets, onGround, len(x.Ring) > 2)
 		if x.State == building.Planned && s.what.From == above && s.wanted(x.State) { // the plan of the plot is what somebody wants to see

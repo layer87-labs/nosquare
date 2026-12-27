@@ -2,7 +2,6 @@ package draw
 
 import (
 	"cmp"
-	"context"
 	"math"
 	"slices"
 	"strconv"
@@ -526,7 +525,7 @@ func (m *Model) areaTable() []*Canvas {
 			if !shown(a.State) {
 				name += ", " + word["planned"]
 			}
-			area.Value = m.g.AreaToday(context.Background(), a)
+			area.Value = m.areaToday(a)
 			rows = append(rows, []string{name, kind, surface, size(area)})
 		}
 	}

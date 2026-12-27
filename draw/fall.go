@@ -2,7 +2,6 @@ package draw
 
 import (
 	"cmp"
-	"context"
 	"math"
 	"slices"
 	"strconv"
@@ -22,6 +21,14 @@ func (m *Model) percent(f *geometry.AreaFall) string {
 	return m.t.fill(cmp.Or(key, "fall_assumed"), "percent", m.numbers.decimal(f.Percent, 1))
 }
 
+// areaToday is nil when it could not be computed; the kit of the drawings says so.
+func (m *Model) areaToday(a *geometry.SiteArea) *float64 {
+	if m.today == nil {
+		m.today = m.g.Today(m.kit)
+	}
+	return m.today.Area(a)
+}
+
 // areaRows are the texts below the name of an area.
 func (m *Model) areaRows(a *geometry.SiteArea) []string {
 	var rows []string
@@ -35,7 +42,9 @@ func (m *Model) areaRows(a *geometry.SiteArea) []string {
 		}
 		return append(rows, m.t.fill(key, "count", general(count), "rise", m.numbers.decimal(value(geometry.Quantity{Value: cmp.Or(a.Rise, new(float64))})/10, 1)))
 	case a.Area.Value != nil:
-		rows = append(rows, m.numbers.decimal(*m.g.AreaToday(context.Background(), a), 1)+" m²")
+		if area := m.areaToday(a); area != nil {
+			rows = append(rows, m.numbers.decimal(*area, 1)+" m²")
+		}
 	}
 	if a.Fall != nil {
 		rows = append(rows, m.percent(a.Fall))

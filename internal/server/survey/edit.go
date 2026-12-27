@@ -17,6 +17,7 @@ import (
 	"github.com/layer87-labs/nosquare/canon"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/furniture"
+	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/object"
 	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/plot"
@@ -1161,8 +1162,12 @@ func (j *job) overview(ctx context.Context, now *state, args ReadArgs) (*Result,
 	if now.b.Plot != nil {
 		area := map[string]*float64{}
 		if g.Site != nil {
+			today := g.Today(plane.NewKit(ctx))
 			for _, a := range g.Site.Areas {
-				area[a.ID] = g.AreaToday(ctx, a)
+				area[a.ID] = today.Area(a)
+			}
+			if err := today.Err(); err != nil {
+				return nil, err
 			}
 		}
 		for _, e := range now.b.Plot.Elements {
@@ -1318,7 +1323,7 @@ func (j *job) object(ctx context.Context, now *state, args ReadArgs) (*Result, e
 		}
 	}
 	var err error
-	if answer.Plot, err = plotShape(ctx, now, args.ID); err != nil {
+	if answer.Plot, err = plotShape(ctx, now, j.Input.Tool.Language, args.ID); err != nil {
 		return nil, err
 	}
 	if answer.Plot != nil {

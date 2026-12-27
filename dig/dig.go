@@ -276,6 +276,33 @@ func step(p, q *geometry.Ground, t float64) bool {
 	return p != nil && q != nil && p.StepAfter && t > 0 && t < 1
 }
 
+// depthOf is how deep something lies below the ground as it is, nil when nobody knows.
+func depthOf(g *geometry.Ground) *geometry.Quantity {
+	if g == nil || g.Depth == nil {
+		return nil
+	}
+	return &geometry.Quantity{Value: g.Depth, Sigma: g.DepthSigma, Provenance: g.DepthProvenance, Determined: true}
+}
+
+// onTheWay is what holds between two points of a line, t of the way along: evenly from one to the other, and only as sure as
+// the weaker one. Nil unless it is known at both.
+func onTheWay(p, q *geometry.Quantity, t float64) *geometry.Quantity {
+	if p == nil || q == nil {
+		return nil
+	}
+	result := &geometry.Quantity{Value: new(math.Round((*p.Value+t*(*q.Value-*p.Value))*10) / 10), Provenance: observation.Weakest(p.Provenance, q.Provenance), Determined: true}
+	sigma := 0.0
+	for _, end := range []*geometry.Quantity{p, q} {
+		if end.Sigma != nil {
+			sigma = max(sigma, *end.Sigma)
+		}
+	}
+	if sigma > 0 {
+		result.Sigma = &sigma
+	}
+	return result
+}
+
 // closest is where a line passes a place outside and how deep it lies there: the nearest of the legs that count as near.
 // A leg further away counts too when its place is so uncertain that it may lie here. False when none does.
 func closest(line []geometry.Point3, ground []*geometry.Ground, at plane.P2, uncertain map[string]bool, near func(*Buried) bool) (best Buried, found bool) {
@@ -305,18 +332,8 @@ func closest(line []geometry.Point3, ground []*geometry.Ground, at plane.P2, unc
 		if length < 1 {
 			one, other = cmp.Or(p, q), cmp.Or(q, p)
 		}
-		if one != nil && other != nil && one.Depth != nil && other.Depth != nil && !step(p, q, t) {
-			depth := math.Round((*one.Depth+t*(*other.Depth-*one.Depth))*10) / 10
-			x.Depth, x.DepthSource = &depth, observation.Weakest(one.DepthProvenance, other.DepthProvenance)
-			sigma := 0.0
-			for _, end := range []*geometry.Ground{one, other} {
-				if end.DepthSigma != nil {
-					sigma = max(sigma, *end.DepthSigma)
-				}
-			}
-			if sigma > 0 {
-				x.DepthSigma = &sigma
-			}
+		if deep := onTheWay(depthOf(one), depthOf(other), t); deep != nil && !step(p, q, t) {
+			x.Depth, x.DepthSigma, x.DepthSource = deep.Value, deep.Sigma, deep.Provenance
 		}
 		if !near(&x) {
 			continue
