@@ -549,6 +549,8 @@ export interface Geometry {
   solar?: SolarField[];
   around?: Around[];
   site?: Site;
+  /** What could not be computed and is missing here, or simpler than it is (since 1.10). */
+  broken?: { id: string; name: string | null; names?: Record<string, string>; type?: string; rule: string; reason: string; with?: string }[];
   /** Cables and pipes of which only a part is known; only in a geometry made for showing. */
   found?: Found[];
   /** Places in rooms at which such a line was seen and that nobody can draw yet. */

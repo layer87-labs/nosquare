@@ -132,6 +132,16 @@ func TestStackOfAPanicIsLogged(t *testing.T) {
 	if strings.Contains(log.String(), "name of a room") {
 		t.Error("what a panic was about can be content of a building")
 	}
+	if strings.Contains(a.Problems[0].Message, "name of a room") {
+		t.Errorf("somebody reads %q", a.Problems[0].Message)
+	}
+	// one that cost only a part of the building is no refusal, but it is in the log too
+	log.Reset()
+	whole := (&job{stack: "a part was lost here"}).answer(&Result{}, nil)
+	if _, err := p.outcome(context.Background(), whole, nil, false); err != nil {
+		t.Error(err)
+	}
+	holds(t, log.String(), "level=ERROR", "a part was lost here")
 }
 
 func TestMessagesNameWhatIsAllowed(t *testing.T) {

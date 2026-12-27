@@ -28,6 +28,9 @@ type Options struct {
 	Solver     solve.Solver // default: solve.Robust
 	MaxHeights int          // unknown heights; memory grows with the square, time with the cube. Default 6000
 	MaxSolids  int          // default 200 000
+
+	spoil func(k *plane.Kit, rule, id string) // of the tests: lets parts fail, see broken.go
+	probe func(k *plane.Kit)                  // of the tests: lets operations fail
 }
 
 func (o Options) withDefaults() Options {
@@ -50,6 +53,8 @@ type Result struct {
 	Plan     *solve.Solution // for advice on the next measurement
 	// Thickness lists the walls that were measured at one place and are only drawn or stated otherwise at another.
 	Thickness []ThicknessConflict
+	// Defects are panics that cost only a part of the building, for a log.
+	Defects []*fault.Panic
 }
 
 // Paths of the derived files in a building.
@@ -76,6 +81,7 @@ type work struct {
 	positions       map[string][]*observation.Observation
 	pointProvenance map[string]Provenance
 	skipped         []Skipped
+	defects         []*fault.Panic
 	partly          map[string]partly // of lines and trenches in the garden without a place
 
 	rings      map[string]plane.Ring // of rooms
@@ -90,6 +96,7 @@ type work struct {
 	spans      map[string][]hole   // wall -> openings of a storey below that reach into it
 	recesses   map[string]*niche   // niches that were placed in a wall
 	slabCuts   map[string][]plane.Shape
+	sunk       map[string][]underside // by storey, see sunkFloors
 
 	plot *plot // nil without one
 
@@ -121,9 +128,12 @@ func Derive(ctx context.Context, b *building.Building, options Options) (result 
 		positions: map[string][]*observation.Observation{}, pointProvenance: map[string]Provenance{},
 		rings: map[string]plane.Ring{}, floors: map[string]*plane.Surface{}, ceilings: map[string]*plane.Surface{},
 		outlines: map[string][]plane.Ring{}, voids: map[string]float64{}, leaning: map[string][]leaningFace{},
-		placed: map[string]*position{}, on: map[string][]string{}, spans: map[string][]hole{}, recesses: map[string]*niche{}, slabCuts: map[string][]plane.Shape{},
+		placed: map[string]*position{}, on: map[string][]string{}, spans: map[string][]hole{}, recesses: map[string]*niche{}, slabCuts: map[string][]plane.Shape{}, sunk: map[string][]underside{},
 		objects: map[string]string{}, variants: map[string]int{},
 		out: &Geometry{},
+	}
+	if options.probe != nil {
+		w.Probe = func() { options.probe(w.Kit) }
 	}
 	for p, xy := range plan.XY {
 		w.xy[p] = Point2(xy).Round()
@@ -135,7 +145,7 @@ func Derive(ctx context.Context, b *building.Building, options Options) (result 
 	if err := w.assemble(); err != nil {
 		return nil, err
 	}
-	return &Result{w.out, w.report(), plan, w.thickness}, nil
+	return &Result{w.out, w.report(), plan, w.thickness, w.defects}, nil
 }
 
 // Write stores a result in the building it was derived from.
@@ -316,12 +326,22 @@ func (w *work) prism(role string, bottom, top []Point3) Solid {
 	s := Solid{role, make([]Point3, len(bottom)), make([]Point3, len(top))}
 	for i := range bottom {
 		s.Bottom[i], s.Top[i] = bottom[i].Round(), top[i].Round()
+		for k := range s.Bottom[i] {
+			if sum := s.Bottom[i][k] + s.Top[i][k]; math.IsNaN(sum) || math.IsInf(sum, 0) { // the file could not be written
+				w.Broken(fault.New(fault.Geometry, "", "a corner of a solid lies nowhere"))
+			}
+		}
 	}
 	return s
 }
 
 func (w *work) tooManySolids(place string) {
-	w.Fail(fault.New(fault.Limit, place, "the building has more than %d solids", w.options.MaxSolids))
+	err := fault.New(fault.Limit, place, "the building has more than %d solids", w.options.MaxSolids)
+	if w.Extra {
+		w.Broken(err)
+		return
+	}
+	w.Fail(err)
 }
 
 func (w *work) flatPrism(role string, r plane.Ring, low, high float64) Solid {
@@ -419,7 +439,7 @@ func (w *work) assemble() error {
 		return err
 	}
 	for _, step := range []func(){
-		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.around, w.eavesCuts, w.elements, w.site, w.systems, w.solar, w.crossings, w.unplaced, w.foundLines, w.withoutWrongLevels, w.siteBox, w.summary,
+		w.roofsAndStairs, w.slabOpenings, w.storeys, w.slabs, w.cheeks, w.around, w.eavesCuts, w.elements, w.site, w.systems, w.solar, w.afterwards, w.summary,
 	} {
 		step()
 		if err := w.Err(); err != nil {
@@ -429,16 +449,29 @@ func (w *work) assemble() error {
 	return nil
 }
 
+// afterwards adds what follows from the parts together.
+func (w *work) afterwards() {
+	id := w.b.Info.ID
+	if w.b.Plot != nil {
+		id = w.b.Plot.ID
+	}
+	for _, step := range []func(){w.crossings, w.unplaced, w.foundLines, w.withoutWrongLevels, w.goneToo, w.siteBox} {
+		w.guarded(id, step)
+	}
+}
+
 func (w *work) roofsAndStairs() {
 	for _, e := range w.b.Elements {
 		w.At(e.ID)
 		switch {
 		case len(e.Planes) > 0:
-			if r := w.roof(e); r != nil {
+			var r *Roof
+			if w.part(NotComputed, e.ID, func() { r = w.roof(e) }) && r != nil {
 				w.out.Roofs = append(w.out.Roofs, r)
 			}
 		case len(e.Flights) > 0:
-			if s := w.stair(e); s != nil {
+			var s *Stair
+			if w.part(NotComputed, e.ID, func() { s = w.stair(e) }) && s != nil {
 				w.out.Stairs = append(w.out.Stairs, s)
 			}
 		}
@@ -450,8 +483,8 @@ func (w *work) storeys() {
 	for _, s := range w.out.Stairs {
 		stairs[s.ID] = plane.Polygon(s.Footprint)
 	}
-	for _, s := range w.b.Storeys {
-		surfaces := map[string][2]*Surface{}
+	surfaces := map[string][2]*Surface{}
+	for _, s := range w.b.Storeys { // all floors first: a wall ends below that of the storey above
 		for _, room := range s.Rooms {
 			w.At(room.ID)
 			if !w.known(room.Boundary...) {
@@ -476,7 +509,9 @@ func (w *work) storeys() {
 					slab = w.nextStorey(s.ID)
 				}
 				cuts = append(cuts, w.slabCuts[slab]...)
-				found[i] = w.surface(room, part, cuts)
+				if !w.part(RoomIncomplete, room.ID, func() { found[i] = w.surface(room, part, cuts) }) {
+					found[i] = &Surface{Kind: surfaceOf(room, part).Surface, State: surfaceOf(room, part).State.Or(), Provenance: observation.Assumed}
+				}
 				shape := plane.NewSurface(found[i].Facets)
 				if part == floor {
 					w.floors[room.ID] = shape
@@ -489,6 +524,8 @@ func (w *work) storeys() {
 				return
 			}
 		}
+	}
+	for _, s := range w.b.Storeys {
 		w.walls(s)
 		var rooms []*Room
 		for _, room := range s.Rooms {
@@ -521,7 +558,7 @@ func (w *work) storey(s *building.Storey, rooms []*Room) *Storey {
 		if r.Floor.Kind != "none" && !w.b.Registry.Outdoor(r.Type) {
 			net += r.Area.number()
 			if cuts := w.slabCuts[s.ID]; len(cuts) > 0 {
-				net -= w.Intersection(w.Sound(w.rings[r.ID]), w.Union(cuts...)).Area() / 1e6
+				w.part(RoomIncomplete, r.ID, func() { net -= w.Intersection(w.Sound(w.rings[r.ID]), w.Union(cuts...)).Area() / 1e6 })
 			}
 		}
 	}
@@ -561,8 +598,36 @@ func (g *Geometry) news() bool {
 func (w *work) summary() {
 	b, g := w.b, w.out
 	g.Format, g.Version = nosquare.GeometryFormat, nosquare.GeometryVersion
+	g.Generator = Generator{"nosquare", nosquare.Version, w.options.Solver.Name()}
+	g.InputHash, g.Locale = b.InputHash(), b.Config.Locale
+	g.Units = Units{"mm", "deg", "m2", "m3"}
+	g.Building = Building{
+		ID: b.Info.ID, Named: b.Info.Named, Datum: b.Info.Datum, Ground: w.dims.get(b.Info.ID, "ground"),
+	}
+	if north := w.dims.get(b.Info.ID, "north"); north != nil {
+		g.Building.North, g.Building.NorthProvenance = north.Value, north.Provenance
+	}
+	g.Building.Latitude = w.dims.get(b.Info.ID, "latitude")
+	w.guarded(b.Info.ID, func() { g.Building.Box = g.bounds() })
+	w.guarded(b.Info.ID, func() {
+		for _, a := range b.Grid {
+			if w.known(a.Points...) {
+				g.Grid = append(g.Grid, Axis{a.ID, a.Name, [2]Point2{w.xy[a.Points[0]], w.xy[a.Points[1]]}})
+			}
+		}
+		for _, p := range b.Points {
+			g.Points = append(g.Points, w.point(p))
+		}
+		if b.Plot != nil {
+			for _, p := range b.Plot.Points {
+				g.Points = append(g.Points, w.point(p))
+			}
+		}
+	})
+	g.Types, g.Materials = map[string]registry.Description{}, map[string]registry.MaterialDescription{}
+	w.guarded(b.Info.ID, w.describe)
 	switch { // without anything new in it the file stays as it was
-	case g.eaves(), g.hasBuiltIn(), g.hasDoorGlass():
+	case g.eaves(), g.hasBuiltIn(), g.hasDoorGlass(), len(g.Broken) > 0:
 	case g.joists(), g.Site != nil && g.Site.Terrain.Outline != nil:
 		g.Version = "1.9"
 	case g.news():
@@ -570,30 +635,6 @@ func (w *work) summary() {
 	default:
 		g.Version = "1.7"
 	}
-	g.Generator = Generator{"nosquare", nosquare.Version, w.options.Solver.Name()}
-	g.InputHash, g.Locale = b.InputHash(), b.Config.Locale
-	g.Units = Units{"mm", "deg", "m2", "m3"}
-	g.Building = Building{
-		ID: b.Info.ID, Named: b.Info.Named, Datum: b.Info.Datum, Ground: w.dims.get(b.Info.ID, "ground"), Box: g.bounds(),
-	}
-	if north := w.dims.get(b.Info.ID, "north"); north != nil {
-		g.Building.North, g.Building.NorthProvenance = north.Value, north.Provenance
-	}
-	g.Building.Latitude = w.dims.get(b.Info.ID, "latitude")
-	for _, a := range b.Grid {
-		if w.known(a.Points...) {
-			g.Grid = append(g.Grid, Axis{a.ID, a.Name, [2]Point2{w.xy[a.Points[0]], w.xy[a.Points[1]]}})
-		}
-	}
-	for _, p := range b.Points {
-		g.Points = append(g.Points, w.point(p))
-	}
-	if b.Plot != nil {
-		for _, p := range b.Plot.Points {
-			g.Points = append(g.Points, w.point(p))
-		}
-	}
-	w.describe()
 }
 
 // box grows around points.
@@ -691,7 +732,6 @@ func (w *work) point(p *building.Point) *Point {
 // describe collects the types and materials that are used.
 func (w *work) describe() {
 	g := w.out
-	g.Types, g.Materials = map[string]registry.Description{}, map[string]registry.MaterialDescription{}
 	use := func(name, category string) { g.Types[name] = w.b.Registry.Describe(name, category) }
 	material := func(name string) { g.Materials[name] = w.b.Registry.DescribeMaterial(name) }
 	known := func(p map[string]any) {
@@ -771,6 +811,11 @@ func (w *work) describe() {
 	for _, x := range g.Openings {
 		use(x.Type, "opening")
 		props(x.Props)
+	}
+	for _, x := range g.Broken {
+		if _, there := g.Types[x.Type]; !there && x.Type != "" {
+			use(x.Type, "element")
+		}
 	}
 	if len(w.b.PropertySources) > 0 {
 		g.PropertySources = w.b.PropertySources

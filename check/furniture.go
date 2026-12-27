@@ -100,7 +100,7 @@ func (c *checker) within(p, around *part) (depth float64) {
 		for _, q := range around.plan {
 			bottom, top = append(bottom, q.At(around.low)), append(top, q.At(around.high))
 		}
-		around.pieces = c.Convex(bottom, top)
+		around.pieces, _ = c.Convex(bottom, top) // all around it when it cannot be taken apart, so nothing is overlooked
 	}
 	if len(around.pieces) == 0 {
 		return math.Inf(1)

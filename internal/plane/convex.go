@@ -49,24 +49,29 @@ func across(ring []P3) (n P3) {
 }
 
 // Convex takes apart what lies between two rings of as many corners: a solid without dents is one body, every other one
-// has a body for each triangle of its ends.
-func (k *Kit) Convex(bottom, top []P3) []Convex {
+// has a body for each triangle of its ends. When it cannot be taken apart, which exact says, the bodies take up more room
+// than the solid.
+func (k *Kit) Convex(bottom, top []P3) (bodies []Convex, exact bool) {
 	n := len(top)
 	if n < 3 || len(bottom) != n {
-		return nil
+		return nil, true
 	}
 	whole, dents := between(bottom, top)
 	if !dents {
-		return []Convex{whole}
+		return []Convex{whole}, true
+	}
+	triangles, exact := k.Ends(bottom, top)
+	if !exact {
+		return []Convex{whole}, false
 	}
 	var result []Convex
-	for _, t := range k.Ends(bottom, top) {
+	for _, t := range triangles {
 		x, _ := between([]P3{bottom[t[0]], bottom[t[1]], bottom[t[2]]}, []P3{top[t[0]], top[t[1]], top[t[2]]})
 		if len(x.sides) > 0 {
 			result = append(result, x)
 		}
 	}
-	return result
+	return result, true
 }
 
 // Around is one body around both rings. Of a solid with dents it takes up more room than the solid.
@@ -79,8 +84,9 @@ func Around(bottom, top []P3) Convex {
 }
 
 // Ends are triangles that cover the two ends of a solid, as indices into both. The rings may lie beside each other and
-// stand upright.
-func (k *Kit) Ends(bottom, top []P3) [][3]int {
+// stand upright. They are exact unless the outline has too many corners or crosses itself: then triangles around its first
+// corner cover it and more.
+func (k *Kit) Ends(bottom, top []P3) (triangles [][3]int, exact bool) {
 	n := across(top)
 	ring := top
 	if other := across(bottom); length3(other) > length3(n) {
@@ -97,13 +103,15 @@ func (k *Kit) Ends(bottom, top []P3) [][3]int {
 		seen[i] = P2{p[(drop+1)%3], p[(drop+2)%3]}.Round()
 	}
 	if len(ring) <= MaxCorners && seen.Simple() {
-		return k.triangulate(seen)
+		if failed := k.Try(func() { triangles = k.triangulate(seen) }); failed == nil {
+			return triangles, true
+		}
 	}
-	var result [][3]int
+	triangles = nil
 	for i := 1; i+1 < len(ring); i++ {
-		result = append(result, [3]int{0, i, i + 1})
+		triangles = append(triangles, [3]int{0, i, i + 1})
 	}
-	return result
+	return triangles, false
 }
 
 // between is the body between two rings. It has dents when a corner lies in front of one of its sides.

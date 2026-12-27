@@ -12,7 +12,8 @@ func solid(kit *Kit, plan Ring, low, high float64) []Convex {
 	for _, p := range plan {
 		bottom, top = append(bottom, p.At(low)), append(top, p.At(high))
 	}
-	return kit.Convex(bottom, top)
+	bodies, _ := kit.Convex(bottom, top)
+	return bodies
 }
 
 func box(x0, y0, z0, x1, y1, z1 float64) Convex {
@@ -55,17 +56,20 @@ func TestSolidsAsBodiesWithoutDents(t *testing.T) {
 		t.Errorf("%d bodies for a box", len(x))
 	}
 	// the ends of a beam stand upright
-	upright := kit.Convex([]P3{{0, 0, 0}, {0, 100, 0}, {0, 100, 100}, {0, 0, 100}}, []P3{{500, 0, 400}, {500, 100, 400}, {500, 100, 500}, {500, 0, 500}})
+	upright, _ := kit.Convex([]P3{{0, 0, 0}, {0, 100, 0}, {0, 100, 100}, {0, 0, 100}}, []P3{{500, 0, 400}, {500, 100, 400}, {500, 100, 500}, {500, 0, 500}})
 	if len(upright) != 1 {
 		t.Fatalf("%d bodies for a leaning beam", len(upright))
 	}
 	if upright[0].Enters(P3{0, 50, 200}, P3{0, 50, 400}) || !upright[0].Enters(P3{250, 50, 0}, P3{250, 50, 1000}) {
 		t.Error("a leaning beam is taken for its box")
 	}
-	if n := len(kit.Convex(make([]P3, 2), make([]P3, 2))) + len(kit.Convex(make([]P3, 4), make([]P3, 3))); n != 0 {
+	few, _ := kit.Convex(make([]P3, 2), make([]P3, 2))
+	other, _ := kit.Convex(make([]P3, 4), make([]P3, 3))
+	if n := len(few) + len(other); n != 0 {
 		t.Errorf("%d bodies out of nothing", n)
 	}
-	for _, x := range kit.Convex(make([]P3, 4), make([]P3, 4)) {
+	points, _ := kit.Convex(make([]P3, 4), make([]P3, 4))
+	for _, x := range points {
 		if !x.Empty() {
 			t.Error("a point is a body")
 		}

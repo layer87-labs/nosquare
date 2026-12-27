@@ -289,7 +289,7 @@ func (e *Envelope) sum(lang string) {
 		e.Rooms[i].finish(lang)
 		e.Rooms[i].At = "" // that of the whole house says it
 	}
-	e.Note, e.Day = Note(lang), i18n.T(lang, "When it is milder, less goes out. The figure says nothing about a whole year or about money.")
+	e.Note, e.Day = strings.TrimSpace(e.incomplete+" "+Note(lang)), i18n.T(lang, "When it is milder, less goes out. The figure says nothing about a whole year or about money.")
 }
 
 // Note belongs beside every figure.

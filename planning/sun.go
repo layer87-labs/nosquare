@@ -411,7 +411,7 @@ func bodyOf(kit *plane.Kit, s geometry.Solid) (solar.Body, float64) {
 	if n == 4 {
 		parts = append(parts, [3]int{0, 2, 3})
 	} else if n > 4 {
-		parts = kit.Ends(s.Bottom, s.Top)
+		parts, _ = kit.Ends(s.Bottom, s.Top) // not exact is more shade, never less
 	}
 	tri := func(a, b, c geometry.Point3) {
 		body.Triangles = append(body.Triangles, [3]solar.Vector{solar.Vector(a), solar.Vector(b), solar.Vector(c)})

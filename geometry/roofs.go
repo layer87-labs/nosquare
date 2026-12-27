@@ -113,7 +113,10 @@ func (w *work) cheeks() {
 	for _, s := range w.b.Storeys {
 		plan = append(plan, w.outlines[s.ID]...)
 	}
-	outline := union(w, plan)
+	var outline plane.Shape
+	if !w.addition(ClosingsMissing, w.out.Roofs[0].ID, func() { outline = union(w, plan) }) {
+		return
+	}
 	var solids []standing
 	for _, x := range w.out.Walls {
 		if !w.levelKnown(x.Storey) {
@@ -138,8 +141,7 @@ func (w *work) cheeks() {
 		}
 	}
 	slices.SortStableFunc(solids, func(a, b standing) int { return cmp.Or(cmp.Compare(a.low, b.low), cmp.Compare(a.high, b.high)) })
-	for _, upper := range slopes {
-		w.At(upper.owner.ID)
+	close := func(upper slope) {
 		solids := slices.DeleteFunc(slices.Clone(solids), func(s standing) bool { return absent(s.state, upper.owner) })
 		fill := func(foot plane.Shape, lower slope) {
 			for _, part := range w.freeOfWalls(w.Intersection(foot, outline), solids, lower.soffit, upper.soffit) {
@@ -197,6 +199,13 @@ func (w *work) cheeks() {
 					fill(foot, lower)
 				}
 			}
+		}
+	}
+	for _, upper := range slopes {
+		w.At(upper.owner.ID)
+		before := len(upper.owner.Cheeks)
+		if !w.addition(ClosingsMissing, upper.owner.ID, func() { close(upper) }) {
+			upper.owner.Cheeks = upper.owner.Cheeks[:before]
 		}
 	}
 }

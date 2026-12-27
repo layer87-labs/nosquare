@@ -74,7 +74,8 @@ func (w *work) eavesCuts() {
 		if e := w.b.Element(r.ID); !w.glass(r.Type) {
 			w.At(r.ID)
 			for i := range r.Planes {
-				if one := w.eavesOfPlane(r, e, &r.Planes[i], tails); len(one.eaves) > 0 {
+				var one *cut
+				if w.addition(EavesNotCut, r.ID, func() { one = w.eavesOfPlane(r, e, &r.Planes[i], tails) }) && len(one.eaves) > 0 {
 					all = append(all, one)
 				}
 				if w.Err() != nil {

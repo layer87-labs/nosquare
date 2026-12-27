@@ -40,7 +40,7 @@ func (k *Kit) untangle(s Shape) geom.Geometry {
 	}
 	corners, ok := meetings(sides)
 	if !ok {
-		k.Fail(fault.New(fault.Limit, k.place, "an outline crosses itself more than %d times", mostCrossings))
+		k.Broken(fault.New(fault.Limit, k.place, "an outline crosses itself more than %d times", mostCrossings))
 		return geom.Geometry{}
 	}
 	odd := map[P2][]P2{} // corner -> corners at the other end of a piece that counts
@@ -154,7 +154,7 @@ func (k *Kit) oddly(shapes []geom.Geometry) geom.Geometry {
 	}
 	g, err := geom.SymmetricDifference(a, b)
 	if err != nil {
-		k.Fail(fault.New(fault.Geometry, k.place, "an outline crosses itself: %.200s", err))
+		k.Broken(fault.New(fault.Geometry, k.place, "an outline crosses itself: %.200s", err))
 	}
 	return snap(g)
 }
