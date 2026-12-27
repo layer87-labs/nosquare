@@ -26,6 +26,10 @@ func (s *scene) absent() {
 		if present[id] || !slices.ContainsFunc(at, func(x spot) bool { return s.belongs(x, state) }) {
 			return
 		}
+		if slices.ContainsFunc(s.g.Broken, func(x *geometry.Broken) bool { return x.ID == id }) {
+			s.missing(id, n, state, "the program could not compute it, or what it belongs to; check says more")
+			return
+		}
 		for _, x := range s.what.Skipped {
 			if x.ID == id && !slices.Contains([]string{"undetermined", "position_missing"}, x.Rule) {
 				s.missing(id, n, state, "what is recorded about it does not fit together or is incomplete; check says more")

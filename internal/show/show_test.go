@@ -682,3 +682,17 @@ func TestAPlannedBeamIsNamed(t *testing.T) {
 		}
 	}
 }
+
+// Nobody has to measure what the program could not compute.
+func TestWhatCouldNotBeComputedIsNotCalledUnmeasured(t *testing.T) {
+	b, r := houses.Fresh(t, houses.Example(t, "detached-house"))
+	g := r.Geometry
+	at := slices.IndexFunc(g.Openings, func(o *geometry.Opening) bool { return o.Storey == "s-ground" })
+	id := g.Openings[at].ID
+	g.Openings = slices.Delete(g.Openings, at, at+1)
+	g.Broken = []*geometry.Broken{{ID: id, Rule: geometry.NotComputed}}
+	s := parts(t, g, What{Storey: "s-ground", Model: b})
+	if !slices.ContainsFunc(s.seen.NotDrawn, func(x Thing) bool { return x.ID == id && strings.Contains(x.Why, "could not compute") }) {
+		t.Errorf("%s: %+v", id, s.seen.NotDrawn)
+	}
+}
