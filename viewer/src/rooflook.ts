@@ -1,5 +1,5 @@
-import type { Model } from './model.ts';
-import type { Roof, Trim } from './contract.ts';
+import type { P3, Roof, Trim } from './contract.ts';
+import { inRing, type Model } from './model.ts';
 
 /** What a roof looks like, for its card and for the 3D view. What nobody has entered is drawn as is usual, and said to be so. */
 
@@ -65,6 +65,49 @@ export function edgeLook(r: Roof, p: RoofPlane, side: number): EdgeLook {
     front, material, below: own?.instead ? 'slope' : (said.below ?? 'slope'),
     frontColor: front === 'none' ? 'light_wood' : (painted ?? `trim_${front}`), belowColor: painted ?? `trim_${material}`,
   };
+}
+
+const REACH = 300; // mm from the eaves, where a rafter still counts as one that carries it
+
+/**
+ * How far the lower side of the rafters is from the covering, at right angles to it: by the layers, else by the deepest of the
+ * rafters that reach the eaves. Null when nobody knows.
+ */
+export function rafterDepth(model: Model, p: RoofPlane): number | null {
+  const at = p.layers?.findIndex((l) => l.function === 'rafters') ?? -1;
+  if (at >= 0) { // from inside to outside; a membrane without a thickness is too thin to matter
+    const sum = p.layers!.slice(at).reduce((n, l) => n + (l.thickness.value ?? (l.function === 'membrane' ? 0 : NaN)), 0);
+    if (sum > 0) return sum;
+  }
+  const n = normalOf(p.ring);
+  if (!n) return null;
+  const [a] = p.ring;
+  const lowest = Math.min(...p.ring.map((q) => q[2]));
+  const most = (p.thickness.value ?? 0) + 60;
+  let deep = 0;
+  for (const e of model.geo.elements) {
+    if (!/rafter/.test(e.type) || !e.determined) continue;
+    for (const s of e.solids) {
+      const under = s.bottom.filter((q) => inRing(p.ring, q[0], q[1])).map((q) => {
+        const depth = (a[0] - q[0]) * n[0] + (a[1] - q[1]) * n[1] + (a[2] - q[2]) * n[2];
+        return { depth, up: (q[2] + depth * n[2] - lowest) / Math.hypot(n[0], n[1]) };
+      });
+      if (under.length > 1 && under.every((x) => x.depth > 40 && x.depth < most) && under.some((x) => x.up < REACH)) deep = Math.max(deep, ...under.map((x) => x.depth));
+    }
+  }
+  return deep || null;
+}
+
+function normalOf(ring: P3[]): P3 | null {
+  const n: P3 = [0, 0, 0];
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length];
+    n[0] += (p[1] - q[1]) * (p[2] + q[2]);
+    n[1] += (p[2] - q[2]) * (p[0] + q[0]);
+    n[2] += (p[0] - q[0]) * (p[1] + q[1]);
+  });
+  const long = Math.hypot(...n) * Math.sign(n[2]);
+  return long ? [n[0] / long, n[1] / long, n[2] / long] : null;
 }
 
 /** What its card says of a roof. */

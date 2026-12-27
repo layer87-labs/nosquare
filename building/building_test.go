@@ -144,7 +144,7 @@ func TestRefused(t *testing.T) {
 			"p-roof-1 and p-roof-3 do not follow each other around a plane of the roof"},
 		{"the same trim twice", "model/elements/roof.yaml", `type: "core:roof"`, "type: \"core:roof\"\n    trims: [{edge: [\"p-roof-1\", \"p-roof-2\"], front: \"wood\"}, {edge: [\"p-roof-2\", \"p-roof-1\"], front: \"metal\"}]",
 			"between p-roof-2 and p-roof-1 is there twice"},
-		{"three ends of a rafter", "model/elements/structure.yaml", `ends: "plumb"`, `ends: ["plumb", "square", "plumb"]`,
+		{"three ends of a rafter", "model/elements/structure.yaml", `ends: ["square", "plumb"]`, `ends: ["square", "plumb", "plumb"]`,
 			"E_SCHEMA model/elements/structure.yaml"},
 		{"thickness without reference surface", row, "", `{"id":"o-test-1","kind":"thickness","wall":"w-study-hall","at":"op-study-door","value":145,"source":"survey","sigma":3}`,
 			"E_SCHEMA observations/test.jsonl:1: / (o-test-1)"},

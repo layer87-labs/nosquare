@@ -9,7 +9,7 @@ import { overview, type PanelSide, sideTexts } from '../panels.ts';
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
 import { type Batten, battensUnder } from '../battens.ts';
 import { linesOf, raftersUnder, spacing, weakest } from '../rafters.ts';
-import { flat, glazed, lookFacts } from '../rooflook.ts';
+import { flat, glazed, lookFacts, rafterDepth } from '../rooflook.ts';
 import { panelGap, slabMaterial } from '../scene/parts.ts';
 import { PROVENANCE_COLORS, TOKENS, UNDER } from '../scene/styles.ts';
 import { shareOf, unsure } from '../shade.ts';
@@ -115,7 +115,6 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       h('span', { class: 'grow' }, `${t.functions[l.function] ?? l.function}`, h('small', {}, model.materialName(l.material, lang) + (l.state && l.state !== 'existing' ? ` · ${t.states[l.state] ?? l.state}` : '') + (l.drop?.value ? ` · ${t.dropBy} ${format.length(l.drop.value)}` : ''))),
       h('span', { class: 'num' }, l.thickness.value === null ? '–' : format.length(l.thickness.value), l.remainder ? h('small', {}, t.remainder) : null))));
 
-  /** The layers of a roof from outside to inside, once for all of its sides that have the same. */
   /** What a roof is covered and clad with, or that nobody has said and it is drawn as is usual. */
   const roofLook = (r: Roof) => {
     if (glazed(r)) return;
@@ -126,11 +125,19 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     else usual(l.covering);
     const colorName = (c: string) => (c.startsWith('#') ? c : (l.colors[c] ?? c));
     if (color) row(l.color, colorName(color));
-    if (!trim && !differ) return usual(l.trim);
+    const depth = () => {
+      if (!flat(r) && r.planes.some((p) => p.thickness.value && rafterDepth(model, p) === null)) rows.at(-1)!.append(h('dd', { class: 'below muted' }, l.depth));
+    };
+    if (!trim && !differ) {
+      usual(l.trim);
+      return depth();
+    }
     const said = [trim?.front && l.front[trim.front], trim?.below && l.below[trim.below], trim?.material && trim.material !== trim.front && `${l.underside} ${l.front[trim.material]}`, trim?.color && colorName(trim.color)];
     row(l.trim, [...said, differ && (differ > 1 ? l.differ.replace('{n}', String(differ)) : l.differsOne)].filter(Boolean).join(', '));
     for (const why of instead) rows.at(-1)!.append(h('dd', { class: 'below muted' }, l.instead[why]));
+    depth();
   };
+  /** The layers of a roof from outside to inside, once for all of its sides that have the same. */
   const roofLayers = (planes: Roof['planes']) => {
     const alike = new Map<string, Roof['planes']>();
     if (planes.every((p) => !p.layers?.length)) return;

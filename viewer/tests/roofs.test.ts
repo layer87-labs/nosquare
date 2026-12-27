@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type Geometry, type P3, parseGeometry, type Roof } from '../src/contract.ts';
 import { cross, dot, sub } from '../src/geometry/mesh.ts';
 import { Model } from '../src/model.ts';
-import { coveringColor, edgeLook, lookFacts, patternOf } from '../src/rooflook.ts';
+import { coveringColor, edgeLook, lookFacts, patternOf, rafterDepth } from '../src/rooflook.ts';
 import type { Part } from '../src/scene/batch.ts';
 import { buildParts } from '../src/scene/parts.ts';
 import { Eaves, PATTERNS } from '../src/scene/roofs.ts';
@@ -183,4 +183,88 @@ it('a planned roof hides the one below it only with the plan', () => {
   const seen = (patch: Partial<ViewState>) => [...new Set(drawn(model, patch).map((p) => p.entity.id))].sort();
   expect(seen({})).toEqual(['e-roof']);
   expect(seen({ states: ['existing', 'planned'] })).toEqual(['e-new', 'e-roof']);
+});
+
+describe('the boards at the eaves', () => {
+  type Rafter = Geometry['elements'][number];
+  const rafters = (geo: Geometry) => geo.elements.filter((e) => e.type === 'core:rafter' && e.id.endsWith('south'));
+  /** Distance of a place from the covering in the south at right angles, and how far it lies up the slope. */
+  const place = (roof: Roof) => {
+    const [a, b, c] = roof.planes[0].ring;
+    const n = cross(sub(b, a), sub(c, b));
+    const long = Math.hypot(...n);
+    const unit = n.map((x) => x / long) as P3;
+    return (p: P3) => ({ deep: -dot(sub(p, a), unit), up: dot(sub(p, a), [0, unit[2], -unit[1]]) });
+  };
+  const wood = (model: Model) => drawn(model).filter((p) => p.color === 'trim_wood').flatMap(points).filter((p) => p[1] < 1);
+  const reach = (model: Model) => {
+    const at = place(model.geo.roofs[0]);
+    return Math.max(...wood(model).map((p) => at(p).deep));
+  };
+  const lined = (change: (geo: Geometry) => void = () => {}) => house((roof, geo) => { // 120 mm more of insulation and plasterboard inside
+    for (const p of roof.planes) {
+      p.thickness = { ...p.thickness, value: 420 };
+      const more = 120 / Math.cos((p.pitch_deg * Math.PI) / 180);
+      p.underside = p.underside.map(([x, y, z]): P3 => [x, y, z - more]);
+    }
+    change(geo);
+  });
+  const depth = (model: Model) => rafterDepth(model, model.geo.roofs[0].planes[0]);
+
+  it('go down square to the roof, then parallel to it up to the wall', () => {
+    const model = house();
+    const at = place(model.geo.roofs[0]);
+    const places = wood(model).map((p) => ({ ...at(p), y: p[1] }));
+    expect(Math.min(...places.map((p) => p.up))).toBeGreaterThan(-1);
+    const lowest = places.filter((p) => p.up < 1);
+    expect(Math.max(...lowest.map((p) => p.deep))).toBeCloseTo(300, 0);
+    expect(Math.min(...lowest.map((p) => p.deep))).toBeCloseTo(0, 0);
+    const below = places.filter((p) => p.deep > 299);
+    expect(Math.max(...below.map((p) => p.y))).toBeCloseTo(0, 0);
+    expect(Math.max(...places.map((p) => p.deep))).toBeLessThan(301);
+  });
+  it('stay plumb where the cut is plumb', () => {
+    const model = house((roof) => roof.planes.forEach((p) => (p.underside = p.ring.map(([x, y, z]): P3 => [x, y, z - 384.2]))));
+    const front = wood(model).filter((p) => p[1] < -499);
+    expect(Math.min(...front.map((p) => p[2]))).toBeCloseTo(3312, 0);
+  });
+  it('end below the rafters, not below what lines the roof inside, and the wall goes on up to them', () => {
+    expect(depth(lined())).toBeCloseTo(276.6, 0);
+    expect(reach(lined())).toBeCloseTo(296.6, 0);
+    const wall = drawn(lined()).filter((p) => p.color === 'facade').flatMap(points);
+    expect(wall.some((p) => Math.abs(p[1]) < 1 && p[0] > 1000)).toBe(true);
+    expect(drawn(lined(), { mode: 'xray' }).filter((p) => p.look === 'on')).toEqual([]);
+  });
+  it('go by the deepest of the rafters that reach the eaves', () => {
+    const move = (e: Rafter, by: (p: P3) => P3) => e.solids.forEach((s) => (s.bottom = s.bottom.map(by)));
+    const two = lined((geo) => rafters(geo).forEach((e) => move({ ...e, solids: e.solids.slice(8) } as Rafter, ([x, y, z]) => [x, y, z - 50])));
+    expect(depth(two)).toBeCloseTo(276.6 + 50 * Math.cos((38.66 * Math.PI) / 180), 0);
+    expect(reach(two)).toBeCloseTo(depth(two)! + 20, 0);
+  });
+  it('are as deep as the roof where no rafter reaches the eaves', () => {
+    const short = lined((geo) => rafters(geo).forEach((e) => e.solids.forEach((s) => {
+      for (const ring of [s.bottom, s.top]) ring.forEach((p, i) => p[1] < 1000 && (ring[i] = [p[0], p[1] + 1000, p[2] + 800]));
+    })));
+    expect(depth(short)).toBeNull();
+    expect(reach(short)).toBeCloseTo(420, 0);
+  });
+  it('go by the layers when there are some', () => {
+    const layer = (fn: string, value: number | null) => ({ id: fn, function: fn, material: 'x', thickness: { value, sigma: null, provenance: 'plan', determined: value !== null }, remainder: false });
+    const layers = (rafter: number | null) => lined((geo) => (geo.roofs[0].planes[0].layers = [layer('boards', 100), layer('rafters', rafter), layer('membrane', null), layer('covering', 60)] as unknown as Roof['planes'][number]['layers']));
+    expect(depth(layers(200))).toBe(260);
+    expect(depth(layers(null))).toBeCloseTo(276.6, 0); // by the rafters that are recorded
+  });
+  it('have no line below a level box where the roof ended without it', () => {
+    const model = house((roof) => {
+      const p = roof.planes[0];
+      const [low, inner] = [3300, -312.6];
+      roof.trim = { front: 'wood', below: 'level' };
+      p.trims = [{ side: 0, front: 'wood', below: 'level', box: { bottom: [[-300, -500, low], [11020, -500, low], [11020, 0, low], [-300, 0, low]], top: [[-300, -500, 3696.2], [11020, -500, 3696.2], [11020, 0, 3712], [-300, 0, 3712]] } as NonNullable<Roof['cheeks']>[number] }];
+      expect(p.underside[0][1]).toBeCloseTo(inner, 0);
+    });
+    const lines = (patch: Partial<ViewState>) => drawn(model, patch).filter((p) => p.color === 'roof').flatMap((p) => (p as unknown as { edges: [P3, P3][] }).edges);
+    const old = (l: [P3, P3][]) => l.filter((x) => x.some((p) => Math.abs(p[1] + 312.6) < 1));
+    expect(old(lines({}))).toEqual([]);
+    expect(old(lines({ mode: 'xray' })).length).toBeGreaterThan(0);
+  });
 });
