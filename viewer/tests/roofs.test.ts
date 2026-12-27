@@ -6,6 +6,7 @@ import { Model } from '../src/model.ts';
 import { coveringColor, edgeLook, lookFacts, patternOf, rafterDepth } from '../src/rooflook.ts';
 import type { Part } from '../src/scene/batch.ts';
 import { buildParts } from '../src/scene/parts.ts';
+import { cutFaces } from '../src/scene/caps.ts';
 import { Eaves, PATTERNS } from '../src/scene/roofs.ts';
 import { makeStyler, shown } from '../src/scene/styles.ts';
 import { initialState, type ViewState } from '../src/state.ts';
@@ -209,7 +210,7 @@ describe('the boards at the eaves', () => {
     }
     change(geo);
   });
-  const depth = (model: Model) => rafterDepth(model, model.geo.roofs[0].planes[0]);
+  const depth = (model: Model, plan = false) => rafterDepth(model, model.geo.roofs[0], model.geo.roofs[0].planes[0], plan);
 
   it('go down square to the roof, then parallel to it up to the wall', () => {
     const model = house();
@@ -253,6 +254,69 @@ describe('the boards at the eaves', () => {
     const layers = (rafter: number | null) => lined((geo) => (geo.roofs[0].planes[0].layers = [layer('boards', 100), layer('rafters', rafter), layer('membrane', null), layer('covering', 60)] as unknown as Roof['planes'][number]['layers']));
     expect(depth(layers(200))).toBe(260);
     expect(depth(layers(null))).toBeCloseTo(276.6, 0); // by the rafters that are recorded
+  });
+  /** The cut faces at x = 5000 from the south, as places in the section. */
+  const cut = (model: Model, patch: Partial<ViewState> = {}) => cutFaces(drawn(model, patch), { normal: [1, 0, 0], d: 5000 }).flatMap((c) => c.rings).flat();
+  it('are where a section ends in front of the wall, and over the house it shows all of the roof', () => {
+    const model = lined();
+    const at = place(model.geo.roofs[0]);
+    const deepest = (ps: P3[]) => Math.max(...ps.map((p) => at(p).deep));
+    const front = cut(model).filter((p) => p[1] < -1);
+    expect(deepest(front)).toBeCloseTo(296.6, 0);
+    expect(deepest(cut(model).filter((p) => p[1] > -1 && p[1] < 2000))).toBeCloseTo(420, 0);
+    expect(cut(model).some((p) => Math.abs(p[1]) < 1 && at(p).deep > 419)).toBe(true); // straight down on the wall
+    expect(deepest(cut(model, { mode: 'xray' }).filter((p) => p[1] < -1))).toBeCloseTo(420, 0); // there the body itself
+  });
+  it('are not there with open eaves, so a section ends at the rafters or between them at the sheathing', () => {
+    const open = lined((geo) => (geo.roofs[0].trim = { below: 'open' }));
+    const at = place(open.geo.roofs[0]);
+    expect(Math.max(...cut(open).filter((p) => p[1] < -1).map((p) => at(p).deep))).toBeCloseTo(55, 0);
+    const own = lined((geo) => {
+      geo.roofs[0].trim = { below: 'open' };
+      geo.elements = geo.elements.filter((e) => !/rafter/.test(e.type));
+    });
+    const through = [...Array(12)].map((_, i) => cutFaces(drawn(own), { normal: [1, 0, 0], d: 5000 + i * 70 }).flatMap((c) => c.rings).flat().filter((p) => p[1] < -1)).map((ps) => Math.round(Math.max(...ps.map((p) => at(p).deep))));
+    expect([...new Set(through)].sort((a, b) => a - b)).toEqual([55, 420]); // nobody knows the rafters: as deep as the roof
+  });
+  it('do not go by rafters that are gone, and by planned ones only with the plan', () => {
+    const all = (state: string) => lined((geo) => rafters(geo).forEach((e) => (e.state = state as Rafter['state'])));
+    expect([depth(all('removed')), depth(all('removed'), true)]).toEqual([null, null]);
+    expect(reach(all('removed'))).toBeCloseTo(420, 0);
+    const planned = all('planned');
+    expect(depth(planned)).toBeNull();
+    expect(depth(planned, true)).toBeCloseTo(276.6, 0);
+    const deep = (patch: Partial<ViewState>) => {
+      const at = place(planned.geo.roofs[0]);
+      return Math.max(...drawn(planned, patch).filter((p) => p.color === 'trim_wood').flatMap(points).filter((p) => p[1] < 1).map((p) => at(p).deep));
+    };
+    expect(deep({})).toBeCloseTo(420, 0);
+    expect(deep({ states: ['existing', 'planned'] })).toBeCloseTo(296.6, 0);
+    const both = lined((geo) => { geo.roofs[0].state = 'planned'; rafters(geo).forEach((e) => (e.state = 'planned')); });
+    expect(depth(both)).toBeCloseTo(276.6, 0); // a planned roof is only there with its planned rafters
+  });
+  it('are drawn with the rafters below them that are there', () => {
+    const count = (state: string, patch: Partial<ViewState> = {}) => drawn(house((roof, geo) => {
+      roof.trim = { below: 'open' };
+      for (const e of geo.elements) if (/rafter/.test(e.type)) e.state = state as Rafter['state'];
+    }), patch).filter((p) => p.look === 'on' && p.solids.some((s) => s.top.every(([, , z], i) => z > s.bottom[i][2])) && p.color !== 'roof').length;
+    expect(count('existing')).toBe(0);
+    expect(count('removed')).toBeGreaterThan(0);
+    expect(count('planned')).toBeGreaterThan(0);
+    expect(count('planned', { states: ['existing', 'planned'] })).toBe(0);
+  });
+  it('leave no gap below the row of tiles at the eaves', () => {
+    const model = house();
+    const roof = model.geo.roofs[0];
+    const at = place(roof);
+    const [a, b, c] = roof.planes[0].ring;
+    const n = cross(sub(b, a), sub(c, b));
+    const width = Math.abs(b[0] - a[0]);
+    const closed = drawn(model).filter((p) => p.color === 'roof' && p.look === 'on').flatMap((p) => {
+      const ps = points(p);
+      return Array.from({ length: ps.length / 3 }, (_, i) => ps.slice(i * 3, i * 3 + 3));
+    }).filter((t) => dot(cross(sub(t[1], t[0]), sub(t[2], t[0])), n) < 0 && t.every((p) => at(p).up > -7 && at(p).up < 1) && Math.max(...t.map((p) => at(p).up)) - Math.min(...t.map((p) => at(p).up)) > 5);
+    // each piece has two such triangles, together as wide as the eaves is long twice
+    expect(closed.reduce((sum, t) => sum + Math.max(...t.map((p) => p[0])) - Math.min(...t.map((p) => p[0])), 0)).toBeCloseTo(2 * width, -1);
   });
   it('have no line below a level box where the roof ended without it', () => {
     const model = house((roof) => {

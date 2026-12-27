@@ -1,4 +1,4 @@
-import type { P3, Roof, Trim } from './contract.ts';
+import type { BuildingElement, P3, Roof, Trim } from './contract.ts';
 import { inRing, type Model } from './model.ts';
 
 /** What a roof looks like, for its card and for the 3D view. What nobody has entered is drawn as is usual, and said to be so. */
@@ -67,13 +67,16 @@ export function edgeLook(r: Roof, p: RoofPlane, side: number): EdgeLook {
   };
 }
 
+/** Whether this is a rafter that is there when the roof is. */
+export const isRafter = (e: BuildingElement, r: Roof, plan: boolean) => /rafter/.test(e.type) && (e.state === r.state || (e.state !== 'removed' && (plan || e.state !== 'planned')));
+
 const REACH = 300; // mm from the eaves, where a rafter still counts as one that carries it
 
 /**
  * How far the lower side of the rafters is from the covering, at right angles to it: by the layers, else by the deepest of the
- * rafters that reach the eaves. Null when nobody knows.
+ * rafters that reach the eaves. Null when nobody knows. `plan`: whether planned rafters are there.
  */
-export function rafterDepth(model: Model, p: RoofPlane): number | null {
+export function rafterDepth(model: Model, r: Roof, p: RoofPlane, plan: boolean): number | null {
   const at = p.layers?.findIndex((l) => l.function === 'rafters') ?? -1;
   if (at >= 0) { // from inside to outside; a membrane without a thickness is too thin to matter
     const sum = p.layers!.slice(at).reduce((n, l) => n + (l.thickness.value ?? (l.function === 'membrane' ? 0 : NaN)), 0);
@@ -86,7 +89,7 @@ export function rafterDepth(model: Model, p: RoofPlane): number | null {
   const most = (p.thickness.value ?? 0) + 60;
   let deep = 0;
   for (const e of model.geo.elements) {
-    if (!/rafter/.test(e.type) || !e.determined) continue;
+    if (!isRafter(e, r, plan) || !e.determined) continue;
     for (const s of e.solids) {
       const under = s.bottom.filter((q) => inRing(p.ring, q[0], q[1])).map((q) => {
         const depth = (a[0] - q[0]) * n[0] + (a[1] - q[1]) * n[1] + (a[2] - q[2]) * n[2];
