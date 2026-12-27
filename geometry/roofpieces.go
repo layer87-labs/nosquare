@@ -100,7 +100,7 @@ func (g *Geometry) pieces(sides []OnRoof, most int) (result map[OnRoof]int, comp
 				return true
 			})
 		}
-		if compared > most {
+		if compared > most || kit.Err() != nil { // what is only half known is not said
 			break
 		}
 		for _, x := range side {

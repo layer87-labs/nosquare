@@ -683,7 +683,7 @@ func (w *work) onSlope(s *slope) []blocked {
 			if !own.Near(plane.Polygon(ring), 0) {
 				continue
 			}
-			glass := r.ID != s.roof.ID && w.b.Registry.Describe(r.Type, "element").Appearance == "glass"
+			glass := r.ID != s.roof.ID && r.Type != RoofWindowType && w.b.Registry.Describe(r.Type, "element").Appearance == "glass"
 			for _, part := range w.Parts(w.Intersection(own, w.Sound(ring))) {
 				higher := slices.ContainsFunc(part.Outline(), func(p Point2) bool { return fit.Z(p) > s.top.Z(p)+standsOut })
 				if glass { // where it stands out, is level with the roof or lies a little deeper in it

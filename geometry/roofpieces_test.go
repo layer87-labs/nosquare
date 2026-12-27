@@ -121,6 +121,18 @@ func TestPanelsGoAroundTheLevelPartOfASkylight(t *testing.T) {
 	}
 }
 
+// A roof window with planes of its own is one wherever it lies, here 400 mm below the roof.
+func TestPanelsGoAroundARoofWindowWithPlanes(t *testing.T) {
+	var s lodge
+	s.roof("e-lodge", "core:roof", quad(0, 12000, 0, 7000, 0))
+	s.roof("e-window", "core:roof_window", quad(5000, 6200, 2600, 3800, -400))
+	s.panels("e-field", 1100, 1900, 100, "")
+	f := fieldOf(t, s.derive(t), "e-field")
+	if len(f.KeptFree) != 1 || f.KeptFree[0].ID != "e-window" || len(f.Panels) != 28 {
+		t.Errorf("%d panels around %v", len(f.Panels), f.KeptFree)
+	}
+}
+
 // The sides of one glass roof can overlap a little. They are no skylight in each other.
 func TestPanelsOnAGlassRoof(t *testing.T) {
 	var s lodge
