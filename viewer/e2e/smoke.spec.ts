@@ -627,6 +627,7 @@ test('planned solar panels say what shade takes', async ({ page }) => {
   const answers: Record<string, object> = {
     found: { fields: [{ id: 'e-solar-1', lost: 0.12, good: 24, shaded: [{ row: 2, column: 1, lost: 0.26 }] }], note: '' },
     rough: { north_assumed: true, fields: [{ id: 'e-solar-1', lost: 0.12, good: 24, shaded: [{ row: 2, column: 1, lost: 0.26 }] }], note: '' },
+    less: { left_out: ['Reeds $& more'], fields: [{ id: 'e-solar-1', lost: 0.004, good: 24, shaded: [{ row: 2, column: 1, lost: 0.26 }] }], note: '' },
     none: { fields: [{ id: 'e-solar-1', lost: 0.01, good: 25, shaded: [] }], note: '' },
     unknown: { missing: ['north'], fields: [], note: '' },
   };
@@ -654,6 +655,11 @@ test('planned solar panels say what shade takes', async ({ page }) => {
   await expect(hint).toContainText('An estimate: the direction of north is only roughly known.');
   await select();
   await expect(detail).toContainText('An estimate: the direction of north is only roughly known.');
+  await ask('less');
+  await expect(hint).toContainText('Not all shade is counted: select the panels to see what is missing.');
+  await select();
+  await expect(detail).toContainText('No shade is counted from Reeds $& more: with it there is too much to compute.');
+  await expect(detail).toContainText('shade takes less than 1 % of the direct sun');
   await ask('none');
   await select();
   await expect(detail).toContainText('All panels lose less than 20 %');
