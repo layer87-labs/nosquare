@@ -64,7 +64,7 @@ type EditArgs struct {
 
 // Operation is one step.
 type Operation struct {
-	Op string `json:"op" jsonschema:"add, set, remove, place, arrange, set_properties, save_template, add_fixture, rough_plot, bank, roof, roof_layers or floor_layers"`
+	Op string `json:"op" jsonschema:"add, set, remove, place, arrange, set_properties, save_template, add_fixture, rough_plot, bank, course, roof, roof_layers or floor_layers"`
 	// Kind is one of Kinds.
 	Kind      string         `json:"kind,omitempty" jsonschema:"building, storey, room, wall, opening, point, element, node, segment, control, system, build_up, axis or plot"`
 	ID        string         `json:"id,omitempty" jsonschema:"object to change, or the name of a template"`
@@ -76,6 +76,7 @@ type Operation struct {
 	Fixture   *Fixture       `json:"fixture,omitempty" jsonschema:"add_fixture: a thing that stands against a wall, such as a chimney, a shelf or a kitchen unit"`
 	RoughPlot *RoughPlot     `json:"rough_plot,omitempty" jsonschema:"rough_plot: a guessed boundary for a plot of which only area, width and distance to the street are known; remarks in the answer say how it was computed"`
 	Bank      *Bank          `json:"bank,omitempty" jsonschema:"bank: a slope of the ground of which the pitch is known and one edge, with the level distance, the height or the points of the other edge; the rest is computed and named under remarks"`
+	Course    *Course        `json:"course,omitempty" jsonschema:"course: a planned driveway, path or terrace from its middle line, width and radius; the program works out the outline. id: that of the new surface, or of a planned one that gets a new outline; values: name, props, build_up. The answer has the radii, the widths and what lies at both ends under courses"`
 	// Roof and RoofLayers stand alone, because each computes the whole building twice.
 	Roof       *RoofEdit   `json:"roof,omitempty" jsonschema:"roof: a gable, hipped, shed or flat roof over a house with four sides, made or changed as a whole from the measures that people know. read_model part=roof lists what it needs; the only operation, without observations"`
 	RoofLayers *LayersEdit `json:"roof_layers,omitempty" jsonschema:"roof_layers: the layers of a roof, as the only operation and without observations; read_model part=roof_layers shows what is there, guide chapter roof explains the questions"`
@@ -112,6 +113,7 @@ type step struct {
 	FloorLayers      *FloorLayersArgs `json:"floor_layers"`
 	RoughPlot        *RoughPlot       `json:"rough_plot"`
 	Bank             *Bank
+	Course           *Course
 }
 
 // Place puts a free object into a room. Lengths are texts as people give them: 2400, 240cm, 2.4m, with ~ in front when
@@ -190,6 +192,10 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 			var how []string
 			how, err = j.addBank(ctx, e, s.Bank)
 			c.Remarks = append(c.Remarks, how...)
+		case "course":
+			var laid *CourseLaid
+			laid, err = j.addCourse(ctx, e, s)
+			c.Courses = append(c.Courses, laid)
 		case "set_properties":
 			err = j.setProperties(ctx, e, s)
 		case "save_template":
@@ -212,7 +218,11 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 			removed = append(removed, s.ID)
 		}
 	}
-	if len(removed) > 0 {
+	unused, err := e.withoutLeftovers(c.Courses)
+	if err != nil {
+		return nil, err
+	}
+	if removed = append(removed, unused...); len(removed) > 0 {
 		n, err := e.forget(now.b, removed)
 		if err != nil {
 			return nil, err
@@ -376,7 +386,7 @@ func (e *editor) step(s step) error {
 		e.dirty[path] = true
 		return nil
 	}
-	return fault.New(fault.Usage, "", "op has to be add, set, remove, place, arrange, set_properties, save_template, add_fixture, rough_plot, bank, roof, roof_layers or floor_layers")
+	return fault.New(fault.Usage, "", "op has to be add, set, remove, place, arrange, set_properties, save_template, add_fixture, rough_plot, bank, course, roof, roof_layers or floor_layers")
 }
 
 func (e *editor) set(kind, id string, values *canon.Node) error {
@@ -1497,7 +1507,7 @@ var commandTools = map[string]string{
 	"nosquare quantities":        "quantities",
 	"nosquare todo":              "todo_list to read, write_entry to write",
 	"nosquare object":            "read_model part=objects lists the templates; edit_model places them (place) and saves templates of one's own (save_template)",
-	"nosquare plot":              "edit_model: set with kind plot for name and boundary, rough_plot when only area, width and distance to the street are known, bank for a slope whose pitch is known, a point with in: plot, or an element of a type site: with outline, line, foot or grade, add_observations for distances, heights (level_transfer to s-ground) and depths. A height measured after a new surface was built does not supersede the one from before: that one says where the lines lie",
+	"nosquare plot":              "edit_model: set with kind plot for name and boundary, rough_plot when only area, width and distance to the street are known, bank for a slope whose pitch is known, course for a planned driveway from its middle line and width, a point with in: plot, or an element of a type site: with outline, line, foot or grade, add_observations for distances, heights (level_transfer to s-ground) and depths. A height measured after a new surface was built does not supersede the one from before: that one says where the lines lie",
 	"nosquare prop set":          "edit_model with set_properties",
 	"writing files below model/": "edit_model",
 }

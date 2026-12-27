@@ -678,6 +678,8 @@ plot:
 | `line_shallow` | the shallowest known depth of a line is below the own limit; an unknown depth gives no hint here, `nosquare plan --plot` asks for it |
 | `line_near_tree` | a line passes a tree closer than the own limit |
 | `line_under_planned` | something with `state: planned` (tree, bed, driveway, trench, wall ...) touches a line, or may touch it within the uncertainty of both |
+| `build_up_unknown` | something on the plot names layers (`build_up`) that the building does not have; it opens all the same. In the house such a name is an error |
+| `property_unknown` | something on the plot has a property that begins like one of the program (`site.`, `core.` ...) and is none, such as `site.surfce`; one of your own begins in another way, such as `my.paint` |
 | `lawn_dry` | sprinklers leave more than 1 m² and 5 % of a lawn dry, seen in plan |
 | `zone_flow` | the `plumb.flow` of all devices behind a zone valve is more than that of the source of the system |
 

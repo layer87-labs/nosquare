@@ -14,11 +14,12 @@ import (
 // standing is what sections and elevations share: a canvas in (s, z), level marks and terrain.
 type standing struct {
 	*Canvas
-	m      *Model
-	frame  frame
-	ground *float64
-	toCome bool // a planned surface is drawn
-	hung   bool // the ground lies deeper than the walls that are recorded
+	m       *Model
+	frame   frame
+	ground  *float64
+	toCome  bool     // a planned surface is drawn
+	planned []string // names of what is drawn outside and only planned
+	hung    bool     // the ground lies deeper than the walls that are recorded
 }
 
 func (m *Model) newStanding(f frame, scale float64) standing {

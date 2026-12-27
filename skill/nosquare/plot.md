@@ -72,20 +72,40 @@ What is there stays as it is; the new one is planned over it. Everything goes in
 
 1. Ask how wide it is to be, where it starts and ends, where a car turns, what it is made of, and which way it is to fall by how
    much. Read what is there: `read_model part=overview id=plot`, then `part=object` for each surface, line and shaft nearby.
-2. Points: `add` kind `point` in `plot` for every corner, each with an observation `coordinate` (with `sigma`, and `source: statement`, or
-   `assumption` when you worked it out from a width). A curve is a row of points. The program knows no width and no radius:
-   compute the corners on both sides yourself, and say so. Use points that are there where the new surface ends at them.
-3. The surface: `add` kind `element` in `plot`, `type: site:driveway`, `state: planned`, `outline`, `props:
-   {site.surface: "grass pavers"}`, and `grade: {from, to, fall, height}`. `height` is that of the new surface at `from`, above the
-   floor from which heights count, so mostly negative. There is one fall in one direction: for one along and one across, give
-   `from` and `to` two points of their own that lie in the direction the water is to take. Then no corner turns the fall when it
-   moves.
+2. The surface, with one operation `course`: its middle line place by place, from the road to the garage, its width and the
+   radius of its bends. The program works out the corners:
+
+   ```json
+   {"op": "course", "id": "e-drive-new",
+    "course": {"width": "3.5m", "radius": "6m", "fall_percent": 2, "height_mm": -650,
+               "along": [{"at": "7200,-7000"}, {"at": "7200,1500"}, {"between": ["G1", "G2"]}]},
+    "values": {"name": "New driveway", "props": {"site.surface": "grass pavers"}}}
+   ```
+
+   A place is a point or `x,y` in mm, and may have a `width` or `radius` of its own; the width changes evenly from one place
+   to the next. `between` ends the surface exactly at two places, such as both sides of a garage door. `G1` and `G2` stand
+   for these two here: take the points of this plot, or two places `x,y`, that lie left and right of the door, not one behind
+   the other. A point you name needs its place before: enter a new one in a change of its own. The radius is that of the
+   middle line; without one the edges have a corner, and `outer_corner_mm` says how far it sticks out when the turn is sharp.
+   `type` can be `path` or `terrace` too. Any other shape: `add` a `point` in `plot` for every corner, each with an
+   observation `coordinate` (with `sigma`, and `source: statement`), and an `element` with `type`, `state: planned` and
+   `outline`. `courses` in the preview has the smallest inner and outer radius, the width at each place, and `nearby` at both
+   ends: what is missing to the boundary, the house or a garage, negative where the surface goes past it. `boundary` there
+   says whether the boundary is recorded, only guessed or not known, `guessed` in `nearby` that a place is assumed, and
+   `without_a_place` names garages nobody has placed: pass that on too. Corners on which something else stands do not move
+   with a new course; `points_that_stay` names them, so ask whether that thing is to move as well. Pass these numbers on.
+   Whether a car gets round is not among them: the person compares them with the vehicle, or tries it out.
+3. The fall: `fall_percent` runs from the first place straight to the last, negative when the surface rises that way, and
+   `height_mm` is that of the new surface at the first place, above the floor from which heights count, so mostly negative.
+   There is one fall in one direction. For another one `set` `grade: {from, to, fall, height}` of the element, with two points
+   of their own that lie in the direction the water is to take.
 4. Its thickness, everything that is laid together: `{"kind": "dimension", "target": "e-drive-new", "param": "thickness",
    "value": 450, "sigma": 20, "source": "statement"}`. Only a number the person names. Without it there is no volume of the layers.
 5. A garage or carport: `add` with `type: site:outbuilding`, `state: planned` and an outline. An edging: `type: site:kerb` with
    a `line` gives its length.
 6. A drain, its pipe and a wallbox come after it with `change_plan`; a planned pipe has its depth below the new surface. A car
-   to try the space is an element with `object: car`, `at` and `towards`; no turning circle is computed.
+   to try the space is an element with `object: car`, `at` and `towards`; no turning circle is computed. `read_plan` lists all that
+   is planned outside under `on_the_plot`.
 7. Read it back: `part=object` with the id of the new surface. `new_surface.corners` say how far it lies above or below the
    ground: name the step at the road and at the garage. `sides` have the fall along each edge, `dig_m3` and `fill_m3` the earth.
    `ground_source` says who knows the ground: `survey` was measured, `plan` read off, `assumed` neither. The m³ are no surer
@@ -99,7 +119,8 @@ What is there stays as it is; the new one is planned over it. Everything goes in
    and `depth_source`, or with what is `unknown` and which point has to be measured. `within_the_layers` is `yes`, `no` or
    `cannot be said`; the last one is no "no". Pass on `before_digging` every time, also when the list is empty.
 8. Show it: `show_building` with `from: above`, and `drawing_link` with the site plan and what is planned.
-9. Change it: `set` the point, the `grade` or the outline. Back: `restore_version` with the version from before.
+9. Change it: `course` again with the same `id` gives it another outline and keeps the rest; or `set` the point or the
+   `grade`. Back: `restore_version` with the version from before.
 
 Never say which layers are right, whether the ground carries a car, or that water runs off. Permits, the road authority and
 the owner of a line are for the person to ask.

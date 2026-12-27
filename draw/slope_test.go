@@ -1,6 +1,7 @@
 package draw
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -235,5 +236,47 @@ func TestNewAndOldSurfaceOnTheSitePlan(t *testing.T) {
 	s = named(t, sheets(t, m, Request{Types: []string{"site"}, Show: "plot"}), "site")
 	if strings.Contains(onPaper(s), "planned") || !slices.Contains(writtenOn(s.Drawing), "33.6 m²") {
 		t.Error("without the plan only what is there is drawn")
+	}
+}
+
+// Many planned things do not fill the sheet with their names.
+func TestAnElevationNamesOnlySomeOfWhatIsPlanned(t *testing.T) {
+	h := houses.Slope(t)
+	drive := `  - {id: "e-drive", type: "site:driveway", outline: [p-e1, p-e2, p-e3, p-e4], name: "Driveway"}`
+	sheds := ""
+	for i := range 12 {
+		sheds += fmt.Sprintf("\n  - {id: \"e-shed-%d\", type: \"site:outbuilding\", name: \"Shed %c\", state: \"planned\", outline: [p-e1, p-e2, p-e3, p-e4]}", i, 'A'+i)
+	}
+	h.Edit("model/plot.yaml", drive, drive+sheds)
+	_, r := h.Derive()
+	s := named(t, sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{"elevation"}, Show: "plot", Planned: true}), "elevation-1")
+	if text := onPaper(s); !strings.Contains(text, "Shed A, Shed B, Shed C, Shed D, Shed E, and 7 more.") || strings.Contains(text, "Shed F") {
+		t.Error(text)
+	}
+}
+
+// A driveway and a garage that are planned are on the elevation only when the plan is asked for, in their own way and with
+// their names.
+func TestAnElevationShowsWhatIsPlannedOutside(t *testing.T) {
+	h := houses.Slope(t)
+	drive := `  - {id: "e-drive", type: "site:driveway", outline: [p-e1, p-e2, p-e3, p-e4], name: "Driveway"}`
+	h.Edit("model/plot.yaml", drive, drive+`
+  - {id: "e-new", type: "site:driveway", name: "New drive", state: "planned", outline: [p-e1, p-e2, p-e3, p-e4], grade: {from: "p-e4", to: "p-e1", fall: 2, height: -180}}
+  - {id: "e-garage", type: "site:outbuilding", name: "New garage", state: "planned", outline: [p-e1, p-e2, p-e3, p-e4]}`)
+	_, r := h.Derive()
+	for _, planned := range []bool{false, true} {
+		// from the street
+		s := named(t, sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{"elevation"}, Show: "plot", Planned: planned}), "elevation-1")
+		drawn := map[string]bool{}
+		for _, x := range s.Drawing.Items {
+			if style := x.Look(); style.ID == "e-new" || style.ID == "e-garage" {
+				if drawn[style.ID] = true; style.Dash != plannedDash {
+					t.Errorf("%s looks as if it were there", style.ID)
+				}
+			}
+		}
+		if drawn["e-new"] != planned || drawn["e-garage"] != planned || strings.Contains(onPaper(s), "not there yet: New garage, New drive.") != planned {
+			t.Errorf("planned %v: %v", planned, drawn)
+		}
 	}
 }

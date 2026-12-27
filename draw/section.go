@@ -1135,6 +1135,7 @@ func (m *Model) sectionDrawing(mark Marker, scale float64) *drawing {
 	if v.toCome {
 		d.notes = append(d.notes, word["planned_surface_line"])
 	}
+	d.notes = append(d.notes, v.plannedNote()...)
 	slices.Sort(v.notes)
 	d.notes = slices.Concat(d.notes, m.roofNotes(), slices.Compact(v.notes), m.notShown())
 	return d
