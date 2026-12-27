@@ -36,7 +36,15 @@ type Kit struct {
 }
 
 // NewKit returns a Kit that works until the context ends.
-func NewKit(ctx context.Context) *Kit { return &Kit{ctx: ctx} }
+func NewKit(ctx context.Context) *Kit {
+	probe, _ := ctx.Value(probed{}).(func())
+	return &Kit{ctx: ctx, Probe: probe}
+}
+
+type probed struct{}
+
+// Probed is a context whose Kits call probe before every operation, for tests of what is made from a building.
+func Probed(ctx context.Context, probe func()) context.Context { return context.WithValue(ctx, probed{}, probe) }
 
 // At names the object that is worked on; it becomes the place of an error.
 func (k *Kit) At(place string) { k.place = place }
