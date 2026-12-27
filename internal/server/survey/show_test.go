@@ -161,7 +161,7 @@ func TestPicturesLeaveAWorkerFree(t *testing.T) {
 func TestFewPicturesTogether(t *testing.T) {
 	l := usual()
 	l.Timeout = time.Minute
-	count := started(t, &l, whole)
+	count := started(t, &l, "sleep 1; "+whole)
 	p := pool(l)
 	files := example(t, "detached-house")
 	var list []Question
@@ -198,4 +198,37 @@ func TestWorkEndsAndWaitingDoesNot(t *testing.T) {
 			t.Fatal("work does not end")
 		}
 	}
+}
+
+// Threat: an account that computes something holds the only turn of the pictures while its own picture waits.
+func TestAWaitingPictureHoldsUpNobody(t *testing.T) {
+	l := usual()
+	l.Timeout, l.Workers = time.Minute, 2
+	p := pool(l)
+	files := example(t, "detached-house")
+	release, err := p.enter(t.Context(), "ada") // something else of ada is computed
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := p.Ask(t.Context(), "ada", question("v1", files, ToolShow, `{}`, "en"))
+		done <- err
+	}()
+	inQueue(t, p, 1)
+	time.Sleep(200 * time.Millisecond) // until it waits for the turn of ada
+	if len(p.pictures) != 0 {
+		t.Error("a picture that cannot begin holds the turn of the pictures")
+	}
+	if _, err := p.Ask(t.Context(), "bob", question("v1", files, ToolShow, `{}`, "en")); err != nil {
+		t.Error(err)
+	}
+	if len(done) != 0 {
+		t.Error("two computations of one account at once")
+	}
+	release()
+	if err := <-done; err != nil {
+		t.Error(err)
+	}
+	ends(t, p)
 }

@@ -364,6 +364,24 @@ func (p *Pool) admit(ctx context.Context, account string) (own *turn, leave func
 	}, nil
 }
 
+// allOrNone takes the other places when the first one is taken, or gives it back and puts the one that is not free first,
+// to wait for that. A picture needs one place more than anything else, and whoever waited with some of them in hand would
+// hold up others: with its own turn the questions of the same account, with that of the pictures those of everybody.
+func allOrNone(places []chan struct{}) (taken int) {
+	for i := 1; i < len(places); i++ {
+		select {
+		case places[i] <- struct{}{}:
+		default:
+			for _, place := range places[:i] {
+				<-place
+			}
+			places[0], places[i] = places[i], places[0]
+			return 0
+		}
+	}
+	return len(places)
+}
+
 // forget removes the turn of an account that needs none any more. The caller holds the mutex.
 func (p *Pool) forget(account string, own *turn) {
 	if own.users > 0 || own.held > 0 {
@@ -399,7 +417,7 @@ func (p *Pool) wait(ctx context.Context, own *turn, c *call) (free func(), err e
 	if ctx.Value(newcomer{}) != nil {
 		places = []chan struct{}{own.slot, p.young, p.slots}
 	}
-	if c.isPicture() { // before the turn of the account, so that a picture that waits for others holds up nothing
+	if c.isPicture() {
 		places = slices.Insert(places, 0, p.pictures)
 	}
 	taken := 0
@@ -412,6 +430,9 @@ func (p *Pool) wait(ctx context.Context, own *turn, c *call) (free func(), err e
 		select {
 		case places[taken] <- struct{}{}:
 			taken++
+			if c.isPicture() {
+				taken = allOrNone(places)
+			}
 		case <-answered:
 			free()
 			return nil, nil
