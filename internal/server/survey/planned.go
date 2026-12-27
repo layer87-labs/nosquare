@@ -49,8 +49,17 @@ type RoofSide struct {
 // ToolSun answers with the shade on the planned solar panels alone, for the 3D view.
 const ToolSun = "sun"
 
+// shade is planning.Sun with its panics kept for the log.
+func (j *job) shade(ctx context.Context, b *building.Building, g *geometry.Geometry, lang string) (*planning.Sunshine, error) {
+	sun, err := planning.Sun(ctx, b, g, lang)
+	if err == nil {
+		j.caught(sun.Defects...)
+	}
+	return sun, err
+}
+
 func (j *job) sun(ctx context.Context, now *state) (*Result, error) {
-	sun, err := planning.Sun(ctx, now.b, now.result.Geometry, j.Input.Tool.Language)
+	sun, err := j.shade(ctx, now.b, now.result.Geometry, j.Input.Tool.Language)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +84,7 @@ func (j *job) roof(ctx context.Context, now *state) (*Result, error) {
 		}
 	}
 	var err error
-	if a.Sun, err = planning.Sun(ctx, now.b, g, j.Input.Tool.Language); err != nil {
+	if a.Sun, err = j.shade(ctx, now.b, g, j.Input.Tool.Language); err != nil {
 		return nil, err
 	}
 	a.Overview.Shade(g, a.Sun)
@@ -239,7 +248,7 @@ func (j *job) planned(ctx context.Context, now *state) (*Result, error) {
 	}
 	if len(a.Panels) > 0 {
 		var err error
-		if a.Sun, err = planning.Sun(ctx, now.b, now.result.Geometry, lang); err != nil {
+		if a.Sun, err = j.shade(ctx, now.b, now.result.Geometry, lang); err != nil {
 			return nil, err
 		}
 		a.Overview.Shade(now.result.Geometry, a.Sun)
@@ -532,7 +541,7 @@ func (j *job) panelsNow(ctx context.Context, after *state, steps []PlanStep, was
 		}
 		c.Fields = append(c.Fields, f)
 	}
-	sun, err := planning.Sun(ctx, after.b, after.result.Geometry, lang)
+	sun, err := j.shade(ctx, after.b, after.result.Geometry, lang)
 	if err != nil {
 		return nil, err
 	}

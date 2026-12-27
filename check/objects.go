@@ -48,7 +48,7 @@ func (c *checker) networks() {
 		})
 	}
 	for _, s := range c.g.Systems {
-		if lost := network.Unconnected(s); len(lost) > 0 {
+		if lost := network.Unconnected(s); len(lost) > 0 && !c.torn(s) {
 			c.measured("network_disconnected", float64(len(lost)), "", s.ID)
 		}
 		for _, x := range s.Segments {
@@ -57,7 +57,7 @@ func (c *checker) networks() {
 			if outside[from] || outside[to] {
 				continue
 			}
-			if x.Ground == nil && slices.ContainsFunc(x.Polyline, func(p geometry.Point3) bool { return !inBuilding(p) }) {
+			if x.Ground == nil && !c.g.Lacks(geometry.OutlinesStep) && slices.ContainsFunc(x.Polyline, func(p geometry.Point3) bool { return !inBuilding(p) }) {
 				c.add(newFinding("outside_building", []string{x.ID}))
 			}
 		}
@@ -189,4 +189,22 @@ func (c *checker) stepsTwice() {
 			c.add(newFinding("steps_twice", []string{a.ID, old.ID}, old.ID))
 		}
 	}
+}
+
+// torn reports whether parts of a system could not be computed. Then nobody knows what is connected, and that is no
+// contradiction in what was recorded.
+func (c *checker) torn(s *geometry.System) bool {
+	whole := c.b.System(s.ID)
+	if whole == nil || len(c.g.Broken) == 0 {
+		return false
+	}
+	points := c.g.Lacks(geometry.PlotStep)
+	gone := func(id string, there bool) bool {
+		return !there && (points || slices.ContainsFunc(c.g.Broken, func(x *geometry.Broken) bool { return x.ID == id }))
+	}
+	return slices.ContainsFunc(whole.Nodes, func(n *building.Node) bool {
+		return gone(n.ID, slices.ContainsFunc(s.Nodes, func(o *geometry.Node) bool { return o.ID == n.ID }))
+	}) || slices.ContainsFunc(whole.Segments, func(g *building.Segment) bool {
+		return gone(g.ID, slices.ContainsFunc(s.Segments, func(o *geometry.Segment) bool { return o.ID == g.ID }))
+	})
 }

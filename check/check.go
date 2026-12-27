@@ -74,6 +74,10 @@ type Finding struct {
 	Message  string   `json:"message"`
 	Place    *Place   `json:"-"` // where a planned line meets another one
 
+	// Defect is the panic that stopped a part of the check, for the log and for tests: what it was about can be content
+	// of the building.
+	Defect *fault.Panic `json:"-"`
+
 	text i18n.Text
 }
 
@@ -172,6 +176,7 @@ var rules = map[string]struct {
 	"terrain_too_detailed":       {Undetermined, "has too many points for a surface; the terrain is left out"},
 	"spaces_impossible":          {Undetermined, "has no parking spaces: a row needs an outline of four points and a whole number of spaces from 1 to 200"},
 	"steps_impossible":           {Undetermined, "has no steps: they need an outline of four points that begins with the lower edge, and a whole number from 1 to 100"},
+	"roof_side_without_area":     {Contradiction, "a side of this roof has no area seen from above, because its corners lie on one line. It is not shown: a corner is wrong, or one is missing"},
 	"area_impossible":            {Contradiction, "its outline crosses itself: a measurement or the order of the points is wrong"},
 	"boundary_impossible":        {Contradiction, "the boundary crosses itself: a measurement or the order of the points is wrong"},
 	"reference_not_convertible":  {Undetermined, "raw dimension cannot be converted: plaster thickness is unknown"},
@@ -240,8 +245,10 @@ type checker struct {
 	points map[string]pointAt // determined ones, on demand
 	levels map[string]int     // of what a line runs between, see levels
 	found  []Finding
-	lids   map[lidKey]*lid // on demand
-	work   int             // spent on comparing bodies, see maxWork
+	// defects counts the findings with one, see plane.MostDefects.
+	defects int
+	lids    map[lidKey]*lid // on demand
+	work    int             // spent on comparing bodies, see maxWork
 
 	floating *geometry.Floating // on demand
 	sheet    *survey.Catalogue  // on demand, for the numbers of corners
@@ -296,12 +303,16 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 
 // unfinished says that a part of the check stopped. What it found until then stands, and so does everything else.
 func (c *checker) unfinished(part string, err error) {
-	object, reason := c.b.Info.ID, err.Error()
+	object, reason := c.b.Info.ID, i18n.M("%s", err.Error())
 	if known := new(fault.Error); errors.As(err, &known) {
-		object, reason = cmp.Or(known.Place, object), known.Message
+		object, reason = cmp.Or(known.Place, object), known.Text()
 	}
 	f := newFinding("not_checked", []string{object}, i18n.M(part), reason)
 	f.ID += "-" + strings.ReplaceAll(part, " ", "-")
+	if defect := new(fault.Panic); errors.As(err, &defect) && c.defects < plane.MostDefects { // each holds a stack
+		f.Defect = defect
+		c.defects++
+	}
 	c.add(f)
 }
 
@@ -322,12 +333,12 @@ func (c *checker) measurements(ctx context.Context) {
 			continue
 		}
 		if x.Step != "" {
-			f := newFinding(x.Rule, []string{x.ID}, i18n.M(x.Step), x.Reason)
+			f := newFinding(x.Rule, []string{x.ID}, i18n.M(x.Step), x.Said())
 			f.ID += "-" + strings.ReplaceAll(x.Step, " ", "-")
 			c.add(f)
 			continue
 		}
-		c.add(newFinding(x.Rule, []string{x.ID}, x.Reason))
+		c.add(newFinding(x.Rule, []string{x.ID}, x.Said()))
 	}
 	rows := byID(c.b.Rows())
 	unitOf := func(id string) string {

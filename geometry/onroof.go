@@ -118,6 +118,9 @@ func (w *work) roofWindow(e *building.Element) *Element {
 		w.skip(e.ID, "undetermined", e.ID)
 		return nil
 	}
+	if s == nil && w.out.Lacks(RoofsStep) {
+		return nil
+	}
 	if s == nil {
 		w.skip(e.ID, "not_in_roof", e.ID)
 		return nil
@@ -372,7 +375,9 @@ func (w *work) solar() {
 			p := e.Panels
 			i := slices.IndexFunc(all, func(s slope) bool { return s.roof.ID == p.Roof && s.plane.ID == p.Plane })
 			if i < 0 {
-				w.skip(e.ID, "undetermined", e.ID, p.Roof)
+				if !w.out.Lacks(RoofsStep) { // that says why there is no roof
+					w.skip(e.ID, "undetermined", e.ID, p.Roof)
+				}
 				return
 			}
 			if n >= maxFields {

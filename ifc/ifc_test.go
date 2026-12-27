@@ -4,14 +4,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
 // testdata/check.py reads the files with a foreign program and compares sizes and relations; CI runs it.
@@ -36,7 +39,10 @@ func export(t *testing.T, g *geometry.Geometry, o Options) (string, Count) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return out.String(), count
+	if len(count.Lost) > 0 {
+		t.Errorf("lost: %+v", count.Lost)
+	}
+	return out.String(), count.Count
 }
 
 func TestTextsAreASCII(t *testing.T) {
@@ -218,6 +224,108 @@ func TestBrokenGeometryIsRefused(t *testing.T) {
 		change(g)
 		if _, err := Write(context.Background(), &bytes.Buffer{}, g, Options{}); err == nil {
 			t.Errorf("%s was written", name)
+		}
+	}
+}
+
+// A wall takes its windows and doors along when its shape is lost. Each of them is named, for every wall that has any.
+func TestALostWallNamesItsOpenings(t *testing.T) {
+	g := load(t, "detached-house")
+	in := map[string][]string{}
+	for _, o := range g.Openings {
+		if !existing(o.State) {
+			continue
+		}
+		walls := o.Walls
+		if len(walls) == 0 {
+			walls = []string{o.Wall}
+		}
+		for _, id := range walls {
+			in[id] = append(in[id], o.ID)
+		}
+	}
+	middle := func(ring []geometry.Point3) (m geometry.Point3) { // of its last side
+		for i := range m {
+			m[i] = (ring[len(ring)-1][i] + ring[0][i]) / 2
+		}
+		return m
+	}
+	for _, x := range g.Walls { // a body whose top is uneven has to be cut into triangles, and only that can fail
+		if s := &x.Solids[0]; len(in[x.ID]) > 0 {
+			s.Bottom = append(slices.Clone(s.Bottom), middle(s.Bottom))
+			s.Top = append(slices.Clone(s.Top), middle(s.Top))
+			s.Top[len(s.Top)-1][2] += 40
+		}
+	}
+	places := 0
+	whole, err := Write(plane.Probed(t.Context(), func() { places++ }), io.Discard, g, Options{})
+	if err != nil || len(whole.Lost) > 0 {
+		t.Fatal(err, whole.Lost)
+	}
+	reached := map[string]bool{}
+	for chosen := range places {
+		n := 0
+		var out bytes.Buffer
+		w, err := Write(plane.Probed(t.Context(), func() {
+			if n++; n == chosen+1 {
+				panic("a defect")
+			}
+		}), &out, g, Options{})
+		if err != nil || len(w.Lost) == 0 {
+			t.Fatalf("operation %d: %v, %v", chosen, err, w.Lost)
+		}
+		wall := w.Lost[0].ID
+		if len(in[wall]) == 0 {
+			continue
+		}
+		reached[wall] = true
+		var with []string
+		for _, x := range w.Lost[1:] {
+			if x.With != wall || !strings.Contains(out.String(), "'"+x.ID+"',$,IFCTEXT('It is in "+wall) {
+				t.Errorf("%s: %+v", wall, x)
+			}
+			with = append(with, x.ID)
+		}
+		if slices.Sort(with); !slices.Equal(with, slices.Sorted(slices.Values(in[wall]))) {
+			t.Errorf("without %s, %v are named and %v are missing", wall, with, in[wall])
+		}
+		if missing := whole.Windows + whole.Doors - w.Windows - w.Doors; missing > len(with) {
+			t.Errorf("without %s, %d windows and doors are missing and %d named", wall, missing, len(with))
+		}
+	}
+	if len(reached) != len(in) {
+		t.Errorf("%d of %d walls with openings were lost once", len(reached), len(in))
+	}
+}
+
+// Every operation fails once. The file is there, and says which shape is missing.
+func TestOneShapeThatFailsLeavesTheRestOfTheFile(t *testing.T) {
+	g := load(t, "detached-house")
+	whole, all := export(t, g, Options{})
+	places := 0
+	if _, err := Write(plane.Probed(t.Context(), func() { places++ }), io.Discard, g, Options{}); err != nil || places == 0 {
+		t.Fatal(err, places)
+	}
+	for chosen := 0; chosen < places; chosen += 1 + places/60 {
+		n := 0
+		var out bytes.Buffer
+		w, err := Write(plane.Probed(t.Context(), func() {
+			if n++; n == chosen+1 {
+				panic("a defect")
+			}
+		}), &out, g, Options{Language: "de"})
+		if err != nil {
+			t.Fatalf("operation %d: %v", chosen, err)
+		}
+		if len(w.Lost) != 1 || len(w.Defects) != 1 || w.Lost[0].Reason != "das ist ein Fehler im Programm, bitte melde ihn" {
+			t.Fatalf("operation %d: %+v, %d defects", chosen, w.Lost, len(w.Defects))
+		}
+		if w.Spaces != all.Spaces {
+			t.Errorf("operation %d: %d rooms instead of %d", chosen, w.Spaces, all.Spaces)
+		}
+		file := out.String()
+		if !strings.Contains(file, "Nosquare_Missing") || !strings.Contains(file, "'"+w.Lost[0].ID+"'") || strings.Contains(whole, "Nosquare_Missing") {
+			t.Errorf("operation %d: the file does not name %s", chosen, w.Lost[0].ID)
 		}
 	}
 }
