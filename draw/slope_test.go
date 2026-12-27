@@ -298,7 +298,7 @@ func TestEverythingPlannedOutsideIsOnTheSitePlan(t *testing.T) {
 		for _, view := range []struct {
 			kind, name string
 			ids        []string
-		}{{"site", "site", ids}, {"elevation", "elevation-1", ids[:5]}} { // the bank is level
+		}{{"site", "site", ids}, {"elevation", "elevation-1", ids[:5]}, {"plan", "plan-ground", ids}, {"outdoor", "outdoor-power", ids}, {"systems", "services-power-ground", ids}} { // the bank is level
 			s := named(t, sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{view.kind}, Show: "plot", Planned: planned}), view.name)
 			dashed := map[string]bool{}
 			for _, x := range s.Drawing.Items {
@@ -317,7 +317,7 @@ func TestEverythingPlannedOutsideIsOnTheSitePlan(t *testing.T) {
 					t.Errorf("%s: %s is not drawn as planned", view.kind, id)
 				}
 			}
-			if view.kind == "site" && !strings.Contains(onPaper(s), "not there yet: New tree, New fence, New hedge, New kerb, New gate, New bank.") {
+			if view.kind != "elevation" && !strings.Contains(onPaper(s), "not there yet: New tree, New fence, New hedge, New kerb, New gate, New bank.") {
 				t.Error("the list does not name them all:", onPaper(s))
 			}
 		}

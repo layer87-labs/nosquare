@@ -328,6 +328,7 @@ func (m *Model) outdoorDrawing(kind string, scale float64) *drawing {
 		storeys: m.storeyIDs(), north: true, blocks: append([]*Canvas{v.legend()}, rows...),
 		notes: []string{word["depth_note"], word["dig_note"]},
 	}
+	d.notes = append(d.notes, m.plannedNote(m.plannedOutside(), 20)...)
 	if v.unknown {
 		d.notes = append(d.notes, word["depth_unknown_note"])
 	}
