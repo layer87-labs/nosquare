@@ -34,10 +34,10 @@ import (
 	"github.com/layer87-labs/nosquare/internal/server/web"
 )
 
-// instance is a whole server on a real database; only the mail relay is replaced.
 // panicked is what a pool writes into the log when a computation has caught a panic.
 const panicked = "panic in a computation"
 
+// instance is a whole server on a real database; only the mail relay is replaced.
 type instance struct {
 	*testdb.DB
 	t    testing.TB
