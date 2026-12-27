@@ -187,6 +187,8 @@ var rules = map[string]struct {
 	"line_uphill":                {Anomaly, "rises by %s mm from %s to %s, in the direction it was recorded in"},
 	"line_near_tree":             {Anomaly, "passes the tree at %s mm; the model of the plot asks for %s mm"},
 	"line_under_planned":         {Anomaly, "something is planned where this line lies: look before digging"},
+	"build_up_unknown":           {Recheck, "names the layers %s, which the building does not have, so nothing follows from them. There are: %s"},
+	"property_unknown":           {Recheck, "has the property %s, which the program does not know, so nothing follows from it. Known ones: %s"},
 	"line_bared":                 {Anomaly, "will lie %s mm above the surface that is planned there"},
 	"planned_crosses_line":       {Anomaly, "the planned line touches or crosses a line that is there: look before drilling or digging"},
 	"planned_near_line":          {Anomaly, "the planned line comes within %s mm of a line that is there"},
@@ -271,7 +273,7 @@ func Run(ctx context.Context, b *building.Building, r *geometry.Result, stored s
 		{"measurements", func() { c.measurements(ctx) }}, {"walls", c.walls}, {"rooms", c.eachRoom}, {"openings", c.openings},
 		{"networks", c.networks}, {"fixtures", c.fixtures}, {"numbers of things", c.counts}, {"objects", c.freeObjects}, {"dimensions of drawings", c.drawings},
 		{"slabs", c.slabs}, {"ground", c.ground}, {"boards", c.boards}, {"planned lines", c.planned}, {"members", c.members},
-		{"solar panels", c.onRoofs}, {"layers of roofs", c.roofLayers}, {"typical values", c.typicalValues},
+		{"solar panels", c.onRoofs}, {"layers of roofs", c.roofLayers}, {"typical values", c.typicalValues}, {"names", c.unknown},
 	} {
 		c.At("")
 		if err := c.Try(part.do); err != nil {
