@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/server/i18n"
 	"github.com/layer87-labs/nosquare/internal/server/store"
 	"github.com/layer87-labs/nosquare/internal/server/survey"
@@ -111,6 +112,14 @@ var coveringFills = map[string]string{"clay tiles": "#a9563d", "concrete roof ti
 // colorFills are the colours that the choices show; the 3D view has its own shades of them.
 var colorFills = map[string]string{"red": "#a94f3a", "brown": "#6f4b3a", "anthracite": "#45494f", "grey": "#8b9096", "green": "#5f7557", "white": "#f4f4f2"}
 
+var (
+	trimTexts = map[string]string{building.TrimWood: "roof.trim_wood", building.TrimMetal: "roof.trim_metal", building.TrimPlaster: "roof.trim_plaster", "open": "roof.trim_open"}
+	// colorTexts are the names of building.Colors.
+	colorTexts = map[string]string{"red": "roof.color_red", "brown": "roof.color_brown", "anthracite": "roof.color_anthracite", "grey": "roof.color_grey", "green": "roof.color_green", "white": "roof.color_white"}
+	edgeTexts  = map[string]string{"eaves": "roof.edge_eaves", "verge": "roof.edge_verge"}
+	boxTexts   = map[string]string{geometry.BoxNoRoom: "roof.box_room", geometry.BoxOpening: "roof.box_opening"}
+)
+
 func (d *roofData) looks(page *survey.RoofPage, language string) {
 	t := func(key string, pairs ...string) string { return i18n.T(language, key, pairs...) }
 	v := View{Language: language}
@@ -135,7 +144,7 @@ func (d *roofData) looks(page *survey.RoofPage, language string) {
 
 		now := kindOfTrim(r.Trim)
 		for _, k := range trimKinds {
-			choice := lookChoice{solarSide{trimValue(k.trim), t("roof.trim_" + k.name), k.name == now}, k.fill, k.lines}
+			choice := lookChoice{solarSide{trimValue(k.trim), t(trimTexts[k.name]), k.name == now}, k.fill, k.lines}
 			if choice.Chosen {
 				choice.Value = trimValue(building.Trim{Front: r.Trim.Front, Below: k.trim.Below})
 			}
@@ -150,7 +159,7 @@ func (d *roofData) looks(page *survey.RoofPage, language string) {
 		one.Colors.Choices = []lookChoice{{solarSide: solarSide{"", t("roof.color_material"), r.Color == ""}}}
 		for _, x := range building.Colors {
 			if x != "white" || r.Color == x {
-				one.Colors.Choices = append(one.Colors.Choices, lookChoice{solarSide{x, t("roof.color_" + x), r.Color == x}, colorFills[x], ""})
+				one.Colors.Choices = append(one.Colors.Choices, lookChoice{solarSide{x, t(colorTexts[x]), r.Color == x}, colorFills[x], ""})
 			}
 		}
 		if strings.HasPrefix(r.Color, "#") {
@@ -168,11 +177,11 @@ func (d *roofData) looks(page *survey.RoofPage, language string) {
 		one.Below = list(r.Trim.Below, "roof.look_unknown", building.BelowSlope, building.BelowLevel)
 		one.Materials = []solarSide{{"", t("roof.material_same"), r.Trim.Material == ""}}
 		for _, x := range []string{building.TrimWood, building.TrimMetal, building.TrimPlaster} {
-			one.Materials = append(one.Materials, solarSide{x, t("roof.trim_" + x), r.Trim.Material == x})
+			one.Materials = append(one.Materials, solarSide{x, t(trimTexts[x]), r.Trim.Material == x})
 		}
 		one.TrimColors = []solarSide{{"", t("roof.color_material"), r.Trim.Color == ""}}
 		for _, x := range building.Colors {
-			one.TrimColors = append(one.TrimColors, solarSide{x, t("roof.color_" + x), r.Trim.Color == x})
+			one.TrimColors = append(one.TrimColors, solarSide{x, t(colorTexts[x]), r.Trim.Color == x})
 		}
 		if strings.HasPrefix(r.Trim.Color, "#") {
 			one.OwnTrim = r.Trim.Color
@@ -180,13 +189,13 @@ func (d *roofData) looks(page *survey.RoofPage, language string) {
 		}
 		one.Unfold = r.Trim.Below == building.BelowSlope || r.Trim.Below == building.BelowLevel || r.Trim.Material != "" || r.Trim.Color != "" || one.Own != ""
 		for _, e := range r.Edges {
-			x := lookEdge{Value: e.Edge[0] + " " + e.Edge[1], Name: t("roof.edge_"+e.Kind) + " · " + t("roofwindow.side", "n", fmt.Sprint(e.Side))}
+			x := lookEdge{Value: e.Edge[0] + " " + e.Edge[1], Name: t(edgeTexts[e.Kind]) + " · " + t("roofwindow.side", "n", fmt.Sprint(e.Side))}
 			if e.Name != "" {
 				x.Name += ", " + e.Name
 			}
 			x.Name += " · " + v.Area(e.Length/1000, 1) + "\u00a0m"
 			if e.Instead != "" {
-				x.Hint = t("roof.box_" + e.Instead)
+				x.Hint = t(boxTexts[e.Instead])
 			}
 			x.Choices = []solarSide{{"", t("roof.cut_like"), e.Own == nil}}
 			own := building.Trim{}
@@ -195,7 +204,7 @@ func (d *roofData) looks(page *survey.RoofPage, language string) {
 			}
 			found := e.Own == nil
 			for _, k := range trimKinds {
-				choice := solarSide{trimValue(k.trim), t("roof.trim_" + k.name), e.Own != nil && k.name == kindOfTrim(own)}
+				choice := solarSide{trimValue(k.trim), t(trimTexts[k.name]), e.Own != nil && k.name == kindOfTrim(own)}
 				if choice.Chosen {
 					choice.Value, found = trimValue(own), true
 				}
