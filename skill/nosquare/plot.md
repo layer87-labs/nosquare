@@ -26,7 +26,8 @@ The garden is measured from the house and never changes it. Model: `model/plot.y
 - MCP: `read_model part=overview id=plot` lists the things and all points with place, uncertainty and source. `part=object`
   gives a surface, bank, wall or steps with area, slope and heights. `unknown` says why something is missing: pass that on
   and do not work it out yourself.
-- Say which area you mean: `area_m2` is without the house and what lies on top, `outline_m2` is the whole outline.
+- Say which area you mean: `area_m2` is without the house and what lies on top, `outline_m2` is the whole outline. What is only
+  planned on a surface takes nothing off it.
 - Of a bank or a wall with a foot, name the height at both `ends` when they differ. `height_mm` is the one halfway along.
 - `place_sigma_mm` is computed from all values. It is not the `sigma` somebody entered.
   With `place_not_determined` the place is not certain, however small the number is. With `two_places_possible` ask for one more distance; an estimate does not decide it.
@@ -63,6 +64,37 @@ The garden is measured from the house and never changes it. Model: `model/plot.y
 
 In the files: `foot` beside `line`, `grade: {from, to, fall, height, since}` on an area, `props: {site.steps: 8}`. Never say
 that a wall or bank holds, how steep something may be or where water runs. That needs a professional.
+
+## A new driveway, path or terrace over MCP
+
+What is there stays as it is; the new one is planned over it. Everything goes into one `edit_model` call with
+`observations`, and its preview already has heights and amounts under `new_surfaces`.
+
+1. Ask how wide it is to be, where it starts and ends, where a car turns, what it is made of, and which way it is to fall by how
+   much. Read what is there: `read_model part=overview id=plot`, then `part=object` for each surface, line and shaft nearby.
+2. Points: `add` kind `point` in `plot` for every corner, each with an observation `coordinate` (with `sigma`, and `source: statement`, or
+   `assumption` when you worked it out from a width). A curve is a row of points. The program knows no width and no radius:
+   compute the corners on both sides yourself, and say so. Use points that are there where the new surface ends at them.
+3. The surface: `add` kind `element` in `plot`, `type: site:driveway`, `state: planned`, `outline`, `props:
+   {site.surface: "grass pavers"}`, and `grade: {from, to, fall, height}`. `height` is that of the new surface at `from`, above the
+   floor from which heights count, so mostly negative. There is one fall in one direction: for one along and one across, give
+   `from` and `to` two points of their own that lie in the direction the water is to take. Then no corner turns the fall when it
+   moves.
+4. Its thickness, everything that is laid together: `{"kind": "dimension", "target": "e-drive-new", "param": "thickness",
+   "value": 450, "sigma": 20, "source": "statement"}`. Only a number the person names. Without it there is no volume of the layers.
+5. A garage or carport: `add` with `type: site:outbuilding`, `state: planned` and an outline. An edging: `type: site:kerb` with
+   a `line` gives its length.
+6. A drain, its pipe and a wallbox come after it with `change_plan`; a planned pipe has its depth below the new surface. A car
+   to try the space is an element with `object: car`, `at` and `towards`; no turning circle is computed.
+7. Read it back: `part=object` with the id of the new surface. `new_surface.corners` say how far it lies above or below the
+   ground: name the step at the road and at the garage. `sides` have the fall along each edge, `dig_m3` and `fill_m3` the earth.
+   `in_the_way` lists surfaces, trees, walls, lines and shafts inside the outline, with their depth below the new surface or
+   why it is not known. Pass on what is unknown and which point has to be measured. An old surface keeps its area of today.
+8. Show it: `show_building` with `from: above`, and `drawing_link` with the site plan and what is planned.
+9. Change it: `set` the point, the `grade` or the outline. Back: `restore_version` with the version from before.
+
+Never say which layers are right, whether the ground carries a car, or that water runs off. Permits, the road authority and
+the owner of a line are for the person to ask.
 
 ## Lines in the ground
 

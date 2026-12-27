@@ -2,6 +2,20 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+### Features
+
+- AI clients: a new driveway, path or terrace can be planned to the end. The answer says how high each corner of the new surface lies above or below the ground, how each side falls, and how much earth goes and comes in m³; with the thickness of what is laid also down to its bottom, and the m³ of the layers. The preview shows it before anything is stored. What nobody has measured or entered is named and not made up. (#258)
+- AI clients: what is in the way of something planned outside: surfaces with their m², trees, walls, trenches, shafts and lines, how deep a line will lie below the new surface or which point has to be measured for it, and how much lies outside the boundary. (#258)
+- Site plan with what is planned: the new surface lies visibly over the old one, with its area, and stands in the table of areas, marked as planned. Planned garages and sheds are drawn too. (#258)
+- AI clients: a picture from above reaches as far as what is planned outside. The guide has a recipe for a new driveway. (#258)
+
+### Fixes
+
+- An old driveway or lawn no longer has 0 m² as soon as something new is planned over it. The site plan, the list of quantities, `nosquare plot list`, the answers to AI clients and pictures without the plan show it as it is today. `geometry.json` stays as it was. (#258)
+- Pictures for AI clients no longer say that a place was not measured when a surface is only covered by something else. (#258)
+
 ## 0.15.0 — 2026-12-27
 
 ### Features

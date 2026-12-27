@@ -1,0 +1,122 @@
+package web_test
+
+import (
+	"encoding/json"
+	"math"
+	"strings"
+	"testing"
+)
+
+// Planning a driveway from the first point to going back takes nothing but the tools of an AI client. The house and its
+// sloping plot are invented.
+func TestAnAIPlansADriveway(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	made := ada.api("POST", "/buildings?name=House+on+a+slope", archive(t, "terraced-house", slope(t)), "Content-Type", "application/zip")
+	house := field(t, made, "building")
+	ai := ada.connect(true, house)
+	head := at(ai.must("building_status", map[string]any{"building_id": house}), "head_version.id")
+	first := head
+	store := func(tool string, args map[string]any) (preview map[string]any) {
+		t.Helper()
+		args["building_id"], args["base_version"] = house, head
+		preview = ai.must(tool, args)
+		done := preview
+		if preview["confirm"] != nil {
+			args["confirm"] = preview["confirm"]
+			done = ai.must(tool, args)
+		}
+		head = at(done, "head_version.id")
+		return preview
+	}
+	object := func(id string) map[string]any {
+		t.Helper()
+		found, _ := at(ai.must("read_model", map[string]any{"building_id": house, "part": "object", "id": id}), "result.plot").(map[string]any)
+		if found == nil {
+			t.Fatalf("nothing about %s", id)
+		}
+		return found
+	}
+	near := func(what string, got any, want, by float64) {
+		t.Helper()
+		if n, ok := got.(float64); !ok || math.Abs(n-want) > by {
+			t.Errorf("%s: %v, not %v", what, got, want)
+		}
+	}
+
+	var steps, rows []any
+	for id, p := range map[string][2]float64{"n1": {5200, -7000}, "n2": {9200, -7000}, "n5": {5700, -1500}, "n6": {2700, -1500}, "n7": {2700, -5000}, "n8": {5100, -5000}} {
+		steps = append(steps, map[string]any{"op": "add", "kind": "point", "in": "plot", "values": map[string]any{"id": "p-" + id, "kind": "site", "label": strings.ToUpper(id)}})
+		rows = append(rows, map[string]any{"kind": "coordinate", "at": "p-" + id, "value": []float64{p[0], p[1]}, "sigma": 20, "source": "statement"})
+	}
+	steps = append(steps, map[string]any{"op": "add", "kind": "element", "in": "plot", "values": map[string]any{
+		"id": "e-new", "type": "site:driveway", "name": "New driveway", "state": "planned", "props": map[string]any{"site.surface": "grass pavers"},
+		"outline": []string{"p-n1", "p-n2", "p-e3", "p-e4", "p-n5", "p-n6", "p-n7", "p-n8"},
+		"grade":   map[string]any{"from": "p-e4", "to": "p-e1", "fall": 3.5, "height": -150},
+	}})
+	preview := store("edit_model", map[string]any{"operations": steps, "observations": rows})
+	surfaces, _ := at(preview, "result.new_surfaces").([]any)
+	if len(surfaces) != 1 || at(surfaces[0], "new_surface.to_the_surface.fill_m3") == nil {
+		t.Errorf("the preview has no heights and amounts: %v", surfaces)
+	}
+
+	if moved := written(at(preview, "result.difference.changed")); strings.Contains(moved, `"e-drive"`) {
+		t.Errorf("a plan changes nothing about the old driveway: %s", moved)
+	}
+
+	planned := object("e-new")
+	near("new area", at(planned, "area_m2.value"), 46.775, 0.02)
+	near("old area", at(object("e-drive"), "area_m2.value"), 33.6, 0.1)
+	corners, _ := at(planned, "new_surface.corners").([]any)
+	for _, c := range corners {
+		if at(c, "at") == "p-e4" { // -150 above ground that was measured at -180
+			near("step at the garage", at(c, "above_ground_mm"), 30, 2)
+		}
+	}
+	if at(planned, "unknown.layers_m3") == nil || at(planned, "new_surface.layers_m3") != nil {
+		t.Error("nobody has said how thick the layers are")
+	}
+	way := map[string]bool{}
+	list, _ := planned["in_the_way"].([]any)
+	for _, x := range list {
+		way[at(x, "id").(string)] = true
+	}
+	for _, id := range []string{"e-drive", "e-trench", "g-drain", "g-cable", "n-shaft"} {
+		if !way[id] {
+			t.Errorf("%s is in the way: %v", id, way)
+		}
+	}
+
+	store("add_observations", map[string]any{"observations": []any{
+		map[string]any{"kind": "dimension", "target": "e-new", "param": "thickness", "value": 450, "sigma": 20, "source": "statement"},
+		map[string]any{"kind": "level_transfer", "from": "p-d2", "to": "s-ground", "value": 410, "sigma": 10, "source": "survey"},
+	}})
+	planned = object("e-new")
+	near("layers", at(planned, "new_surface.layers_m3"), 21, 0.1)
+	dig, _ := at(planned, "new_surface.to_the_bottom.dig_m3").(float64)
+	if dig < 10 || dig > 20 {
+		t.Errorf("%v m³ to dig", dig)
+	}
+	if raw, _ := json.Marshal(planned["in_the_way"]); !strings.Contains(string(raw), "below_new_surface_mm") {
+		t.Errorf("the ground above the pipe is known now: %s", raw)
+	}
+
+	before := head
+	store("edit_model", map[string]any{"operations": []any{map[string]any{"op": "set", "kind": "element", "id": "e-new", "values": map[string]any{"grade": map[string]any{"height": -250}}}}})
+	lower, _ := at(object("e-new"), "new_surface.to_the_bottom.dig_m3").(float64)
+	near("10 cm deeper", lower-dig, 4.68, 0.2)
+	store("restore_version", map[string]any{"version": before})
+	near("as before", at(object("e-new"), "new_surface.to_the_bottom.dig_m3"), dig, 0)
+	if first == head {
+		t.Error("nothing was stored")
+	}
+	if seen := ai.must("show_building", map[string]any{"building_id": house, "from": "above"}); !strings.Contains(written(at(seen, "result.planned")), "e-new") {
+		t.Error("the picture does not have it")
+	}
+}
+
+func written(value any) string {
+	raw, _ := json.Marshal(value)
+	return string(raw)
+}

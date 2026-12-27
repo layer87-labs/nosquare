@@ -80,7 +80,7 @@ func (j *job) planSteps(ctx context.Context, now *state, steps []PlanStep) (map[
 			}
 			if stale && needsGeometry(s.Request) {
 				// the next one takes the place of this one in memory
-				now.letGo()
+				now.letGo(ctx)
 				g = nil
 				runtime.GC()
 				began := time.Now()

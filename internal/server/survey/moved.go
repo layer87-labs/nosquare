@@ -2,6 +2,7 @@ package survey
 
 import (
 	"cmp"
+	"context"
 	"math"
 	"slices"
 
@@ -55,7 +56,7 @@ type form struct {
 	sill, floor                     *float64
 }
 
-func formsOf(g *geometry.Geometry) map[string]form {
+func formsOf(ctx context.Context, g *geometry.Geometry) map[string]form {
 	name := func(n building.Named) string {
 		if n.Name != nil {
 			return *n.Name
@@ -120,7 +121,7 @@ func formsOf(g *geometry.Geometry) map[string]form {
 		}
 		forms[s.ID] = f
 		for _, a := range s.Areas {
-			forms[a.ID] = form{Named: Named{"element", a.ID, name(a.Named)}, points: a.Points, area: a.Area.Value}
+			forms[a.ID] = form{Named: Named{"element", a.ID, name(a.Named)}, points: a.Points, area: g.AreaToday(ctx, a)}
 		}
 		for _, x := range s.Banks {
 			forms[x.ID] = form{Named: Named{"element", x.ID, name(x.Named)}, points: x.Points, step: true, fall: heightOf(x)}

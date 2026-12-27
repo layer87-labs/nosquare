@@ -514,6 +514,8 @@ type Change struct {
 	Panels       *PanelsChange     `json:"panels,omitempty"`
 	Heat         *HeatChange       `json:"heat,omitempty"`
 	Twice        []heat.Twice      `json:"counts_twice,omitempty"` // measures of the heat loss that may be what is built now
+	Surfaces     []NewSurface      `json:"new_surfaces,omitempty"` // planned ones that are new or lie differently
+	SurfacesAre  string            `json:"new_surfaces_are,omitempty"`
 	Difference   Difference        `json:"difference"`
 	Findings     FindingsChanged   `json:"findings"`
 	Before       Summary           `json:"before"`
@@ -560,18 +562,18 @@ func (j *job) changed(ctx context.Context, now *state, files map[string][]byte, 
 
 // letGo gives up the geometry of a state before a new one is made, because both together would need almost twice the
 // memory; what a comparison needs of it stays. Nothing may look at s.result after.
-func (s *state) letGo() {
+func (s *state) letGo(ctx context.Context) {
 	if s.result != nil {
 		s.heights = heightsOf(s.result.Geometry)
 		s.insulated = heat.Insulated(s.b, s.result.Geometry)
-		s.summary, s.forms, s.result = new(summaryOf(s.b, s.result)), formsOf(s.result.Geometry), nil
+		s.summary, s.forms, s.result = new(summaryOf(s.b, s.result)), formsOf(ctx, s.result.Geometry), nil
 	}
 }
 
 // replace computes the new state in place of the present one, which it lets go.
 func (j *job) replace(ctx context.Context, now *state, files map[string][]byte) (*state, error) {
 	j.before = now.b
-	now.letGo()
+	now.letGo(ctx)
 	runtime.GC() // so that the new geometry takes the place of the old one, not memory of its own
 	return j.open(ctx, files)
 }
@@ -594,9 +596,12 @@ func (j *job) changedTo(ctx context.Context, now, after *state, c Change) (*Resu
 	c.Values, c.MoreValues = shown(c.Values)
 	if now.result != after.result { // what is written about heat or a board moves nothing
 		if now.forms == nil {
-			now.forms = formsOf(now.result.Geometry)
+			now.forms = formsOf(ctx, now.result.Geometry)
 		}
-		c.Difference.tellMoves(now.forms, formsOf(after.result.Geometry))
+		c.Difference.tellMoves(now.forms, formsOf(ctx, after.result.Geometry))
+		if c.Surfaces = newSurfaces(ctx, c, after); c.Surfaces != nil {
+			c.SurfacesAre = newSurfaceIs
+		}
 	}
 	c.Findings = compareFindings(after.b, now.found, after.found)
 	if c.After = summaryOf(after.b, after.result); now.summary != nil {
