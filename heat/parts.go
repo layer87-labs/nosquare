@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/internal/plane"
@@ -136,12 +137,13 @@ func Skin(ctx context.Context, b *building.Building, g *geometry.Geometry, lang 
 type Surface struct {
 	faces []face
 	gaps  []Gap
+	// Defects are the panics that cost a room, for the log.
+	Defects []*fault.Panic
 }
 
 // Cut finds the surface of all rooms.
 func Cut(ctx context.Context, b *building.Building, g *geometry.Geometry) (*Surface, error) {
-	all, gaps, err := faces(ctx, b, g)
-	return &Surface{all, gaps}, err
+	return faces(ctx, b, g)
 }
 
 // Rooms is what can be said without the surface: which rooms are heated.
@@ -300,6 +302,9 @@ func (e *Envelope) nameGaps(g *geometry.Geometry, lang string) {
 	for _, r := range g.Rooms {
 		names[r.ID] = named(r.Named, r.ID, lang)
 	}
+	for _, x := range g.Elements {
+		names[x.ID] = named(x.Named, x.ID, lang)
+	}
 	for i := range e.Gaps {
 		x := &e.Gaps[i]
 		switch x.Name = cmp.Or(names[x.Object], x.Object); x.Why {
@@ -309,6 +314,10 @@ func (e *Envelope) nameGaps(g *geometry.Geometry, lang string) {
 			x.Text = i18n.T(lang, "%s: no room with a known height is recorded there, so it is not in the areas.", x.Name)
 		case "floor":
 			x.Text = i18n.T(lang, "%s: the floor lies higher or lower than the others of its storey. The areas do not show that.", x.Name)
+		case "lost":
+			x.Text = i18n.T(lang, "%s: could not be computed, so it is not in the areas. What lies beside it can count for too much or too little.", x.Name)
+		case "lost_window":
+			x.Text = i18n.T(lang, "%s: could not be computed, so its area counts as roof.", x.Name)
 		default:
 			x.Text = i18n.T(lang, "%s: the shape is not known, so it is not in the areas.", x.Name)
 		}

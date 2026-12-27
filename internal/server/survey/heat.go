@@ -176,7 +176,7 @@ func (j *job) heat(ctx context.Context, now *state) (*Result, error) {
 	var surface *heat.Surface
 	if warm := slices.ContainsFunc(e.Rooms, func(r heat.Room) bool { return r.Heated != nil && *r.Heated }); len(args.Try) > 0 || warm && !(page && args.Step == "rooms") {
 		var err error
-		if surface, err = cutSurface(ctx, now); err != nil {
+		if surface, err = j.cutSurface(ctx, now); err != nil {
 			return nil, err
 		}
 		e = surface.Skin(now.b, now.result.Geometry, lang)
@@ -243,9 +243,13 @@ func (j *job) heat(ctx context.Context, now *state) (*Result, error) {
 
 // cutSurface cuts the surface of a building and collects what is left over more often than usual: a large house comes close to the
 // memory that a computation may take.
-func cutSurface(ctx context.Context, now *state) (*heat.Surface, error) {
+func (j *job) cutSurface(ctx context.Context, now *state) (*heat.Surface, error) {
 	defer debug.SetGCPercent(debug.SetGCPercent(30))
-	return heat.Cut(ctx, now.b, now.result.Geometry)
+	surface, err := heat.Cut(ctx, now.b, now.result.Geometry)
+	if err == nil {
+		j.caught(surface.Defects...)
+	}
+	return surface, err
 }
 
 // parts turns ids of groups into those of their objects, and refuses what the house does not have.
@@ -316,7 +320,7 @@ func (j *job) writeHeat(ctx context.Context, now *state) (*Result, error) {
 	before := heat.Rooms(now.b, now.result.Geometry, t.Language)
 	if len(args.Beyond)+len(args.Values)+len(args.Materials)+len(args.Measures)+len(args.Drop) > 0 {
 		var err error
-		if surface, err = cutSurface(ctx, now); err != nil {
+		if surface, err = j.cutSurface(ctx, now); err != nil {
 			return nil, err
 		}
 		before = surface.Skin(now.b, now.result.Geometry, t.Language)
@@ -422,7 +426,7 @@ func (j *job) countsTwice(ctx context.Context, c *Change, now, after *state) err
 	}) {
 		return nil // the surface takes most of the time, and most changes have nothing to do with it
 	}
-	surface, err := cutSurface(ctx, after)
+	surface, err := j.cutSurface(ctx, after)
 	if err != nil {
 		return err
 	}

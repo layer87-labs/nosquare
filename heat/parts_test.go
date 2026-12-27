@@ -12,6 +12,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
+	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
 func near(t *testing.T, what string, got, want, tolerance float64) {
@@ -65,9 +66,9 @@ func TestSurfaceIsClosed(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			b, r := testdata(t, name).Derive()
-			pieces, gaps, err := faces(context.Background(), b, r.Geometry)
-			if err != nil || len(gaps) > 0 {
-				t.Fatal(err, gaps)
+			cut, err := faces(context.Background(), b, r.Geometry)
+			if err != nil || len(cut.gaps) > 0 {
+				t.Fatal(err, cut)
 			}
 			pitch := map[string]float64{}
 			for _, x := range r.Geometry.Roofs {
@@ -81,7 +82,7 @@ func TestSurfaceIsClosed(t *testing.T) {
 				}
 			}
 			var east, north, up, sum float64
-			for _, f := range pieces {
+			for _, f := range cut.faces {
 				if f.paired {
 					continue
 				}
@@ -273,5 +274,46 @@ func TestHeatIsWrittenAndReadAgain(t *testing.T) {
 	}
 	if h.Text("model/heat.yaml") != first {
 		t.Error("after a refusal the file is another one")
+	}
+}
+
+// Every operation fails once, as a defect and as a shape that cannot be computed. The estimate goes on, and names what is not
+// in it.
+func TestOneFailureLeavesTheRestOfTheHouse(t *testing.T) {
+	for _, name := range []string{"small-cellar", "smaller-attic", "parts-and-terrace"} {
+		b, r := testdata(t, name).Derive()
+		b.Heat = all(r.Geometry, always)
+		whole := skin(t, b, r.Geometry)
+		places := 0
+		if _, err := Cut(plane.Probed(t.Context(), func() { places++ }), b, r.Geometry); err != nil || places == 0 {
+			t.Fatal(err, places)
+		}
+		step := 1
+		if testing.Short() {
+			step = 7
+		}
+		for chosen := 0; chosen < places; chosen += step {
+			n := 0
+			cut, err := Cut(plane.Probed(t.Context(), func() {
+				if n++; n == chosen+1 {
+					panic("a defect")
+				}
+			}), b, r.Geometry)
+			if err != nil {
+				t.Fatalf("%s, operation %d: %v", name, chosen, err)
+			}
+			e := cut.Skin(b, r.Geometry, "en")
+			if len(cut.Defects) != 1 || !slices.ContainsFunc(e.Gaps, func(x Gap) bool {
+				return x.Why == "lost" && x.Name != "" && strings.Contains(x.Text, "could not be computed")
+			}) {
+				t.Errorf("%s, operation %d: %d defects, gaps %+v", name, chosen, len(cut.Defects), e.Gaps)
+			}
+			if len(r.Geometry.Rooms) > 1 && e.Total.Area == 0 && len(r.Geometry.Storeys) > 1 {
+				t.Errorf("%s, operation %d: nothing is left", name, chosen)
+			}
+			if e.Total.Area > whole.Total.Area*1.5 {
+				t.Errorf("%s, operation %d: %v m² instead of %v", name, chosen, e.Total.Area, whole.Total.Area)
+			}
+		}
 	}
 }
