@@ -279,6 +279,8 @@ func (j *job) answerOf(ctx context.Context, now *state) (*Result, error) {
 		return j.windowWrite(ctx, now)
 	case ToolRoofEaves:
 		return j.eavesWrite(ctx, now)
+	case ToolRoofLook:
+		return j.lookWrite(ctx, now)
 	case ToolFloorLayersPage:
 		return j.floorLayersPage(ctx, now)
 	case ToolFloorLayersForm:

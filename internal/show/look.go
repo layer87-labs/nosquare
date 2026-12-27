@@ -1,10 +1,12 @@
 package show
 
 import (
+	"cmp"
 	"encoding/hex"
 	"fmt"
 	"image/color"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -21,6 +23,8 @@ var tokens = map[string]string{
 	"stair": "#dfcaa9", "element": "#d4d2cd", "frame": "#ffffff", "leaf": "#e3d3bb", "threshold": "#d3cec4", "glass": "#aecbd9", "shutter": "#c3c6c9",
 	"lamp": "#fff3cf", "light_wood": "#dec6a0", "dark_wood": "#6e4e36", "white": "#f4f4f2", "light_grey": "#d2d4d6",
 	"grey": "#96999d", "dark_grey": "#56595e", "black": "#2a2b2e", "fabric": "#9e96a0", "dark_fabric": "#525668",
+	"roof_red": "#b0644c", "roof_brown": "#7d5a49", "roof_anthracite": "#5d6167", "roof_grey": "#979ca1", "roof_green": "#7a8f6c", "roof_white": "#f1f1ee",
+	"trim_wood": "#bd9568", "trim_metal": "#a4abb2", "trim_plaster": "#f0eeea",
 	"stone": "#b2aca2", "green": "#6e9458", "sand": "#e3d2a6", "system": "#71717a",
 }
 
@@ -103,6 +107,36 @@ func ofMaterial(g *geometry.Geometry, material any, usual string) string {
 		}
 	}
 	return usual
+}
+
+// ofRoof is the token of a colour as people enter it for a roof, else the usual one.
+func ofRoof(color, usual string) string {
+	if slices.Contains(building.Colors, color) {
+		return "roof_" + color
+	}
+	if digits, ok := strings.CutPrefix(color, "#"); ok && len(digits) == 6 {
+		if _, err := hex.DecodeString(digits); err == nil {
+			return color
+		}
+	}
+	return usual
+}
+
+// ofTrim are the tokens in front of an edge of a roof and below it, as edgeLook of the 3D view has them.
+func ofTrim(t building.Trim, flat bool) (front, below string) {
+	usual := building.TrimWood
+	if flat {
+		usual = building.TrimMetal
+	}
+	in := cmp.Or(t.Front, usual)
+	material := cmp.Or(t.Material, in)
+	if material == building.TrimNone {
+		material = building.TrimWood
+	}
+	if front = "light_wood"; in != building.TrimNone {
+		front = ofRoof(t.Color, "trim_"+in)
+	}
+	return front, ofRoof(t.Color, "trim_"+material)
 }
 
 func ofFinish(g *geometry.Geometry, s *geometry.Surface) string {

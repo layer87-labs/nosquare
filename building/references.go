@@ -397,13 +397,13 @@ func (r *references) allElements() {
 	}
 }
 
-// roofEaves have to be edges of one plane: where two planes of the roof meet nothing is cut.
-func (r *references) roofEaves(e *Element, place string) {
-	for i, x := range e.Eaves {
+// roofEdges have to be edges of one plane: where two planes of the roof meet nothing is cut or clad.
+func (r *references) roofEdges(e *Element, place string, edges [][]string, what string) {
+	for i, x := range edges {
 		count := 0
 		for _, p := range e.Planes {
 			for k, a := range p.Points {
-				if x.At(a, p.Points[(k+1)%len(p.Points)]) {
+				if between(x, a, p.Points[(k+1)%len(p.Points)]) {
 					count++
 				}
 			}
@@ -411,11 +411,11 @@ func (r *references) roofEaves(e *Element, place string) {
 		switch {
 		case len(e.Planes) == 0:
 		case count == 0:
-			r.fail(place, "%s and %s do not follow each other around a plane of the roof, so there is no eaves between them", x.Edge[0], x.Edge[1])
+			r.fail(place, "%s and %s do not follow each other around a plane of the roof, so there is no "+what+" between them", x[0], x[1])
 		case count > 1:
-			r.fail(place, "two planes of the roof meet between %s and %s, so there is no eaves", x.Edge[0], x.Edge[1])
-		case slices.ContainsFunc(e.Eaves[:i], func(y Eaves) bool { return y.At(x.Edge[0], x.Edge[1]) }):
-			r.fail(place, "the eaves between %s and %s is there twice", x.Edge[0], x.Edge[1])
+			r.fail(place, "two planes of the roof meet between %s and %s, so there is no "+what, x[0], x[1])
+		case slices.ContainsFunc(edges[:i], func(y []string) bool { return between(y, x[0], x[1]) }):
+			r.fail(place, "the "+what+" between %s and %s is there twice", x[0], x[1])
 		}
 	}
 }
@@ -430,7 +430,18 @@ func (r *references) roofBuildUps(e *Element, place string) {
 	if len(e.Planes) == 0 && (e.EavesCut != "" || len(e.Eaves) > 0) {
 		r.fail(place, "only a roof with planes has eaves")
 	}
-	r.roofEaves(e, place)
+	if len(e.Planes) == 0 && (e.CoveringColor != "" || e.Trim != nil || len(e.Trims) > 0) {
+		r.fail(place, "only a roof with planes has a covering and trim")
+	}
+	var eaves, trims [][]string
+	for _, x := range e.Eaves {
+		eaves = append(eaves, x.Edge)
+	}
+	for _, x := range e.Trims {
+		trims = append(trims, x.Edge)
+	}
+	r.roofEdges(e, place, eaves, "eaves")
+	r.roofEdges(e, place, trims, "edge")
 	layersOf := func(id *string) []Layer {
 		if id == nil || !r.need(*id, place, categoryBuildUp) {
 			return nil

@@ -1,4 +1,4 @@
-# geometry.json, format 1.10
+# geometry.json, format 1.11
 
 The contract between the core and every view (viewer, drawings, exports). The authority is the JSON Schema
 [`schema/geometry.schema.json`](../schema/geometry.schema.json); every field has its meaning there. This page explains the ideas behind it. Real files: `examples/*/derived/geometry.json`.
@@ -11,6 +11,8 @@ The contract between the core and every view (viewer, drawings, exports). The au
 - 1.1 added `names`, `building.ground`, `materials`, `node.mount`, `segment.storeys`, `opening.sashes`, `system.fed_by`, the solid roles `under_wall` and `string`, `roof.cheeks` and `discipline`, `shut_off`, `appearance`, `mount` on types.
 
 **1.1** adds `ceiling.void`, `storeys[].outline_parts`, `types[].outdoor` and the ceiling kind `roof`. The first three are present only where they apply.
+
+**1.11** adds what somebody has said about the look of a roof: `roofs[].covering_color`, `roofs[].trim` with `front`, `below`, `material` and `color`, and `roofs[].planes[].trims` for the edges that differ and for those with a level underside, with `side` as in `eaves`. Such an edge has `box`, the body between the eaves and the wall, or `instead`, why there is none: `room` or `opening`. When a box could not be computed, `broken` names the roof with the rule `roof_look_lost`; drawings, quantities, IFC files and estimates lack nothing then. What nobody has said is absent; a view that draws the usual look has to say so. Only a file with one of these fields is written as 1.11; any other is written as before.
 
 **1.10** adds how the eaves of a roof are cut: `roofs[].planes[].eaves` is a list with `side` (from this corner of `ring` to the next one), `cut` (`square` to the slope, `plumb` or `level`), `assumed`, `depth` (how much further in the lower edge lies than the upper one, level and in mm; at its deeper end when it does not run alongside) and `stops`, true when the cut goes less far than it should, everywhere or at one of its ends: because a wall is near, the plane is small, or the eaves goes on almost straight with another cut. `underside` is cut accordingly, so at an eaves it no longer lies straight below `ring`; the pitch and the thickness are those of `ring` and `thickness`. It also adds `roofs[].cheeks_planned`, for a roof above planned walls or roofs: the `cheeks` of the house with the plan, where a planned wall closes a gap that a piece closes until then, or a planned roof makes a gap. A reader shows one of the two lists; it is absent when the plan changes nothing. So far only the viewer does: IFC files have `cheeks`, and drawings, quantities and the heat estimate use neither list.
 

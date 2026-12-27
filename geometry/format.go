@@ -7,7 +7,7 @@ import (
 	"github.com/layer87-labs/nosquare/registry"
 )
 
-// The types below are geometry.json, format 1.10. schema/geometry.schema.json describes every field.
+// The types below are geometry.json, format 1.11. schema/geometry.schema.json describes every field.
 
 // Point2 is a place in the plan, Point3 one with a height; both in mm.
 type (
@@ -360,6 +360,8 @@ type RoofPlane struct {
 
 	// Eaves are its edges where the water runs off, since 1.10. The underside ends where they are cut.
 	Eaves []Eaves `json:"eaves,omitempty"`
+	// Trims are its edges that are clad in another way than Roof.Trim says, or with a box below, since 1.11.
+	Trims []SideTrim `json:"trims,omitempty"`
 
 	points []roofPoint // as recorded, in the order of Ring, for ChangeRoof
 	below  []Point3    // the underside before its eaves were cut
@@ -377,7 +379,10 @@ type Roof struct {
 	Planes      []RoofPlane `json:"planes"`
 	Cheeks      []Solid     `json:"cheeks,omitempty"`
 	// CheeksPlanned are the cheeks of the house with the plan, when a planned wall closes a gap or a planned roof makes one; nil when they are the same.
-	CheeksPlanned *[]Solid       `json:"cheeks_planned,omitempty"`
+	CheeksPlanned *[]Solid `json:"cheeks_planned,omitempty"`
+	// CoveringColor and Trim are what somebody has said about its look, since 1.11.
+	CoveringColor string         `json:"covering_color,omitempty"`
+	Trim          *building.Trim `json:"trim,omitempty"`
 	Props         map[string]any `json:"props"`
 	State         building.State `json:"state"`
 	Provenance    Provenance     `json:"provenance"`

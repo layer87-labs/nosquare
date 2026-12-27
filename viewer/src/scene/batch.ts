@@ -35,6 +35,10 @@ export interface Part {
   paved?: { by: Pick<Part, 'entity' | 'role' | 'color' | 'levels' | 'state' | 'outside'>; ground: 'under' | 'without' };
   /** A member whose faces lie in the surface of a roof: 'covered' leaves them to the roof as long as that is solid, 'whole' is the member without it. */
   flush?: { by: Pick<Part, 'entity' | 'role' | 'color' | 'levels' | 'state' | 'outside'>[]; as: 'covered' | 'whole' };
+  /** Belongs to how a roof looks: 'on' is drawn only while things have their natural looks, 'off' in its place when not. */
+  look?: 'on' | 'off';
+  /** Colour in the views where things have not their natural looks. */
+  bare?: string;
   /** Row and column of one planned solar panel. */
   panel?: string;
   /** The cross on a panel that loses much sun. */
@@ -70,6 +74,9 @@ export interface Style {
   seeThrough: boolean;
 }
 
+/** Places on a patterned surface are kept in steps of so many mm, which reaches 130 m. */
+export const LOOK_UNIT = 4;
+
 export const HIDDEN: Style = { visible: false, color: [0, 0, 0], alpha: 0, edge: [0, 0, 0], edgeAlpha: 0, highlight: false, seeThrough: true };
 
 export interface PartInput {
@@ -91,6 +98,8 @@ export interface PartInput {
   plan?: Part['plan'];
   paved?: Part['paved'];
   flush?: Part['flush'];
+  look?: Part['look'];
+  bare?: string;
   panel?: string;
   cross?: boolean;
   below?: Part['below'];
@@ -132,6 +141,7 @@ export class Batch {
     const normal = new Int8Array(v * 4);
     const level = new Float32Array(v);
     const shade = new Float32Array(v);
+    const look = new Int16Array(v * 4);
     const linePosition = new Float32Array(e * 3);
     const lineLevel = new Float32Array(e);
     const outside = new Uint8Array(v);
@@ -149,7 +159,7 @@ export class Batch {
       const part: Part = {
         entity: input.entity, role: input.role, color: input.color, layerColor: input.layerColor, levels, state: input.state ?? input.entity.status.state,
         solids: input.solids ?? [], line: input.line, lineLevels: input.lineLevels, when: input.when, outside: input.outside ?? false, vStart: vAt, vCount: count, eStart: eAt, eCount: edges.length * 2,
-        roof: input.roof, plan: input.plan, paved: input.paved, flush: input.flush, panel: input.panel, cross: input.cross, below: input.below,
+        roof: input.roof, plan: input.plan, paved: input.paved, flush: input.flush, look: input.look, bare: input.bare, panel: input.panel, cross: input.cross, below: input.below,
         box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], style: HIDDEN,
       };
       for (let i = 0; i < count; i++, vAt++) {
@@ -161,6 +171,10 @@ export class Batch {
         }
         level[vAt] = vertexLevels ? vertexLevels[i] : levels[0];
         shade[vAt] = mesh.shade[i];
+        if (mesh.look && i * 3 < mesh.look.length) {
+          for (let k = 0; k < 2; k++) look[vAt * 4 + k] = Math.max(-32767, Math.min(32767, Math.round(mesh.look[i * 3 + k] / LOOK_UNIT)));
+          look[vAt * 4 + 2] = mesh.look[i * 3 + 2];
+        }
         outside[vAt] = Number(part.outside);
         if (input.cells) cell.set([input.cells[i * 2], input.cells[i * 2 + 1]], vAt * 2);
       }
@@ -196,6 +210,7 @@ export class Batch {
     this.faces.setAttribute('position', new BufferAttribute(position, 3));
     this.faces.setAttribute('normal', new BufferAttribute(normal, 4, true));
     this.faces.setAttribute('level', new BufferAttribute(level, 1));
+    this.faces.setAttribute('look', new BufferAttribute(look, 4));
     this.faces.setAttribute('outside', new BufferAttribute(outside, 1));
     this.faces.setAttribute('cell', new BufferAttribute(cell, 2));
     this.faces.setAttribute('color', new BufferAttribute(this.color, 4, true).setUsage(DynamicDrawUsage));

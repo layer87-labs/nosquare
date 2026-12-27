@@ -18,6 +18,7 @@ const (
 	RoomIncomplete   = "room_incomplete"    // the floor, the ceiling, the slab or the exact area of a room
 	ClosingsMissing  = "roof_closings_lost" // what closes the gaps below a roof
 	EavesNotCut      = "eaves_not_cut"      // of a roof: they end square
+	LookMissing      = "roof_look_lost"     // the level box below an eaves of a roof; it is a look only, see OnlyLook
 	JunctionsMissing = "wall_ends_lost"     // of a storey: what fills the places where its walls and slabs meet
 	DetailMissing    = "detail_missing"     // the glass of a door, or what is said about steps and the usual measures of an object
 	WholeIncomplete  = "whole_incomplete"   // of the building or its plot: what follows from everything together, as its extent
@@ -28,7 +29,10 @@ const (
 // between the parts to get there.
 const StepLost = "step_lost"
 
-const linesStep = "lines and devices"
+const (
+	linesStep = "lines and devices"
+	looksStep = "look of the roofs"
+)
 
 // Steps that others have to know, see Broken.Step.
 const (
@@ -62,12 +66,18 @@ func (x *Broken) Said() i18n.Text {
 	return i18n.M("%s", x.Reason)
 }
 
+// OnlyLook reports whether it is something that is only looked at in 3D: no quantity, drawing, IFC file or estimate needs it.
+func (x *Broken) OnlyLook() bool { return x.Rule == LookMissing || x.Step == looksStep }
+
 // Incomplete says that parts are missing because they could not be computed, for everything that counts, draws or
-// estimates with this geometry. It is empty when nothing is.
+// estimates with this geometry. It is empty when nothing is, or only something of its look.
 func (g *Geometry) Incomplete(lang string) string {
 	const most = 4
 	var names []string
 	for _, x := range g.Broken {
+		if x.OnlyLook() {
+			continue
+		}
 		name := x.ID
 		if own, ok := x.Names[i18n.Language(lang)]; ok {
 			name = own

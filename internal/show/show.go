@@ -93,6 +93,7 @@ type scene struct {
 	unshut   []string           // openings with a shutter of which nothing is drawn
 	boxes    bool               // boxes of shutters are drawn, and nothing else of these
 	hollow   int                // hollow spaces
+	roofs    bool               // a roof is drawn that is not of glass
 	current  string             // what is being drawn
 	drawn    map[string]bool    // what has a face in the picture
 	left     map[string]bool    // what a remark counts or names as a group
@@ -176,6 +177,9 @@ func (s *scene) fill() {
 	}
 	if s.hollow > 0 {
 		s.remark("Hollow spaces are not drawn (%d).", s.hollow)
+	}
+	if s.roofs {
+		s.remark("The picture has only the colours of a roof. The 3D view also shows its tiles or sheets, a box below the eaves, rafters in sight, and the usual cladding where nobody has entered one.")
 	}
 	if s.boxes {
 		s.remark("Shutters are not drawn, only their boxes.")

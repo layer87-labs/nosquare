@@ -103,6 +103,20 @@ func TestCreateByAnAI(t *testing.T) {
 	if done := ai.must("edit_model", roof); at(done, "result.applied") != true {
 		t.Errorf("%v", done)
 	}
+	// what it is clad with is asked for and entered the same way
+	part := ai.must("read_model", read)
+	look := at(part, "result.looks").([]any)[0]
+	edges := at(look, "edges").([]any)
+	if len(edges) != 4 || at(edges[0], "kind") != "eaves" {
+		t.Fatalf("%v", look)
+	}
+	clad := map[string]any{"building_id": house, "base_version": at(part, "head_version.id"), "operations": []any{map[string]any{"op": "set", "kind": "element", "id": at(look, "roof"), "values": map[string]any{
+		"covering_color": "anthracite", "trims": []any{map[string]any{"edge": at(edges[0], "edge"), "front": "metal"}}}}}}
+	clad["confirm"] = ai.must("edit_model", clad)["confirm"]
+	ai.must("edit_model", clad)
+	if look = at(ai.must("read_model", read), "result.looks").([]any)[0]; at(look, "color") != "anthracite" || at(at(look, "edges").([]any)[0], "own.front") != "metal" {
+		t.Errorf("%v", look)
+	}
 	if page := ada.get("/buildings/" + house.(string) + "/roof?change=1"); !strings.Contains(page.Body, `name="pitch" value="35"`) {
 		t.Errorf("%s", page.Body)
 	}

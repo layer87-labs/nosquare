@@ -732,3 +732,46 @@ func TestASurfacePlannedOverAnotherOne(t *testing.T) {
 		t.Errorf("the picture reaches to %v with the plan and to %v without it", with, without)
 	}
 }
+
+// The colours that somebody has said for a roof are in the picture, and the words say what else there is to see in 3D.
+func TestARoofHasItsColours(t *testing.T) {
+	tokensOf := func(change func(*geometry.Roof)) []string {
+		g := own(t, "detached-house")
+		roof := houses.By(t, g.Roofs, func(x *geometry.Roof) string { return x.ID }, "e-roof")
+		change(roof)
+		s := parts(t, g, What{})
+		if !strings.Contains(strings.Join(s.seen.Remarks, " "), "only the colours of a roof") {
+			t.Errorf("no word about what is not drawn: %v", s.seen.Remarks)
+		}
+		alone := newScene(g, What{}, "en")
+		alone.roof(roof)
+		var found []string
+		for name := range alone.looks {
+			found = append(found, name)
+		}
+		slices.Sort(found)
+		return found
+	}
+	white := building.Trim{Front: building.TrimWood, Below: building.BelowLevel, Color: "white"}
+	for name, c := range map[string]struct {
+		change func(*geometry.Roof)
+		want   []string
+	}{
+		"nothing said":        {func(*geometry.Roof) {}, []string{"roof"}},
+		"anthracite":          {func(r *geometry.Roof) { r.CoveringColor = "anthracite" }, []string{"roof_anthracite"}},
+		"a colour of its own": {func(r *geometry.Roof) { r.CoveringColor = "#336699" }, []string{"#336699"}},
+		"white boards":        {func(r *geometry.Roof) { r.CoveringColor, r.Trim = "red", &white }, []string{"roof_red", "roof_white"}},
+		"rafters in sight":    {func(r *geometry.Roof) { r.Trim = &building.Trim{Front: building.TrimNone, Below: building.BelowOpen} }, []string{"light_wood", "roof", "trim_wood"}},
+		"one edge of metal": {func(r *geometry.Roof) {
+			r.Planes[0].Trims = []geometry.SideTrim{{Side: 0, Trim: building.Trim{Front: building.TrimMetal}}}
+		}, []string{"roof", "trim_metal"}},
+		"what is no colour": {func(r *geometry.Roof) {
+			r.CoveringColor, r.Trim = "#12345z", &building.Trim{Front: building.TrimWood, Color: "url(x)"}
+		}, []string{"roof", "trim_wood"}},
+		"a colour of tokens": {func(r *geometry.Roof) { r.CoveringColor = "solar" }, []string{"roof"}},
+	} {
+		if got := tokensOf(c.change); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+}
