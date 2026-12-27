@@ -175,6 +175,7 @@ var rules = map[string]struct {
 	"terrain_too_detailed":       {Undetermined, "has too many points for a surface; the terrain is left out"},
 	"spaces_impossible":          {Undetermined, "has no parking spaces: a row needs an outline of four points and a whole number of spaces from 1 to 200"},
 	"steps_impossible":           {Undetermined, "has no steps: they need an outline of four points that begins with the lower edge, and a whole number from 1 to 100"},
+	"roof_side_without_area":     {Contradiction, "a side of this roof has no area seen from above, because its corners lie on one line. It is not shown: a corner is wrong, or one is missing"},
 	"area_impossible":            {Contradiction, "its outline crosses itself: a measurement or the order of the points is wrong"},
 	"boundary_impossible":        {Contradiction, "the boundary crosses itself: a measurement or the order of the points is wrong"},
 	"reference_not_convertible":  {Undetermined, "raw dimension cannot be converted: plaster thickness is unknown"},
