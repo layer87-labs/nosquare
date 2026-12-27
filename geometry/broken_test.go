@@ -128,7 +128,7 @@ func eachFails(t *testing.T, b *building.Building, rules ...string) map[string][
 	t.Helper()
 	parts, made := map[string][]string{}, map[string][]string{}
 	r, err := geometry.Derive(t.Context(), b, geometry.Spoiled(func(_ *plane.Kit, rule, id string) {
-		if !slices.Contains(parts[rule], id) {
+		if rule != geometry.StepLost && !slices.Contains(parts[rule], id) { // a step takes more with it, see below
 			parts[rule] = append(parts[rule], id)
 		}
 	}))
@@ -432,6 +432,57 @@ func TestASolidWithoutAPlaceIsNoSolid(t *testing.T) {
 	for _, z := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
 		if err := geometry.PrismOf(plane.NewKit(t.Context()), geometry.Point3{0, 0, z}); fault.CodeOf(err) != fault.Geometry {
 			t.Errorf("%v: %v", z, err)
+		}
+	}
+}
+
+// A defect between the parts costs the step in which it happens, and nothing points into what is gone.
+func TestABuildingOpensWithoutOneOfItsSteps(t *testing.T) {
+	builtIn, _ := houseWithParts(t).Derive()
+	for i, b := range []*building.Building{invented(t, 39), builtIn} {
+		var steps []string
+		r, err := geometry.Derive(t.Context(), b, geometry.Spoiled(func(_ *plane.Kit, rule, name string) {
+			if rule == geometry.StepLost {
+				steps = append(steps, name)
+			}
+		}))
+		if err != nil || len(steps) != 11 {
+			t.Fatalf("%d steps, %v", len(steps), err)
+		}
+		whole, _ := idsAndTexts(t, r.Geometry)
+		for _, name := range steps {
+			t.Run(fmt.Sprintf("%d/%s", i, name), func(t *testing.T) {
+				r, err := geometry.Derive(t.Context(), b, geometry.Spoiled(func(_ *plane.Kit, rule, id string) {
+					if rule == geometry.StepLost && id == name {
+						panic("a defect")
+					}
+				}))
+				if err != nil {
+					t.Fatalf("does not open: %v", err)
+				}
+				at := slices.IndexFunc(r.Geometry.Broken, func(x *geometry.Broken) bool { return x.Rule == geometry.StepLost })
+				if at < 0 || r.Geometry.Broken[at].Step != name || r.Geometry.Broken[at].Reason != fault.Defect {
+					t.Errorf("not named: %+v", r.Geometry.Broken)
+				}
+				findings, err := check.Run(t.Context(), b, r, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !slices.ContainsFunc(findings, func(f check.Finding) bool { return f.Rule == geometry.StepLost && strings.Contains(f.Message, name) }) {
+					t.Error("check says nothing")
+				}
+				if _, err := quantity.Of(b, r, quantity.Selection{}, "en"); err != nil {
+					t.Error(err)
+				}
+				r.Geometry.Broken = nil
+				here, texts := idsAndTexts(t, r.Geometry)
+				for id := range whole {
+					// a trench goes on naming what lies in it: somebody may dig there
+					if !here[id] && texts[id] != "" && !strings.HasPrefix(texts[id], ".site plot-garden.trenches ") {
+						t.Errorf("%s points to %s, which is gone", texts[id], id)
+					}
+				}
+			})
 		}
 	}
 }
