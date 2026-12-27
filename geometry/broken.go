@@ -30,6 +30,14 @@ const StepLost = "step_lost"
 
 const linesStep = "lines and devices"
 
+// Steps that others have to know, see Broken.Step.
+const (
+	OutlinesStep = "outlines of the storeys"
+	RoofsStep    = "roofs and stairs"
+	AroundStep   = "houses and trees around"
+	PlotStep     = "points of the plot" // without them nothing on the plot has a place
+)
+
 // GoneWith is the rule of what could be computed but belongs to something that could not be, as a window to its wall.
 const GoneWith = "gone_with"
 
@@ -42,6 +50,16 @@ type Broken struct {
 	Reason string `json:"reason"`         // what the program ran into, in English, for a report
 	With   string `json:"with,omitempty"` // of something that is only missing because this could not be computed
 	Step   string `json:"step,omitempty"` // of the building: which of its steps is missing
+
+	said i18n.Text
+}
+
+// Said is the Reason for a sentence around it, which gives it a language. One that was read from a file is in English.
+func (x *Broken) Said() i18n.Text {
+	if x.said.Format != "" {
+		return x.said
+	}
+	return i18n.M("%s", x.Reason)
 }
 
 // Incomplete says that parts are missing because they could not be computed, for everything that counts, draws or
@@ -70,6 +88,11 @@ func (g *Geometry) Incomplete(lang string) string {
 		names = append(names[:most-1], i18n.T(lang, "%d more", n-most+1))
 	}
 	return i18n.T(lang, "Not everything could be computed. What is shown and counted here lacks all or a part of: %s. The check says why.", strings.Join(names, ", "))
+}
+
+// Lacks reports whether a whole step could not be computed.
+func (g *Geometry) Lacks(step string) bool {
+	return slices.ContainsFunc(g.Broken, func(x *Broken) bool { return x.Step == step })
 }
 
 // mark is how far a building was when a part of it began.
@@ -131,7 +154,7 @@ func (w *work) addition(rule, id string, build func()) bool {
 
 // step does one of the steps in which the parts are built. Parts guard themselves; what happens between them costs the whole
 // step, so that nothing half done is left.
-func (w *work) step(name string, do func()) {
+func (w *work) step(name string, do func()) bool {
 	before := w.mark()
 	outlines, rings, floors, ceilings, voids := maps.Clone(w.outlines), maps.Clone(w.rings), maps.Clone(w.floors), maps.Clone(w.ceilings), maps.Clone(w.voids)
 	if err := w.Try(func() {
@@ -143,7 +166,9 @@ func (w *work) step(name string, do func()) {
 		w.outlines, w.rings, w.floors, w.ceilings, w.voids = outlines, rings, floors, ceilings, voids
 		w.lose(StepLost, w.b.Info.ID, err)
 		w.out.Broken[len(w.out.Broken)-1].Step = name
+		return false
 	}
+	return true
 }
 
 // guarded is a step that looks at everything together after the parts were built. The house stands without what it adds.
@@ -156,11 +181,11 @@ func (w *work) lose(rule, id string, err error) {
 	if slices.ContainsFunc(w.out.Broken, func(x *Broken) bool { return x.ID == id && x.Rule == rule && rule != StepLost }) {
 		return
 	}
-	reason := err.Error()
+	said := i18n.M("%s", err.Error())
 	if known := new(fault.Error); errors.As(err, &known) {
-		reason = known.Message
+		said = known.Text()
 	}
-	x := &Broken{ID: id, Rule: rule, Reason: reason}
+	x := &Broken{ID: id, Rule: rule, Reason: said.In("en"), said: said}
 	x.Named, x.Type = w.called(id)
 	w.out.Broken = append(w.out.Broken, x)
 	w.skip(id, rule, id)

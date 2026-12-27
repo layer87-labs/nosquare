@@ -203,6 +203,13 @@ func (j *job) answer(result *Result, err error) answer {
 	return a
 }
 
+// caught keeps where the first panic happened that cost only a part of an answer, for the log.
+func (j *job) caught(defects ...*fault.Panic) {
+	if len(defects) > 0 && defects[0] != nil && j.stack == "" {
+		j.stack = stackOf(defects[0])
+	}
+}
+
 func stackOf(p *fault.Panic) string { return string(p.Stack[:min(len(p.Stack), maxStack)]) }
 
 func cut(text string) string {
@@ -291,8 +298,8 @@ func (j *job) derive(ctx context.Context, files map[string][]byte) (*building.Bu
 		}
 	}
 	derived, err := geometry.Derive(ctx, b, geometry.Options{MaxHeights: maxHeights, MaxSolids: maxSolids})
-	if err == nil && len(derived.Defects) > 0 && j.stack == "" {
-		j.stack = stackOf(derived.Defects[0])
+	if err == nil {
+		j.caught(derived.Defects...)
 	}
 	return b, derived, err
 }

@@ -2,7 +2,7 @@
 {{define "heatline"}}<span><strong>{{.Name}}</strong></span><span class="amount">{{or .Figure "–"}}</span>{{if .Figure}}<svg class="share" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect width="{{.Share}}" height="4"/></svg>{{end}}{{end}}
 {{define "layerfields"}}{{$d := .Data}}<div class="measures"><label>{{.T "heat.thickness"}} <input name="thickness" value="{{$d.Form.Thickness}}" inputmode="decimal" maxlength="12" autocomplete="off"></label>
 <label>{{.T "heat.conductivity"}} <input name="conductivity" value="{{$d.Form.Conductivity}}" inputmode="decimal" maxlength="12" autocomplete="off"></label></div><p class="hint">{{.T "heat.conductivity_about"}}</p>{{end}}
-{{define "holds"}}{{$s := index . 0}}{{$v := index . 1}}{{with $s.At}}<p class="muted small">{{.}} {{$v.Data.Day}}</p>{{end}}{{end}}
+{{define "holds"}}{{$s := index . 0}}{{$v := index . 1}}{{with $v.Data.Lacking}}<p>{{.}}</p>{{end}}{{with $s.At}}<p class="muted small">{{.}} {{$v.Data.Day}}</p>{{end}}{{end}}
 {{define "unsure"}}{{$s := index . 0}}{{$v := index . 1}}{{if $s.Unsure}}<p class="muted small">{{$v.T "heat.unsure" "n" ($v.Area $s.Unsure 0) "all" ($v.Area $s.Area 0)}}</p>{{end}}{{end}}
 {{define "compared"}}{{$c := index . 0}}{{$v := index . 1}}{{if $c.Small}}<p class="big">{{$v.Unbroken $c.Text}}</p>{{else}}{{$from := $v.Unbroken $c.Before.Figure}}{{$to := $v.Unbroken $c.After.Figure}}<p class="big">{{if $c.Before.Estimated}}{{$v.T "heat.from_to_estimated" "from" $from "to" $to}}{{else}}{{$v.T "heat.from_to" "from" $from "to" $to}}{{end}}</p>
 {{if not $c.Before.Estimated}}<p>{{$v.T "heat.less" "n" ($v.Unbroken $c.Text)}}</p>{{end}}{{end}}{{template "holds" ($v.With $c.Before)}}{{end}}

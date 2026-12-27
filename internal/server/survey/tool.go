@@ -126,6 +126,9 @@ func (j *job) open(ctx context.Context, files map[string][]byte) (*state, error)
 		return nil, &Unopened{err}
 	}
 	found, err := check.Run(ctx, b, result, result.Geometry.InputHash)
+	for _, f := range found {
+		j.caught(f.Defect)
+	}
 	now := &state{files: files, b: b, result: result, found: found}
 	return now.in(j.Input.Tool.Language), err
 }

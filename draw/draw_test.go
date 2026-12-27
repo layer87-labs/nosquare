@@ -54,7 +54,7 @@ func sheets(t *testing.T, m *Model, r Request) []*Sheet {
 		t.Fatal(err)
 	}
 	result := make([]*Sheet, total)
-	if err := m.Draw(context.Background(), r, Meta{}, func(i int, s *Sheet) error { result[i] = s; return nil }); err != nil {
+	if _, err := m.Draw(context.Background(), r, Meta{}, func(i int, s *Sheet) error { result[i] = s; return nil }); err != nil {
 		t.Fatal(err)
 	}
 	return result
@@ -674,7 +674,7 @@ func TestRequestsThatCannotBeDrawn(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	err := m.Draw(ctx, Request{Types: []string{"plan"}}, Meta{}, func(int, *Sheet) error { return nil })
+	_, err := m.Draw(ctx, Request{Types: []string{"plan"}}, Meta{}, func(int, *Sheet) error { return nil })
 	if err == nil {
 		t.Error("goes on after the context has ended")
 	}

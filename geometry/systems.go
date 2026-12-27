@@ -254,6 +254,15 @@ func cutPort(end string) (node, port string) {
 	return node, port
 }
 
+// waits reports whether a line has no place only because the points of the plot could not be computed.
+func (w *work) waits(g *building.Segment) bool {
+	if !w.plotLost {
+		return false
+	}
+	at := func(id string) bool { id, _, _ = strings.Cut(id, "/"); return w.b.Outside(id) || w.waiting[id] }
+	return at(g.From) || at(g.To) || slices.ContainsFunc(g.Route, func(v building.Via) bool { return at(v.Via) })
+}
+
 func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[string]*Node) *Segment {
 	from, okFrom := ports[g.From]
 	to, okTo := ports[g.To]
@@ -265,7 +274,11 @@ func (w *work) segment(g *building.Segment, ports map[string]Point3, nodes map[s
 	}
 	if !okFrom || !okTo || slices.ContainsFunc(g.Route, missing) {
 		w.knownPart(g, ports)
-		w.skip(g.ID, "position_missing", g.ID)
+		if w.waits(g) {
+			w.waiting[g.ID] = true
+		} else {
+			w.skip(g.ID, "position_missing", g.ID)
+		}
 		return nil
 	}
 	size, _ := Sizes(g.Props["core.size"])

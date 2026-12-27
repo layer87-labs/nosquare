@@ -665,6 +665,10 @@ func (w *work) placeOutside(id string, p *building.Placement) *position {
 		w.skip(id, "only_devices_on_points", id)
 		return nil
 	}
+	if w.plotLost {
+		w.waiting[id] = true
+		return nil
+	}
 	if w.plot == nil || !w.known(point) {
 		w.skip(id, "position_missing", id)
 		return nil
@@ -920,7 +924,7 @@ func (w *work) unplaced() {
 		}
 	}
 	systems := w.b.Systems
-	if slices.ContainsFunc(w.out.Broken, func(x *Broken) bool { return x.Step == linesStep }) {
+	if w.out.Lacks(linesStep) {
 		systems = nil // they are missing for another reason than their place
 	}
 	for _, s := range systems {

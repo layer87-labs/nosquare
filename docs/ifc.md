@@ -24,6 +24,7 @@ What a reader should know:
 - **Windows and doors** are a plain frame with one pane or leaf in the middle of the wall. Their size is measured, their profile is not.
 - **How sure it is.** `Nosquare_Survey` has `Id`, `Provenance` (`survey`, `plan`, `assumed`, …) and `Determined`; for a storey they speak of its level. Rooms have `ClearHeightProvenance` and `ClearHeightDetermined` as well, the building the same for its terrain. A room that is not determined has a shape but no quantities, and one without a determined height no volume, so a list does not count a guess.
 - **Identity.** The `GlobalId` follows from the id of the building and of the object. It stays the same in every export.
+- **What is missing.** When the shape of something cannot be computed, the file is written without it. The building then has `Nosquare_Missing`, a property for each object with the reason. A room is there all the same, with its size and a remark, only without a body.
 - **Time stamp.** The day of the last observation, or 1970-01-01 for a `geometry.json`, which has none.
 
 `ifc/testdata/check.py` reads the files of all three examples with [IfcOpenShell](https://ifcopenshell.org) and compares them with the geometry: rules of the schema, closed bodies, volumes of walls, slabs, stairs and rooms, levels, sizes of openings and which wall they belong to. CI runs it in a container without network.

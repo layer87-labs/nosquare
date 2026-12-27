@@ -44,6 +44,7 @@ type Sheet struct {
 	Size           string
 	Title          string
 	Name           string // for the file
+	NotMade        string // why the drawing could not be computed; the sheet says so instead
 }
 
 // Scale is the number after 1:.
@@ -60,6 +61,7 @@ type drawing struct {
 	blocks   []*Canvas // legends, tables; paper mm, origin at the top left corner
 	notes    []string
 	arranged *arrangement // when the views have been placed already
+	notMade  bool         // it only says that it could not be made: nothing on it has a scale
 }
 
 type arrangement struct {
@@ -115,7 +117,7 @@ func onBase(t *Text)   { t.Base = true }
 func (m *Model) compose(d *drawing, number, total int, meta Meta) (*Sheet, error) {
 	low, high := d.canvas.bounds()
 	k := d.canvas.Scale
-	extra := append([]*Canvas{m.scaleBar(k, d.north)}, d.blocks...)
+	extra := m.blocksOf(d)
 	a := d.arranged
 	if a == nil {
 		var region [4]float64
@@ -138,9 +140,17 @@ func (m *Model) compose(d *drawing, number, total int, meta Meta) (*Sheet, error
 	}, nil
 }
 
+// blocksOf are the scale bar and the other blocks of a drawing.
+func (m *Model) blocksOf(d *drawing) []*Canvas {
+	if d.notMade {
+		return d.blocks
+	}
+	return append([]*Canvas{m.scaleBar(d.canvas.Scale, d.north)}, d.blocks...)
+}
+
 // blockHeights are those of the title block, the scale bar and the other blocks of a drawing.
 func (m *Model) blockHeights(d *drawing) []float64 {
-	blocks := append([]*Canvas{m.titleBlock(d, 1, 1, Meta{}, "A4"), m.scaleBar(d.canvas.Scale, d.north)}, d.blocks...)
+	blocks := append([]*Canvas{m.titleBlock(d, 1, 1, Meta{}, "A4")}, m.blocksOf(d)...)
 	heights := make([]float64, len(blocks))
 	for i, b := range blocks {
 		low, _ := b.bounds()
@@ -363,6 +373,9 @@ func (m *Model) titleBlock(d *drawing, number, total int, meta Meta, size string
 	if missing := m.g.Incomplete(m.language); missing != "" {
 		notes = slices.Insert(notes, 0, missing)
 	}
+	if len(m.rough) > 0 {
+		notes = slices.Insert(notes, 0, m.t.fill("rough", "names", strings.Join(m.rough, ", ")))
+	}
 	if m.planned && m.hasPlanned() {
 		notes = append(notes, word["planned_note"])
 	}
@@ -390,6 +403,10 @@ func (m *Model) titleBlock(d *drawing, number, total int, meta Meta, size string
 		drawn[0].from = 95
 		drawn = append(drawn, field{62, 95, word["date"], date, 2.5})
 	}
+	scale := "1:" + general(d.canvas.Scale)
+	if d.notMade {
+		scale = "–"
+	}
 	rows := []struct {
 		height float64
 		fields []field
@@ -397,7 +414,7 @@ func (m *Model) titleBlock(d *drawing, number, total int, meta Meta, size string
 		{15, []field{{0, 180, word["project"], m.name(m.g.Building.Named), 3.5}}},
 		{17, []field{{0, 180, word["content"], content, 5}}},
 		{11, append(drawn, []field{
-			{0, 30, word["scale"], "1:" + general(d.canvas.Scale), 3.5}, {30, 62, word["size"], size, 2.5},
+			{0, 30, word["scale"], scale, 3.5}, {30, 62, word["size"], size, 2.5},
 			{128, 155, word["state"], hash[:min(8, len(hash))], 2.5},
 			{155, 180, word["sheet"], general(float64(number)) + " / " + general(float64(total)), 3.5},
 		}...)},

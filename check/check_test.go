@@ -9,6 +9,7 @@ import (
 	"github.com/layer87-labs/nosquare/advice"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/check"
+	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/survey"
@@ -235,6 +236,27 @@ func TestNetworkWithAMissingPiece(t *testing.T) {
 	f := findings(t, h)["network_disconnected sys-circuit-kitchen"]
 	if f.Value == nil || *f.Value != 3 {
 		t.Errorf("%+v", f)
+	}
+}
+
+// When the program could not compute a part of a network, nobody has recorded anything that contradicts itself.
+func TestNetworkWithAPartThatCouldNotBeComputed(t *testing.T) {
+	b, r := houses.Fresh(t, houses.Example(t, "detached-house"))
+	for _, s := range r.Geometry.Systems {
+		if s.ID == "sys-circuit-kitchen" {
+			s.Segments = slices.DeleteFunc(s.Segments, func(x *geometry.Segment) bool { return x.ID == "g-circuit-kitchen-2" })
+		}
+	}
+	for _, broken := range [][]*geometry.Broken{nil, {{ID: "g-circuit-kitchen-2", Rule: geometry.NotComputed, Reason: "x"}}, {{ID: "e-else", Rule: geometry.NotComputed, Reason: "x"}}} {
+		r.Geometry.Broken = broken
+		found, err := check.Run(t.Context(), b, r, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		blamed := slices.ContainsFunc(found, func(f check.Finding) bool { return f.Rule == "network_disconnected" })
+		if known := len(broken) == 1 && broken[0].ID == "g-circuit-kitchen-2"; blamed == known {
+			t.Errorf("%v: blamed is %v", broken, blamed)
+		}
 	}
 }
 
