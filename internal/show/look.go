@@ -2,6 +2,7 @@ package show
 
 import (
 	"encoding/hex"
+	"fmt"
 	"image/color"
 	"regexp"
 	"strings"
@@ -139,6 +140,9 @@ func ofElement(g *geometry.Geometry, e *geometry.Element) string {
 				return "concrete"
 			}
 			return "wood"
+		}
+		if known := g.Materials[fmt.Sprint(material)]; known.Registered && known.Category == "wood" && known.Color != nil {
+			return *known.Color // its own kind of wood, as in the 3D view
 		}
 		return ofMaterial(g, material, "wood")
 	case strings.Contains(kind, "chimney"):

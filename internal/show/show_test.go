@@ -21,6 +21,7 @@ import (
 	"github.com/layer87-labs/nosquare/internal/picture"
 	"github.com/layer87-labs/nosquare/internal/plane"
 	"github.com/layer87-labs/nosquare/observation"
+	"github.com/layer87-labs/nosquare/registry"
 )
 
 func example(t *testing.T, name string) *geometry.Geometry {
@@ -650,5 +651,18 @@ func TestTooLongIsTooMuch(t *testing.T) {
 	end()
 	if _, _, err := Picture(gone, example(t, "detached-house"), What{Room: "r-kitchen"}, "en"); !errors.Is(err, context.Canceled) {
 		t.Error(err)
+	}
+}
+
+// As in the 3D view: a beam has the colour of its own kind of wood.
+func TestTimbersHaveTheColourOfTheirWood(t *testing.T) {
+	g := own(t, "detached-house")
+	dark, beam := "#123456", &geometry.Element{Type: "core:beam", Props: map[string]any{"core.material": "test:oak"}}
+	g.Materials = map[string]registry.MaterialDescription{"test:oak": {Category: "wood", Color: &dark, Registered: true}, "test:steel": {Category: "metal", Color: &dark, Registered: true}}
+	if got := ofElement(g, beam); got != dark {
+		t.Error(got)
+	}
+	if beam.Props["core.material"] = "test:steel"; ofElement(g, beam) != "metal" {
+		t.Error(ofElement(g, beam))
 	}
 }
