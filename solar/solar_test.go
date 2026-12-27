@@ -174,7 +174,7 @@ func TestTooMuchIsSeenEarly(t *testing.T) {
 	for _, c := range []struct {
 		times    int
 		followed bool
-	}{{4, true}, {16, false}} {
+	}{{4, true}, {40, false}} {
 		var spent Effort
 		_, err := Shade(t.Context(), Scene{Latitude: 51, North: 90, Panels: panels, Bodies: []Body{parts(below, c.times)}}, &spent)
 		if (err == nil) != c.followed {
@@ -186,8 +186,8 @@ func TestTooMuchIsSeenEarly(t *testing.T) {
 	}
 }
 
-// A tower far away takes nearly all of its tests at a few places of the sun. The first of them must not look like all.
-func TestAForecastNeverSaysFarTooMuch(t *testing.T) {
+// A tower far away takes nearly all of its tests at a few places of the sun. The first of them should not look like all.
+func TestAForecastOfATowerFarAway(t *testing.T) {
 	const away = 1e5
 	for around := 0.0; around < 360; around += 30 {
 		for high := 3.0; high < 65; high += 12 {

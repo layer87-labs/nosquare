@@ -60,7 +60,7 @@ const (
 	step     = 0.5        // hours of sun time
 	maxTests = 60_000_000 // rays against a body or a triangle: a few seconds
 
-	clearly = 1.3 // times maxTests: what will take at least as much is given up as soon as that is seen
+	clearly = 2.5 // times maxTests: what is expected to take at least as much is given up
 )
 
 // spots is how many places are looked at along each side of a panel: many panels need fewer to say the same.
@@ -189,7 +189,8 @@ func (f *forecast) add(tests int) {
 	f.count, f.sum, f.squares = f.count+1, f.sum+x, f.squares+x*x
 }
 
-// least is what n places take with near certainty: three standard errors below the mean. Where only a few of them take
+// least is what n places will probably take at least: three standard errors below the mean. It can still be too much when
+// the first places are dear ones, which is why far more than the limit has to be expected before anything is given up. Where only a few of them take
 // nearly everything, as with a tower far away, it says little, and nothing is given up.
 func (f *forecast) least(n int) float64 {
 	if f.count < 8 {
