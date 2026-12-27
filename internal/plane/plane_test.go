@@ -266,3 +266,30 @@ func TestTryKeepsTheRestGoing(t *testing.T) {
 		t.Errorf("the end: %v, %v", err, k.Err())
 	}
 }
+
+// Weights give back the point, count only the two ends on a side, and find the same place in another ring.
+func TestWeightsOfARing(t *testing.T) {
+	ring := Ring{{0, 0}, {400, 0}, {400, 100}, {100, 100}, {100, 300}, {0, 300}} // an angle
+	moved := make(Ring, len(ring))
+	for i, p := range ring {
+		moved[i] = P2{2*p[0] + p[1] + 7, p[1] - 3}
+	}
+	at := func(r Ring, weights []float64) (p P2) {
+		for i, w := range weights {
+			p = p.Add(w, r[i])
+		}
+		return p
+	}
+	for _, p := range []P2{{50, 50}, {300, 99}, {1, 299}, {0, 0}, {400, 100}, {250, 0}, {100, 200}, {200, 100}} {
+		weights := ring.Weights(p)
+		if got := at(ring, weights); Dist(got, p) > 1e-3 {
+			t.Errorf("%v comes back as %v", p, got)
+		}
+		if got, want := at(moved, weights), (P2{2*p[0] + p[1] + 7, p[1] - 3}); Dist(got, want) > 1e-2 {
+			t.Errorf("%v lies at %v in the other ring, not %v", p, got, want)
+		}
+	}
+	if w := ring.Weights(P2{100, 0}); w[0] != 0.75 || w[1] != 0.25 || w[2] != 0 || w[5] != 0 {
+		t.Errorf("on a side: %v", w)
+	}
+}

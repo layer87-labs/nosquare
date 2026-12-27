@@ -9,7 +9,10 @@ import (
 	"github.com/layer87-labs/nosquare/observation"
 )
 
-const usualSlab = 250.0 // on the ground and where nothing is known below
+const (
+	usualSlab    = 250.0 // on the ground and where nothing is known below
+	thinnestSlab = 20.0
+)
 
 // foundation is what a storey stands on.
 type foundation struct {
@@ -109,7 +112,7 @@ func (w *work) slab(s *building.Storey, r *building.Room, f foundation) *Slab {
 		if w.floorKnown(r.ID) {
 			over, carried = w.ceilingBelow(f, ring)
 		}
-		over = min(over, low-20)
+		over = min(over, low-thinnestSlab)
 		if !carried {
 			over = low - usualSlab
 		}

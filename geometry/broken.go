@@ -71,12 +71,13 @@ type mark struct {
 	leaning            map[string][]leaningFace
 	recesses           map[string]*niche
 	slabCuts           map[string][]plane.Shape
+	sunk               map[string][]underside
 }
 
 func (w *work) mark() mark {
 	m := mark{
 		out: *w.out, solids: w.solids, undersides: len(w.undersides),
-		spans: maps.Clone(w.spans), leaning: maps.Clone(w.leaning), recesses: maps.Clone(w.recesses), slabCuts: maps.Clone(w.slabCuts),
+		spans: maps.Clone(w.spans), leaning: maps.Clone(w.leaning), recesses: maps.Clone(w.recesses), slabCuts: maps.Clone(w.slabCuts), sunk: maps.Clone(w.sunk),
 	}
 	if w.out.Site != nil {
 		m.site = *w.out.Site
@@ -92,7 +93,7 @@ func (w *work) back(m mark) {
 	m.out.Objects = w.out.Objects // their names are given once; those that nothing has are left out at the end
 	*w.out = m.out
 	w.solids, w.undersides = m.solids, w.undersides[:m.undersides]
-	w.spans, w.leaning, w.recesses, w.slabCuts = m.spans, m.leaning, m.recesses, m.slabCuts
+	w.spans, w.leaning, w.recesses, w.slabCuts, w.sunk = m.spans, m.leaning, m.recesses, m.slabCuts, m.sunk
 }
 
 // part builds something without which the rest still stands. When it cannot be computed, that is reported for the object,
@@ -291,6 +292,13 @@ func (w *work) goneToo() {
 				from, _, _ := strings.Cut(g.From, "/")
 				to, _, _ := strings.Cut(g.To, "/")
 				gone(g.ID, g.State, from, to)
+			}
+		}
+	}
+	for _, s := range w.out.Systems { // a lamp keeps its place without the beam it hangs on
+		for _, n := range s.Nodes {
+			if n.Element != nil && lost(*n.Element) {
+				n.Element = nil
 			}
 		}
 	}
