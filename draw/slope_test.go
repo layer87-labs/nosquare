@@ -280,3 +280,46 @@ func TestAnElevationShowsWhatIsPlannedOutside(t *testing.T) {
 		}
 	}
 }
+
+// Threat: a tree, a fence or a bank somebody plans is missing from the site plan, and nothing says so.
+func TestEverythingPlannedOutsideIsOnTheSitePlan(t *testing.T) {
+	const old = `  - {id: "e-drive", type: "site:driveway", outline: [p-e1, p-e2, p-e3, p-e4], name: "Driveway"}`
+	h := houses.Slope(t)
+	h.Edit("model/plot.yaml", old, old+`
+  - {id: "e-tree-new", type: "site:tree", name: "New tree", state: "planned", at: "p-m1", props: {site.crown: 3000}}
+  - {id: "e-fence-new", type: "site:fence", name: "New fence", state: "planned", line: [p-e1, p-e2]}
+  - {id: "e-hedge-new", type: "site:hedge", name: "New hedge", state: "planned", line: [p-e2, p-e3]}
+  - {id: "e-kerb-new", type: "site:garden_wall", name: "New kerb", state: "planned", line: [p-e3, p-e4]}
+  - {id: "e-gate-new", type: "site:gate", name: "New gate", state: "planned", line: [p-e4, p-e1]}
+  - {id: "e-bank-new", type: "site:bank", name: "New bank", state: "planned", line: [p-m1, p-m2], foot: [p-r3, p-e3]}`)
+	_, r := h.Derive()
+	ids := []string{"e-tree-new", "e-fence-new", "e-hedge-new", "e-kerb-new", "e-gate-new", "e-bank-new"}
+	for _, planned := range []bool{false, true} {
+		for _, view := range []struct {
+			kind, name string
+			ids        []string
+		}{{"site", "site", ids}, {"elevation", "elevation-1", ids[:5]}, {"plan", "plan-ground", ids}, {"outdoor", "outdoor-power", ids}, {"systems", "services-power-ground", ids}} { // the bank is level
+			s := named(t, sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{view.kind}, Show: "plot", Planned: planned}), view.name)
+			dashed := map[string]bool{}
+			for _, x := range s.Drawing.Items {
+				if style := x.Look(); strings.HasSuffix(style.ID, "-new") {
+					dashed[style.ID] = dashed[style.ID] || style.Dash == plannedDash
+				}
+			}
+			if !planned {
+				if len(dashed) > 0 || strings.Contains(onPaper(s), "not there yet") {
+					t.Errorf("%s: %v without being asked", view.kind, dashed)
+				}
+				continue
+			}
+			for _, id := range view.ids {
+				if !dashed[id] {
+					t.Errorf("%s: %s is not drawn as planned", view.kind, id)
+				}
+			}
+			if view.kind != "elevation" && !strings.Contains(onPaper(s), "not there yet: New tree, New fence, New hedge, New kerb, New gate, New bank.") {
+				t.Error("the list does not name them all:", onPaper(s))
+			}
+		}
+	}
+}

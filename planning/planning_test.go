@@ -602,3 +602,42 @@ func TestHeightOutside(t *testing.T) {
 		t.Errorf("a line above the ground: %v", err)
 	}
 }
+
+// Threat: a planned device that is linked to another program can never be dropped again.
+func TestADroppedDeviceTakesItsLinkAlong(t *testing.T) {
+	t.Parallel()
+	files := house(t)
+	b, _ := derive(t, files)
+	files, done := apply(t, files, planning.Request{Device: &planning.Device{Type: "elec:socket", Name: "Socket", Place: wall(b, "r-kitchen", 500, 300)}})
+	const links = "model/bindings/test.yaml"
+	files[links] = []byte("bindings:\n  - {target: \"" + done.Created[0] + "\", entity: \"switch.new\", role: \"state\"}\n  - {target: \"r-kitchen\", entity: \"sensor.old\", role: \"state\"}\n")
+	files, _ = apply(t, files, planning.Request{Remove: done.Created})
+	after, _ := derive(t, files)
+	if after.Node(done.Created[0]) != nil || strings.Contains(string(files[links]), "switch.new") || !strings.Contains(string(files[links]), "sensor.old") {
+		t.Errorf("%s", files[links])
+	}
+}
+
+// The system a planned line came with goes when it holds nothing any more, and its link too.
+func TestAnEmptySystemTakesItsLinkAlong(t *testing.T) {
+	t.Parallel()
+	files := house(t)
+	b, _ := derive(t, files)
+	files, done := apply(t, files, planning.Request{Device: &planning.Device{Type: "plumb:wc", Name: "Toilet", Place: wall(b, "r-kitchen", 500, 300)}})
+	var system string
+	for name, data := range files {
+		if strings.HasPrefix(name, "model/systems/planned-") && strings.Contains(string(data), done.Created[0]) {
+			_, rest, _ := strings.Cut(string(data), `id: "sys-`)
+			id, _, _ := strings.Cut(rest, `"`)
+			system = "sys-" + id
+		}
+	}
+	if system == "" {
+		t.Fatal("it went into a system that was there")
+	}
+	files["model/bindings/test.yaml"] = []byte("bindings:\n  - {target: \"" + system + "\", entity: \"sensor.toilet\", role: \"state\"}\n")
+	files, _ = apply(t, files, planning.Request{Remove: done.Created})
+	if derive(t, files); strings.Contains(string(files["model/bindings/test.yaml"]), "sensor.toilet") {
+		t.Error("the link is left")
+	}
+}

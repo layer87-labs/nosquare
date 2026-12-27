@@ -608,6 +608,9 @@ func (m *Model) servicesDrawing(storey, kind string, scale float64) *drawing {
 	}
 	word := m.t.word
 	notes := []string{word["length_note"], word["drilling_note"]}
+	if m.around && m.onGround(v.storey) {
+		notes = append(notes, m.plannedNote(m.plannedOutside(), 20)...)
+	}
 	if lost := m.linesLeftOut(func(x lostLine) bool { return m.discipline(x.system) == kind }); lost != nil {
 		notes = slices.Concat(notes, lost, []string{word["left_out_lengths"]})
 	}

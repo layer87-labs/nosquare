@@ -55,17 +55,31 @@ func TestACourseThroughTools(t *testing.T) {
 	if !strings.Contains(model, `"`+last+`"`) || !strings.Contains(model, `"gravel"`) || !strings.Contains(model, "fall: 1.5") {
 		t.Errorf("the kerb, the surface and the fall stay:\n%s", model)
 	}
+
+	// taken out, it leaves only the corners that something else needs
+	out := edits(`{"op":"remove","kind":"element","id":"e-new"}`)
+	out.Confirmed = true
+	_, r = asked(t, p, r.Files, out)
+	var left []string
+	for line := range strings.Lines(string(r.Files["model/plot.yaml"])) {
+		if strings.Contains(line, `id: "p-new-`) {
+			left = append(left, line)
+		}
+	}
+	if len(left) != 2 || !strings.Contains(strings.Join(left, ""), `"p-new-1"`) || !strings.Contains(strings.Join(left, ""), `"`+last+`"`) {
+		t.Errorf("left are %v", left)
+	}
 }
 
 func TestRefusedCourses(t *testing.T) {
 	p, files := pool(usual()), hillside(t)
 	for want, args := range map[string]string{
-		"course is missing":        `{"op":"course"}`,
-		"operation 1: along 2":     `{"op":"course","course":{"width":"4m","along":[{"at":"7200,-7000"},{"at":"nowhere"}]}}`,
-		"operation 1: width":       `{"op":"course","course":{"width":"wide","along":[]}}`,
-		"outline comes from the":   `{"op":"course","course":{"width":"4m","along":[]},"values":{"outline":[]}}`,
-		"give the fall once":       `{"op":"course","course":{"width":"4m","fall_percent":2,"along":[]},"values":{"grade":{}}}`,
-		"has no room here: the ne": `{"op":"course","course":{"width":"4m","radius":"9m","along":[{"at":"7200,-7000"},{"at":"7200,-2000"},{"at":"2000,-2000"}]}}`,
+		"course is missing":                   `{"op":"course"}`,
+		"operation 1: along 2":                `{"op":"course","course":{"width":"4m","along":[{"at":"7200,-7000"},{"at":"nowhere"}]}}`,
+		"operation 1: width":                  `{"op":"course","course":{"width":"wide","along":[]}}`,
+		"outline comes from the":              `{"op":"course","course":{"width":"4m","along":[]},"values":{"outline":[]}}`,
+		"give the fall once":                  `{"op":"course","course":{"width":"4m","fall_percent":2,"along":[]},"values":{"grade":{}}}`,
+		"has no room here: a place beside it": `{"op":"course","course":{"width":"4m","radius":"9m","along":[{"at":"7200,-7000"},{"at":"7200,-2000"},{"at":"2000,-2000"}]}}`,
 	} {
 		tool := edits(args)
 		tool.By, tool.Time = "Ada", "2026-12-23T10:00:00+00:00"

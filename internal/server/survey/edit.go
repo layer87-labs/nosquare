@@ -218,7 +218,14 @@ func (j *job) edit(ctx context.Context, now *state) (*Result, error) {
 			removed = append(removed, s.ID)
 		}
 	}
-	unused, err := e.withoutLeftovers(c.Courses)
+	corners, err := e.cornersOf(now, removed, args.Observations)
+	if err != nil {
+		return nil, err
+	}
+	for _, laid := range c.Courses {
+		corners = append(corners, laid.Leftover...)
+	}
+	unused, err := e.withoutLeftovers(corners)
 	if err != nil {
 		return nil, err
 	}
@@ -601,11 +608,49 @@ func (e *editor) write() map[string][]byte {
 }
 
 // forget takes out the observations that speak of removed objects; the core refuses rows about something that is not
-// there. The version before keeps them.
+// there. The version before keeps them. Links to other programs go too, unless there is something of this id again.
 func (e *editor) forget(b *building.Building, removed []string) (count int, err error) {
+	there, err := e.there()
+	if err != nil {
+		return 0, err
+	}
+	for _, path := range e.paths("model/bindings/") {
+		root, err := e.root(path)
+		if err != nil {
+			return 0, err
+		}
+		if l := root.Get("bindings"); l != nil {
+			before := len(l.Items)
+			l.Items = slices.DeleteFunc(l.Items, func(x *canon.Node) bool {
+				target := text(x, "target")
+				return slices.Contains(removed, target) && !there[target]
+			})
+			e.dirty[path] = e.dirty[path] || len(l.Items) < before
+		}
+	}
 	return e.drop(b, func(o *observation.Observation) bool {
 		return slices.ContainsFunc(o.Mentioned(), func(id string) bool { return slices.Contains(removed, id) })
 	})
+}
+
+// there are the ids of all that is in the model as it is now.
+func (e *editor) there() (map[string]bool, error) {
+	ids := map[string]bool{}
+	var walk func(*canon.Node)
+	walk = func(n *canon.Node) {
+		ids[text(n, "id")] = true
+		for _, x := range n.Items {
+			walk(x)
+		}
+	}
+	for _, path := range e.paths("model/") {
+		root, err := e.root(path)
+		if err != nil {
+			return nil, err
+		}
+		walk(root)
+	}
+	return ids, nil
 }
 
 // drop takes out observations.

@@ -71,6 +71,25 @@ type SlopeArea struct {
 	Fall   *geometry.AreaFall `json:"fall,omitempty"`
 	From   string             `json:"from,omitempty"` // labels of the points it falls from and to
 	To     string             `json:"to,omitempty"`
+	// Upper and Lower are what lies at the two ends of the wanted fall, when one of them is a point that was only worked out.
+	// Both are missing when nothing tells the ends apart. From and To are empty then.
+	Upper *SlopeSide `json:"upper,omitempty"`
+	Lower *SlopeSide `json:"lower,omitempty"`
+	// Corners counts the points that were only worked out for this planned surface; they are not among the points of the page.
+	Corners int `json:"corners,omitempty"`
+}
+
+const (
+	SideHouse    = "house"
+	SideBoundary = "boundary" // between the two points in the name
+	SideThing    = "thing"    // a gate, a building
+	SideNear     = "near"     // the nearest point that has a name
+)
+
+// SlopeSide is something a person recognises at the end of a surface.
+type SlopeSide struct {
+	What string `json:"what"`
+	Name string `json:"name,omitempty"`
 }
 
 // SlopeEdge is a wall or bank between two levels.
@@ -181,8 +200,12 @@ func (j *job) slopePage(now *state) (*Result, error) {
 			add(c.Point, c.Mark, c.At, true)
 		}
 	}
+	worked, err := plot.WorkedOut(now.b, g)
+	if err != nil {
+		return nil, err
+	}
 	for _, p := range g.Points {
-		if now.b.Outside(p.ID) && p.X != nil && p.Y != nil {
+		if now.b.Outside(p.ID) && p.X != nil && p.Y != nil && worked[p.ID] == "" {
 			add(p.ID, places.Label(p.ID), geometry.Point2{*p.X, *p.Y}, false)
 		}
 	}
@@ -207,6 +230,15 @@ func (j *job) slopePage(now *state) (*Result, error) {
 		x := SlopeArea{Object: Object{a.ID, names.of(a.Named, a.Type, a.ID)}, Ring: plane.PlanRing(a.Ring), State: a.State, Points: a.Points, Fall: a.Fall}
 		if e := now.b.Element(a.ID); e != nil && e.Grade != nil {
 			x.From, x.To = harmlessText(places.Label(e.Grade.From)), harmlessText(places.Label(e.Grade.To))
+			if worked[e.Grade.From] != "" || worked[e.Grade.To] != "" {
+				x.Upper, x.Lower = endsOf(now, names, &page, e.Grade)
+				x.From, x.To = "", ""
+			}
+		}
+		for _, of := range worked {
+			if of == a.ID {
+				x.Corners++
+			}
 		}
 		if a.Fall != nil && !a.Fall.Wanted && a.Fall.Direction != nil {
 			x.From, x.To = fallsBetween(g, places, a)
@@ -325,6 +357,78 @@ func leftAt(b *building.Building, n *geometry.Node) (count int) {
 // outdated reports whether something was measured from ground that is no longer there.
 func outdated(renewed func(string) []string, point string, o *observation.Observation) bool {
 	return slices.ContainsFunc(renewed(point), func(day string) bool { return geometry.MeasuredBefore(o.Time, day) })
+}
+
+// endsOf names what lies at the two ends of a wanted fall: the house, a gate, a building or a side of the boundary close
+// by, otherwise the nearest point with a name.
+func endsOf(now *state, names *objectNames, page *SlopePage, grade *building.Grade) (upper, lower *SlopeSide) {
+	const close = 1000.0 // mm
+	g, places := now.result.Geometry, plot.NewPlaces(now.result.Geometry)
+	at := func(id string) (geometry.Point2, bool) {
+		for _, p := range g.Points {
+			if p.ID == id && p.X != nil && p.Y != nil {
+				return geometry.Point2{*p.X, *p.Y}, true
+			}
+		}
+		return geometry.Point2{}, false
+	}
+	side := func(p geometry.Point2) *SlopeSide {
+		least, best := close, (*SlopeSide)(nil)
+		look := func(away float64, what, name string) {
+			if away < least {
+				least, best = away, &SlopeSide{what, name}
+			}
+		}
+		for _, x := range g.Site.Barriers { // a gate goes before the boundary it stands on
+			if x.State == building.Existing && x.Type == geometry.GateType && len(x.Line) > 1 {
+				look(plane.SegmentDistance(p, x.Line[0].Plan(), x.Line[len(x.Line)-1].Plan()), SideThing, names.of(x.Named, x.Type, x.ID))
+			}
+		}
+		if best != nil {
+			return best
+		}
+		for _, ring := range page.House {
+			_, away := ring.Nearest(p)
+			look(away, SideHouse, "")
+		}
+		for _, x := range g.Site.Objects {
+			if x.State == building.Existing && x.Type == "site:outbuilding" && len(x.Ring) > 2 {
+				_, away := plane.PlanRing(x.Ring).Nearest(p)
+				look(away, SideThing, names.of(x.Named, x.Type, x.ID))
+			}
+		}
+		if b := g.Site.Boundary; b != nil && len(b.Points) == len(b.Ring) {
+			for i := range b.Ring {
+				n := (i + 1) % len(b.Ring)
+				look(plane.SegmentDistance(p, b.Ring[i].Plan(), b.Ring[n].Plan()), SideBoundary, harmlessText(places.Label(b.Points[i])+"–"+places.Label(b.Points[n])))
+			}
+		}
+		return best
+	}
+	near := func(p geometry.Point2) *SlopeSide {
+		least, best := math.Inf(1), (*SlopeSide)(nil)
+		for _, x := range page.Points {
+			if away := plane.Dist(p, x.At); away < least {
+				least, best = away, &SlopeSide{SideNear, x.Label}
+			}
+		}
+		return best
+	}
+	from, hasFrom := at(grade.From)
+	to, hasTo := at(grade.To)
+	if !hasFrom || !hasTo {
+		return nil, nil
+	}
+	if upper, lower = side(from), side(to); upper == nil {
+		upper = near(from)
+	}
+	if lower == nil {
+		lower = near(to)
+	}
+	if upper == nil || lower == nil || *upper == *lower {
+		return nil, nil // the page says how much it falls, and shows the surface
+	}
+	return upper, lower
 }
 
 // fallsBetween names the corners of an area at the upper and at the lower end of its fall.

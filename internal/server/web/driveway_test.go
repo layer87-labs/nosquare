@@ -3,6 +3,7 @@ package web_test
 import (
 	"encoding/json"
 	"math"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -154,7 +155,7 @@ func TestAnAIPlansADrivewayByItsMiddleLine(t *testing.T) {
 	if at(laid, "smallest_inner_radius_mm") == nil || at(laid, "smallest_width_mm") != 3000.0 || !strings.Contains(written(laid["is"]), "None of this says that a car") {
 		t.Errorf("%v", laid)
 	}
-	if ends := written(laid["ends"]); !strings.Contains(ends, `"what":"boundary"`) || !strings.Contains(ends, `"meets":true`) {
+	if ends := written(laid["ends"]); strings.Contains(ends, `["",""]`) || !strings.Contains(ends, `"what":"boundary"`) || !strings.Contains(ends, `"meets":true`) {
 		t.Errorf("it begins on the boundary: %s", ends)
 	}
 	course["width"], course["radius"] = "3.5m", "4.5m"
@@ -165,6 +166,35 @@ func TestAnAIPlansADrivewayByItsMiddleLine(t *testing.T) {
 	outside, _ := at(plan, "result.on_the_plot").([]any)
 	if len(outside) != 1 || at(outside[0], "name") != "New driveway" || at(outside[0], "surface") != "grass pavers" || at(outside[0], "area_m2") == nil {
 		t.Errorf("the plan names it: %v", outside)
+	}
+
+	args := map[string]any{"building_id": house, "base_version": head, "observations": []any{
+		map[string]any{"kind": "dimension", "target": "e-new", "param": "thickness", "value": 450, "sigma": 20, "source": "statement"}}}
+	added := ai.must("add_observations", args)
+	if added["confirm"] != nil {
+		args["confirm"] = added["confirm"]
+		added = ai.must("add_observations", args)
+	}
+	head = at(added, "head_version.id")
+
+	// Threat: the page about the ground lists every computed corner, and nobody finds the points to measure.
+	ada.post("/account", "name", "Ada", "company", "", "language", "de")
+	ground := "/buildings/" + house + "/ground"
+	page := ada.get(ground).Body
+	for _, want := range []string{"New driveway, geplant: ", "Ecken, berechnet aus dem Verlauf", "soll um 2 % fallen. Oberes Ende: Grenze S1–S2. Unteres Ende: ", "Verwerfen"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page does not say %q", want)
+		}
+	}
+	if strings.Contains(page, "new-1") || strings.Contains(page, "new-from") || !strings.Contains(page, ">E1<") {
+		t.Error("the page lists computed corners, or not the others")
+	}
+	// Threat: once somebody has said how thick it is, the button to discard it refuses.
+	if a := ada.post(ground, "head", written(head)[1:len(written(head))-1], "do", "remove", "area", "e-new"); a.Status != http.StatusSeeOther {
+		t.Fatalf("it cannot be discarded: %d %s", a.Status, a.Body)
+	}
+	if page = ada.get(ground).Body; strings.Contains(page, "New driveway") || strings.Contains(page, "new-1") {
+		t.Error("something of it is left")
 	}
 }
 

@@ -19,6 +19,11 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Fixes
 
+- A planned driveway can be discarded on the page "Ground" also when its thickness, a property or a note was entered. What was said about it goes with it, and so do the corners a course worked out for it. A point that somebody measured, or that something else stands on, such as a found line, stays. `edit_model` does the same with the corners. The same holds for the links to other programs when `change_plan` or `edit_model` takes something away. (#258)
+- German: what does not fit together in a building is said in German, also when an entry is refused. (#258)
+- The site plan with what is planned shows planned trees, fences, hedges, walls, gates and banks, dash-dotted, and names below the drawing everything that is not there yet. Floor plans, plans of lines and plans of what lies outside that have the plot name it too. Elevations show planned fences, hedges, walls, gates and banks too. (#258)
+- The page "Ground" no longer lists each corner a course worked out for a planned surface: one line per surface says how many there are, and the surface is drawn dashed. The fall names what lies at its two ends, such as the gate or a side of the boundary. (#258)
+- "What lies here?" calls a point outside by the name that the lists of the page have. (#258)
 - An old driveway or lawn no longer has 0 m² as soon as something new is planned over it. The site plan, the list of quantities, `nosquare plot list`, the answers to AI clients and pictures without the plan show it as it is today. `geometry.json` only has something new when a shed was recorded before a surface and something is planned or gone: which surfaces lie below it. (#258)
 - "What lies here?", `nosquare dig` and AI clients name lines that are drawn further away but may lie here, because a second place fits their measurements, and the point that one more distance settles. They also say when a line comes up to a device here. (#258)
 - Pictures for AI clients no longer say that a place was not measured when a surface is only covered by something else. (#258)

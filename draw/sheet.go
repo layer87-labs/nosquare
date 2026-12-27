@@ -685,6 +685,9 @@ func (m *Model) planDrawing(storey string, scale float64, markers []Marker) *dra
 		d.blocks = []*Canvas{m.materialLegend(p.used, p.Scale <= 50)}
 	}
 	d.notes = slices.Concat(m.lostLines(storey, ""), m.withoutSheet(), m.leftOut())
+	if m.around && m.onGround(p.storey) {
+		d.notes = append(d.notes, m.plannedNote(m.plannedOutside(), 20)...)
+	}
 	return d
 }
 

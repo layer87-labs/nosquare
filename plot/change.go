@@ -45,6 +45,7 @@ type Change struct {
 	origin furniture.Origin
 	added  map[string]bool // points
 	next   map[string]int  // number for the next id with a stem
+	gone   map[string]bool // what was taken out of the model, with everything measured and said about it
 }
 
 // Outside reports whether a point belongs to the plot, or was added to it by this change.
@@ -438,6 +439,11 @@ func missing(ctx context.Context, store building.Store, path string) error {
 func (c *Change) Write(ctx context.Context, store building.Store, session string) ([]*canon.Node, error) {
 	b := c.b
 	changed := slices.Clone(c.others)
+	forgotten, err := c.withoutGone(ctx, store)
+	if err != nil {
+		return nil, err
+	}
+	changed = append(changed, forgotten...)
 	if c.model {
 		var before []byte
 		if slices.ContainsFunc(b.Files, func(f building.File) bool { return f.Path == File }) {
@@ -447,7 +453,7 @@ func (c *Change) Write(ctx context.Context, store building.Store, session string
 			}
 			before = data
 		}
-		changed = append(changed, &other{File, c.root, before})
+		changed = append(changed, &other{path: File, root: c.root, before: before})
 	}
 	written := 0
 	// restore puts back what was written, also when one of the files refuses, and says why.
@@ -466,7 +472,7 @@ func (c *Change) Write(ctx context.Context, store building.Store, session string
 					return nil, restore(err)
 				}
 			}
-			if err := store.Write(ctx, f.path, f.root.YAML()); err != nil {
+			if err := store.Write(ctx, f.path, f.bytes()); err != nil {
 				return nil, restore(fault.Wrap(fault.IO, f.path, err))
 			}
 			written++

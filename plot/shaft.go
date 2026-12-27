@@ -221,7 +221,7 @@ func (c *Change) shafts(stem, kind, name, german string) (*canon.Node, error) {
 			if err != nil {
 				return nil, err
 			}
-			found = &other{file, root, nil}
+			found = &other{path: file, root: root}
 		}
 		system, nodes := found.root.Get("system"), found.root.Get("nodes")
 		if system == nil || system.Get("type") == nil || system.Get("type").Text != kind || system.Get("source") != nil || nodes == nil || nodes.Kind != canon.List {
@@ -237,6 +237,14 @@ type other struct {
 	path   string
 	root   *canon.Node
 	before []byte // what is written when the building refuses the change; nil: there was no such file
+	lines  []byte // a file of measurements as it becomes, in place of root
+}
+
+func (o *other) bytes() []byte {
+	if o.root == nil {
+		return o.lines
+	}
+	return o.root.YAML()
 }
 
 // file reads another file of the model; what use does not get stays untouched. It is nil when there is none.
@@ -250,7 +258,7 @@ func (c *Change) file(path string) (*other, error) {
 		if f.Path == path {
 			before := f.Root.YAML()
 			root, err := canon.ParseYAML(before, path)
-			return &other{path, root, before}, err
+			return &other{path: path, root: root, before: before}, err
 		}
 	}
 	return nil, nil

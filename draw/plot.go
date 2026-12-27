@@ -138,26 +138,35 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 	}
 	captions = append(m.surfaces(c, mask, as), captions...)
 	for _, b := range s.Banks {
+		over := above
 		if !shown(b.State) {
-			continue
+			if over = mask; !m.shows(b.State) {
+				continue
+			}
 		}
-		free := m.bank(c, b, above, as.color)
-		rows := []string{m.itemName(b.SiteItem)}
+		free := m.bank(c, b, over, as.color)
+		rows := []string{m.nameToCome(b.SiteItem)}
 		if as.detailed && b.Height != nil {
 			rows = append(rows, m.t.fill("bank_height", "height", m.numbers.metres(*b.Height.Value, 10)))
 		}
 		captions = append(captions, caption{free, rows, line("P-TEXT", "thin", b.ID), true})
 	}
 	for _, b := range s.Barriers {
-		if shown(b.State) {
+		if m.shows(b.State) {
 			m.barrier(c, b, as.color)
 		}
 	}
 	for _, o := range s.Objects {
-		if len(o.Ring) > 0 || !shown(o.State) {
+		if len(o.Ring) > 0 || !m.shows(o.State) {
 			continue
 		}
 		at, style := o.Position.Plan(), line("P-TREE", "thin", o.ID)
+		if !shown(o.State) {
+			c.circle(at, o.Size[0]/2, line("P-TREE", "visible", o.ID).dashed(plannedDash), "")
+			c.circle(at, max(o.Size[1]/2, c.mm(0.4)), style, white)
+			c.takeRing(square(at, c.mm(0.8)), 2, 0.5)
+			continue
+		}
 		c.circle(at, o.Size[0]/2, style, "")
 		c.circle(at, max(o.Size[1]/2, c.mm(0.4)), style, as.color)
 		c.takeRing(square(at, c.mm(0.8)), 2, 0.5)
@@ -170,15 +179,15 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 		c.caption(x.free, x.rows, x.style, x.mask)
 	}
 	for _, o := range s.Objects {
-		if len(o.Ring) == 0 && shown(o.State) {
-			c.around(o.Position.Plan(), 1, m.itemName(o.SiteItem), lettering{style: line("P-TEXT", "thin", o.ID), height: small, mask: true})
+		if len(o.Ring) == 0 && m.shows(o.State) {
+			c.around(o.Position.Plan(), 1, m.nameToCome(o.SiteItem), lettering{style: line("P-TEXT", "thin", o.ID), height: small, mask: true})
 		}
 	}
 	if as.detailed {
 		m.stepLevels(c)
 	}
 	for _, b := range s.Barriers {
-		if shown(b.State) && (as.detailed || b.Type == geometry.GateType) {
+		if m.shows(b.State) && (as.detailed || b.Type == geometry.GateType) {
 			m.barrierName(c, b, line("P-TEXT", "thin", b.ID))
 		}
 	}
@@ -186,6 +195,14 @@ func (m *Model) plot(c *Canvas, mask shape, as plotStyle) {
 
 func (m *Model) itemName(x geometry.SiteItem) string {
 	return cmp.Or(m.name(x.Named), m.typeName(x.Type))
+}
+
+// nameToCome is the name of something on the plot, and that it is only planned when it is.
+func (m *Model) nameToCome(x geometry.SiteItem) string {
+	if shown(x.State) {
+		return m.itemName(x)
+	}
+	return m.itemName(x) + ", " + m.t.word["planned"]
 }
 
 func square(at p2, half float64) ring {
@@ -264,7 +281,8 @@ func (c *Canvas) around(at p2, away float64, value string, as lettering) Text {
 	return t
 }
 
-// barrier draws a fence with crosses, a wall and a hedge as an area, and a gate as a bar between two posts.
+// barrier draws a fence with crosses, a wall and a hedge as an area, and a gate as a bar between two posts. A planned one
+// has a dash-dotted line and is not filled.
 func (m *Model) barrier(c *Canvas, b *geometry.Barrier, color string) {
 	l := line(plane.PlanRing(b.Line))
 	if b.Closed {
@@ -274,11 +292,16 @@ func (m *Model) barrier(c *Canvas, b *geometry.Barrier, color string) {
 	if !b.Determined {
 		style.Dash = "undetermined"
 	}
+	small, gate, post, planned := style, "above", color, !shown(b.State)
+	if planned {
+		style.Pen, style.Dash, small.Dash = "visible", plannedDash, ""
+		gate, post = plannedDash, white
+	}
 	switch foot := m.footOf(b.Solids); {
 	case b.Type == geometry.GateType && len(l) > 1:
-		c.line(style.dashed("above"), l...)
+		c.line(style.dashed(gate), l...)
 		for _, end := range []p2{l[0], l[len(l)-1]} {
-			c.ring(style, color, square(end, c.mm(0.6))...)
+			c.ring(small, post, square(end, c.mm(0.6))...)
 		}
 	case b.Type == "site:fence" || foot.Empty():
 		c.line(style, l...)
@@ -289,7 +312,7 @@ func (m *Model) barrier(c *Canvas, b *geometry.Barrier, color string) {
 				at := l[i-1].Add((float64(j)+0.5)*length/count, u)
 				for _, side := range []float64{1, -1} {
 					d := u.Add(side, plane.Left(u))
-					c.line(style, at.Add(-c.mm(0.6), d), at.Add(c.mm(0.6), d))
+					c.line(small, at.Add(-c.mm(0.6), d), at.Add(c.mm(0.6), d))
 				}
 			}
 		}
@@ -298,7 +321,9 @@ func (m *Model) barrier(c *Canvas, b *geometry.Barrier, color string) {
 		if b.Type == "site:hedge" {
 			fill = tint(m.colorOf(b.Type), 0.45)
 		}
-		c.fill(foot, fill, "P-BARRIER")
+		if !planned {
+			c.fill(foot, fill, "P-BARRIER")
+		}
 		c.outline(foot.Simplify(0.5), style)
 	}
 	c.takeLines(c.mm(0.6), 0.5, l)
@@ -310,6 +335,9 @@ func (m *Model) bank(c *Canvas, b *geometry.Bank, above shape, color string) sha
 	style := ink("P-BANK", "thin").in(color).of(b.ID)
 	if !b.Determined || b.Height == nil {
 		style.Dash = "undetermined"
+	}
+	if !shown(b.State) {
+		style.Pen, style.Dash = "visible", plannedDash
 	}
 	top, foot := line(plane.PlanRing(b.Top)), line(plane.PlanRing(b.Foot))
 	draw := func(style Style, l line) {
@@ -387,7 +415,7 @@ func (m *Model) barrierName(c *Canvas, b *geometry.Barrier, style Style) {
 	if len(b.Line) < 2 {
 		return
 	}
-	s, text := longest(line(plane.PlanRing(b.Line))), m.itemName(b.SiteItem)
+	s, text := longest(line(plane.PlanRing(b.Line))), m.nameToCome(b.SiteItem)
 	angle := upright(angleOf(plane.Unit(s.p, s.q)))
 	if settled(s.length()-textWidth(text, c.mm(small), false)) < 0 {
 		return // it would stand beside its neighbour

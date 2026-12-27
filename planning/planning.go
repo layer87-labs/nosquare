@@ -388,8 +388,17 @@ func (e *editor) observe(row map[string]any) error {
 	return nil
 }
 
-// forget takes the observations of removed objects out of all files.
+// forget takes the observations of removed objects out of all files, and their links to other programs.
 func (e *editor) forget(gone map[string]bool) error {
+	for _, name := range e.names("model/bindings/", ".yaml") {
+		root, err := e.root(name)
+		if err != nil {
+			return err
+		}
+		if l := root.Get("bindings"); l != nil {
+			l.Items = slices.DeleteFunc(l.Items, func(x *canon.Node) bool { return gone[text(x, "target")] })
+		}
+	}
 	for _, name := range e.names("observations/", ".jsonl") {
 		nodes, _, err := canon.ParseJSONL(e.files[name], name)
 		if err != nil {
@@ -1129,17 +1138,21 @@ func (e *editor) sweep() error {
 			delete(e.roots, name)
 		}
 	}
+	gone := map[string]bool{}
 	for _, name := range slices.Concat(e.names("model/systems/planned-", ".yaml"), e.names("model/systems/entered-", ".yaml")) {
 		root, err := e.root(name)
 		if err != nil {
 			return err
 		}
 		if len(items(root, "nodes"))+len(items(root, "segments")) == 0 && path.Dir(name) == "model/systems" {
+			if system := root.Get("system"); system != nil {
+				gone[text(system, "id")] = true
+			}
 			delete(e.files, name)
 			delete(e.roots, name)
 		}
 	}
-	return nil
+	return e.forget(gone)
 }
 
 // build makes planned things existing, with what was measured while building them.
