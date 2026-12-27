@@ -127,8 +127,8 @@ jobs:
       - run: go build ./...
       - run: go test -count=1 -timeout 15m $(go list ./... | grep -v /internal/server)
 
-  # Three runners, because a slow one does not get through everything in time. A new package belongs to the third part by
-  # itself, so none is left out.
+  # Four runners, because a slow one does not get through everything in time. A new package belongs to the last part by
+  # itself, so none is left out. Of the packages that take longest, check runs in part 3, planning and plot in part 4.
   # Tests that have to be through within some seconds (alone) come first, one after the other: beside three other packages
   # they measure how busy the runner is. workflow_test.go knows them.
   # What is compiled for the race detector is kept, here and in the job server: main saves it once a day, everything else
@@ -149,10 +149,13 @@ jobs:
             alone: FuzzDerive|TestManyFieldsAreRefusedBeforeTheyTakeLong|TestManyMeasurementsOfOnePoint
             in: ./geometry
           - part: 3
-            pick: grep -vE /(advice|arrange|draw|internal/cli|geometry)$
-            alone: >-
-              TestTooMuchToFollowIsRefused|TestALargePlanStopsWithTheContext|TestLongChainOfFeeders|TestWrapLongWord|TestAQuestionEndsWithTheProgram
-            in: ./solar ./solve ./building ./internal/pdf ./internal/homeassistant
+            pick: grep -E /(check|draft|heat|internal/houses|internal/show|internal/synth|solve|survey)$
+            alone: TestALargePlanStopsWithTheContext
+            in: ./solve
+          - part: 4
+            pick: grep -vE /(advice|arrange|draw|internal/cli|geometry|check|draft|heat|internal/houses|internal/show|internal/synth|solve|survey)$
+            alone: TestTooMuchToFollowIsRefused|TestLongChainOfFeeders|TestWrapLongWord|TestAQuestionEndsWithTheProgram
+            in: ./solar ./building ./internal/pdf ./internal/homeassistant
     name: race ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -173,7 +176,10 @@ jobs:
             ~/.cache/go-build
             ~/go/pkg/mod
           key: race-${{ matrix.part }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ steps.day.outputs.today }}
-          restore-keys: race-${{ matrix.part }}-${{ hashFiles('go.mod', 'go.sum') }}-
+          # a part that has none yet begins with that of part 3
+          restore-keys: |
+            race-${{ matrix.part }}-${{ hashFiles('go.mod', 'go.sum') }}-
+            race-3-${{ hashFiles('go.mod', 'go.sum') }}-
       - run: go test -race -count=1 -p 1 -parallel 1 -timeout 25m -run "^($ALONE)$" $IN
         env:
           CGO_ENABLED: 1
