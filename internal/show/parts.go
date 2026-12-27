@@ -652,6 +652,19 @@ func tree(x *geometry.SiteObject) (trunk, crown [][]plane.P3) {
 	return trunk, crown
 }
 
+// above counts what a picture from above leaves out because it would hide the rooms. What is planned is named.
+func (s *scene) above(e *geometry.Element) int {
+	switch {
+	case !s.wanted(e.State):
+		return 0
+	case e.State == building.Planned:
+		s.missing(e.ID, e.Named, e.State, "it hangs under the ceiling or lies above it, where it would hide the rooms")
+		return 0
+	}
+	s.left[e.ID] = true
+	return 1
+}
+
 // level is a storey from above, with its walls cut off so that they do not hide the rooms.
 func (s *scene) level() {
 	id := s.storey.ID
@@ -698,10 +711,7 @@ func (s *scene) level() {
 		switch {
 		case e.Storey != id && !slices.Contains(e.Storeys, id) || e.On != nil:
 		case s.lowest(e) > base+overhead || s.sloping(e, base+overhead):
-			if s.wanted(e.State) {
-				hung++
-				s.left[e.ID] = true
-			}
+			hung += s.above(e)
 		case s.furniture(e) || e.Object != "":
 			s.element(e)
 		default: // a chimney goes on above
@@ -738,7 +748,11 @@ func (s *scene) level() {
 				for _, piece := range pieces {
 					s.line(x, y, piece, 40)
 				}
-				if len(pieces) == 0 && s.wanted(x.State) {
+				switch {
+				case len(pieces) > 0 || !s.wanted(x.State):
+				case x.State == building.Planned:
+					s.missing(x.ID, x.Named, x.State, "it runs only above the ceiling, below the floor or in the garden")
+				default:
 					beyond++
 					s.left[x.ID] = true
 				}
@@ -900,10 +914,7 @@ func (s *scene) inside() {
 			continue
 		}
 		if s.what.From == above && s.lowest(e) > end-cutAt+overhead {
-			if s.wanted(e.State) {
-				hung++
-				s.left[e.ID] = true
-			}
+			hung += s.above(e)
 			continue
 		}
 		s.element(e)

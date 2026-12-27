@@ -1941,6 +1941,8 @@
 "Pipes and cables that run only above the ceiling, below the floor or in the garden are left out (%d).": "Rohre und Kabel, die nur über der Decke, unter dem Boden oder im Garten verlaufen, sind weggelassen (%d)."
 "The rooms and what is in them are not seen from outside. Pictures of the storeys have them.": "Die Räume und was darin ist, sieht man von außen nicht. Die Bilder der Geschosse zeigen sie."
 "Trenches are not drawn (%d).": "Gräben sind nicht gezeichnet (%d)."
+"it hangs under the ceiling or lies above it, where it would hide the rooms": "es hängt unter der Decke oder liegt darüber und würde die Räume verdecken"
+"it runs only above the ceiling, below the floor or in the garden": "es verläuft nur über der Decke, unter dem Boden oder im Garten"
 "how its eaves are cut is only assumed": "wie seine Traufe geschnitten ist, ist nur angenommen"
 "only its shutter is planned": "nur sein Rollladen ist geplant"
 "where the box of its shutter sits or how wide it is, is only assumed": "wo der Kasten seines Rollladens sitzt oder wie breit er ist, ist nur angenommen"

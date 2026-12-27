@@ -471,7 +471,8 @@ func TestNothingIsLeftOutWithoutAWord(t *testing.T) {
 		look := func(what What, wanted []string) {
 			t.Helper()
 			s := parts(t, g, what)
-			if s.seen.More > 0 { // the lists are full
+			if s.seen.More > 0 {
+				t.Errorf("%s %+v: the lists are full, so nobody can tell what is missing", name, what)
 				return
 			}
 			for id := range s.told {
@@ -664,5 +665,20 @@ func TestTimbersHaveTheColourOfTheirWood(t *testing.T) {
 	}
 	if beam.Props["core.material"] = "test:steel"; ofElement(g, beam) != "metal" {
 		t.Error(ofElement(g, beam))
+	}
+}
+
+// The picture of the house sends people to that of the storey for what is planned inside, so that one has to name it.
+func TestAPlannedBeamIsNamed(t *testing.T) {
+	g := everyKind(t)
+	for _, e := range g.Elements {
+		if e.ID == "e-beam" {
+			e.State = building.Planned
+		}
+	}
+	for _, what := range []What{{}, {Storey: "s-ground"}, {Room: "r-kitchen", From: "above"}} {
+		if s := parts(t, g, what); !slices.Contains(ids(s.seen.NotDrawn), "e-beam") {
+			t.Errorf("%+v: %v", what, s.seen.NotDrawn)
+		}
 	}
 }
