@@ -1985,6 +1985,7 @@
 "Pipes and cables that somebody came across are not in the picture (%d).": "Rohre und Kabel, auf die jemand gestoßen ist, sind nicht im Bild (%d)."
 "Some estimates have closed edges: something about them is only assumed, such as the place or the size, and nobody has measured it.": "Manche Schätzungen haben geschlossene Kanten: Etwas daran ist nur angenommen, etwa der Ort oder die Größe, und niemand hat es gemessen."
 "Hollow spaces are not drawn (%d).": "Hohlräume sind nicht gezeichnet (%d)."
+"The picture has only the colours of a roof. The 3D view also shows its tiles or sheets, a box below the eaves, rafters in sight, and the usual cladding where nobody has entered one.": "Das Bild zeigt von einem Dach nur die Farben. Die 3D-Ansicht zeigt auch Ziegel oder Bahnen, einen Kasten unter der Traufe, sichtbare Sparren und die übliche Verkleidung, wo niemand eine eingetragen hat."
 "Shutters are not drawn, only their boxes.": "Rollläden sind nicht gezeichnet, nur ihre Kästen."
 "These windows and doors have shutters, which the picture does not show: %s.": "Diese Fenster und Türen haben Rollläden, die im Bild nicht zu sehen sind: %s."
 "Pipes and cables that run only above the ceiling, below the floor or in the garden are left out (%d).": "Rohre und Kabel, die nur über der Decke, unter dem Boden oder im Garten verlaufen, sind weggelassen (%d)."

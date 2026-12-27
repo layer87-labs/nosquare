@@ -1,6 +1,7 @@
 package geometry
 
 import (
+	"cmp"
 	"math"
 	"slices"
 
@@ -14,6 +15,7 @@ const (
 	leastFront = 150.0  // mm, height of a box in front, also where the rafters are cut level
 	behindEdge = 20.0   // mm below the covering, where a box begins
 	evenWall   = 30.0   // mm by which the wall behind an eaves may step back
+	mostBeside = 1000.0 // mm that an eaves may go on beside the wall, over a verge; at a hip as far as in front of the wall
 )
 
 // Why a level box is not built.
@@ -107,15 +109,17 @@ func (w *work) box(r *Roof, x *RoofPlane, k int) (*Solid, string) {
 	if len(walls) == 0 {
 		return nil, BoxNoRoom
 	}
-	slices.SortFunc(walls, func(p, q piece) int { return int(math.Copysign(1, p.from-q.from)) })
-	depth := slices.MinFunc(walls, func(p, q piece) int { return int(math.Copysign(1, p.depth-q.depth)) }).depth
-	reached, end := walls[0].from, walls[0].to
+	slices.SortFunc(walls, func(p, q piece) int { return cmp.Compare(p.from, q.from) })
+	depth := slices.MinFunc(walls, func(p, q piece) int { return cmp.Compare(p.depth, q.depth) }).depth
+	start := walls[0].from
+	reached, end := start, start
 	for _, p := range walls {
 		if end = max(end, p.to); p.depth <= depth+evenWall && p.from <= reached+evenWall {
 			reached = max(reached, p.to)
 		}
 	}
-	if depth < leastBox || reached < end-evenWall {
+	beside := max(mostBeside, depth+evenWall)
+	if depth < leastBox || reached < end-evenWall || start > beside || length-reached > beside {
 		return nil, BoxNoRoom
 	}
 	for _, o := range w.out.Openings {

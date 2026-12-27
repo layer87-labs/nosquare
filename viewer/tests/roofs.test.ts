@@ -177,3 +177,10 @@ it('a dormer with a gable has a sheet in its valleys that ends level, and boards
   const reach = (color: string) => Math.max(...front(color).map((p) => p[1]));
   expect(reach('trim_wood')).toBeGreaterThan(1100);
 });
+
+it('a planned roof hides the one below it only with the plan', () => {
+  const model = house((roof, geo) => geo.roofs.push({ ...structuredClone(roof), id: 'e-new', state: 'planned' }));
+  const seen = (patch: Partial<ViewState>) => [...new Set(drawn(model, patch).map((p) => p.entity.id))].sort();
+  expect(seen({})).toEqual(['e-roof']);
+  expect(seen({ states: ['existing', 'planned'] })).toEqual(['e-new', 'e-roof']);
+});

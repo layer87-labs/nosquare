@@ -126,13 +126,14 @@ func TestLevelBoxWithoutRoom(t *testing.T) {
 	const level = "\n    trim: {below: \"level\"}"
 	for _, test := range []struct {
 		name, fields string
-		flush        bool
+		flush, wide  bool
 		want         []string
 	}{
-		{"nothing said", "", true, nil},
-		{"along the slope", "\n    trim: {below: \"slope\"}", true, nil},
-		{"level", level, false, []string{"roof_box_opening"}},
-		{"level, and flush in the south", level, true, []string{"roof_box_no_wall", "roof_box_opening"}},
+		{"nothing said", "", true, false, nil},
+		{"along the slope", "\n    trim: {below: \"slope\"}", true, false, nil},
+		{"level", level, false, false, []string{"roof_box_opening"}},
+		{"level, and flush in the south", level, true, false, []string{"roof_box_no_wall", "roof_box_opening"}},
+		{"level, and the roof goes on over a carport", level, false, true, []string{"roof_box_no_wall"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			h := houses.Example(t, "detached-house")
@@ -140,6 +141,9 @@ func TestLevelBoxWithoutRoom(t *testing.T) {
 			if test.flush {
 				h.Edit("observations/plan.jsonl", `[-300, -500, 3696.2]`, `[-300, -20, 4080.2]`)
 				h.Edit("observations/plan.jsonl", `[11020, -500, 3696.2]`, `[11020, -20, 4080.2]`)
+			}
+			if test.wide {
+				h.Edit("observations/plan.jsonl", `"value": [11020, `, `"value": [17000, `)
 			}
 			b, r := h.Derive()
 			found, err := check.Run(t.Context(), b, r, r.Geometry.InputHash)

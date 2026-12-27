@@ -87,10 +87,12 @@ func TestLevelBoxBelowTheEaves(t *testing.T) {
 		change func(*houses.House)
 		want   string
 	}{
-		"wall flush with the eaves": {eavesAt(20), geometry.BoxNoRoom},
-		"window up to the roof":     {window(1000, 1700), geometry.BoxOpening},
-		"window below it":           {window(1000, 1600), ""},
-		"wall far away":             {eavesAt(1700), geometry.BoxNoRoom},
+		"wall flush with the eaves":              {eavesAt(20), geometry.BoxNoRoom},
+		"window up to the roof":                  {window(1000, 1700), geometry.BoxOpening},
+		"window below it":                        {window(1000, 1600), ""},
+		"wall far away":                          {eavesAt(1700), geometry.BoxNoRoom},
+		"usual verge":                            {vergeAt(9000), ""},
+		"roof goes on over a carport or terrace": {vergeAt(16000), geometry.BoxNoRoom},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, r := roofOfHouse(t, eavesHouse(t, level, c.change))
@@ -99,6 +101,16 @@ func TestLevelBoxBelowTheEaves(t *testing.T) {
 				t.Errorf("%+v", x)
 			}
 		})
+	}
+}
+
+// vergeAt moves the verge in the east to a place; the wall ends at 8000.
+func vergeAt(x float64) func(*houses.House) {
+	return func(h *houses.House) {
+		for id, p := range map[string][2]float64{"p-r-2": {-500, 2900}, "p-r-3": {3500, 6900}, "p-r-5": {7500, 2900}} {
+			h.DropLines("observations/test.jsonl", `"at":"`+id+`"`)
+			h.Add(houses.Row{"id": "o-moved-" + id[4:], "kind": "coordinate", "at": id, "value": []float64{x, p[0], p[1]}, "sigma": 5, "source": "plan"})
+		}
 	}
 }
 
