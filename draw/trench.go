@@ -250,6 +250,14 @@ func (v *standing) cutAt(depth float64, facets [][]p3) []line {
 	return ground
 }
 
+// plannedNote names what is drawn and not there yet.
+func (v *standing) plannedNote() []string {
+	if len(v.planned) == 0 {
+		return nil
+	}
+	return []string{v.m.t.fill("planned_outside", "names", strings.Join(v.planned, ", "))}
+}
+
 // surroundings draws what stands on the plot behind and in front of a view, and the ground where the plane of the view
 // meets it. Hidden is what the building covers. Body is what a section cuts; it is empty for an elevation.
 func (v *standing) surroundings(depth float64, hidden, body shape, cut bool) {
@@ -298,19 +306,27 @@ func (v *standing) surroundings(depth float64, hidden, body shape, cut bool) {
 			silhouette(b.ID, nearest(b.Top, b.Foot), b.Top, b.Foot)
 		}
 	}
-	for _, o := range site.Objects {
-		if !shown(o.State) {
-			continue
+	// toCome draws something that is only planned in its own way, and notes its name when one sees it.
+	toCome := func(x geometry.SiteItem, draw func()) {
+		before, present := len(v.Items), style
+		style = ink("A-TERRAIN", "thin").dashed(plannedDash)
+		if draw(); len(v.Items) > before {
+			if name := cmp.Or(m.name(x.Named), m.typeName(x.Type)); !slices.Contains(v.planned, name) {
+				v.planned = append(v.planned, name)
+			}
 		}
+		style = present
+	}
+	object := func(o *geometry.SiteObject) {
 		k.At(o.ID)
 		if len(o.Ring) > 0 || o.Type != geometry.TreeType {
 			solids(o.ID, m.g.SolidsOf(o))
-			continue
+			return
 		}
 		crown, trunk, height := o.Size[0], o.Size[1], o.Size[2]
 		near := v.frame.depth(o.Position.Plan())
 		if cut && settled(near-depth) < 0 {
-			continue
+			return
 		}
 		foot := flat(o.Position)
 		up := min(crown/2, height/2)
@@ -324,6 +340,21 @@ func (v *standing) surroundings(depth float64, hidden, body shape, cut bool) {
 			tree = k.Difference(tree, hidden)
 		}
 		v.outline(tree.Simplify(0.5), style.of(o.ID))
+	}
+	for _, o := range site.Objects {
+		if shown(o.State) {
+			object(o)
+		} else if m.shows(o.State) {
+			toCome(o.SiteItem, func() { object(o) })
+		}
+	}
+	if !cut { // a section shows where it cuts the new surface, see surfaceToCome
+		for _, a := range site.Areas {
+			if m.toCome(a) && len(a.Planned) > 2 {
+				k.At(a.ID)
+				toCome(a.SiteItem, func() { silhouette(a.ID, nearest(a.Planned), a.Planned) })
+			}
+		}
 	}
 	earth := v.mm(4)
 	for _, l := range v.profile(depth) {
