@@ -1,6 +1,7 @@
 package draw
 
 import (
+	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -235,6 +236,22 @@ func TestNewAndOldSurfaceOnTheSitePlan(t *testing.T) {
 	s = named(t, sheets(t, m, Request{Types: []string{"site"}, Show: "plot"}), "site")
 	if strings.Contains(onPaper(s), "planned") || !slices.Contains(writtenOn(s.Drawing), "33.6 m²") {
 		t.Error("without the plan only what is there is drawn")
+	}
+}
+
+// Many planned things do not fill the sheet with their names.
+func TestAnElevationNamesOnlySomeOfWhatIsPlanned(t *testing.T) {
+	h := houses.Slope(t)
+	drive := `  - {id: "e-drive", type: "site:driveway", outline: [p-e1, p-e2, p-e3, p-e4], name: "Driveway"}`
+	sheds := ""
+	for i := range 12 {
+		sheds += fmt.Sprintf("\n  - {id: \"e-shed-%d\", type: \"site:outbuilding\", name: \"Shed %c\", state: \"planned\", outline: [p-e1, p-e2, p-e3, p-e4]}", i, 'A'+i)
+	}
+	h.Edit("model/plot.yaml", drive, drive+sheds)
+	_, r := h.Derive()
+	s := named(t, sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{"elevation"}, Show: "plot", Planned: true}), "elevation-1")
+	if text := onPaper(s); !strings.Contains(text, "Shed A, Shed B, Shed C, Shed D, Shed E, and 7 more.") || strings.Contains(text, "Shed F") {
+		t.Error(text)
 	}
 }
 

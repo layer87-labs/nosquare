@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/geometry"
@@ -255,7 +256,12 @@ func (v *standing) plannedNote() []string {
 	if len(v.planned) == 0 {
 		return nil
 	}
-	return []string{v.m.t.fill("planned_outside", "names", strings.Join(v.planned, ", "))}
+	const most = 5
+	names := v.planned
+	if rest := len(names) - most; rest > 0 {
+		names = append(slices.Clone(names[:most]), v.m.t.fill("and_more", "n", strconv.Itoa(rest)))
+	}
+	return []string{v.m.t.fill("planned_outside", "names", strings.Join(names, ", "))}
 }
 
 // surroundings draws what stands on the plot behind and in front of a view, and the ground where the plane of the view
