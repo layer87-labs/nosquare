@@ -278,7 +278,7 @@ func (w *work) covers(ring plane.Ring, i int, fronts []front, lower lowerRoof, s
 		}
 		c := seen[nearest]
 		c.from, c.to, c.near, c.far = from, to, c.depth(from), c.depth(to)
-		if c.flush || w.outdoors(c, a, u, n, fronts, atEaves, lower, state) {
+		if c.flush || w.outdoors(c, a, u, n, length, fronts, atEaves, lower, state) {
 			result = append(result, c)
 		}
 	}
@@ -307,41 +307,60 @@ func square(p Point2) plane.Ring {
 
 // outdoors reports whether there is no room between a wall and the edge of the roof in front of it, or only one that ends
 // below the lower roof.
-func (w *work) outdoors(c cover, a, u, n Point2, fronts []front, atEaves bool, lower lowerRoof, state building.State) bool {
+func (w *work) outdoors(c cover, a, u, n Point2, length float64, fronts []front, atEaves bool, lower lowerRoof, state building.State) bool {
 	for _, along := range []float64{0.1, 0.5, 0.9} {
 		s := c.from + along*(c.to-c.from)
+		indoors := false
 		for _, into := range []float64{0.1, 0.5, 0.9} {
 			p := a.Add(s, u).Add(into*c.depth(s), n)
-			if slices.ContainsFunc(w.outlines[c.storey], func(r plane.Ring) bool { return r.Contains(p) }) && !(atEaves && w.noWall(c.storey, p, u, fronts)) && !w.endsBelow(c.storey, p, lower.top, state) {
+			if !slices.ContainsFunc(w.outlines[c.storey], func(r plane.Ring) bool { return r.Contains(p) }) {
+				continue
+			}
+			indoors = indoors || w.inRoom(c.storey, p)
+			if !(atEaves && w.noWall(c.storey, p, u, fronts)) && !w.endsBelow(c.storey, p, lower.top, state) {
 				return false
 			}
 		}
-		if behind := w.behind(c, s, a, u, n, fronts); c.depth(s) > hangsOver && lower.shape.Near(plane.Polygon(square(behind)), 0) && w.endsBelow(c.storey, behind, lower.top, state) {
-			return false // between two rooms that both end below the lower roof
+		if indoors && w.goesOn(c.storey, a.Add(c.depth(s)/2, n), u, length, fronts, state) {
+			if behind, ok := w.behind(c, a.Add(s, u), n, s); ok && lower.shape.Near(plane.Polygon(square(behind)), 0) && w.endsBelow(c.storey, behind, lower.top, state) {
+				return false // an inner wall between two rooms that both end below the lower roof
+			}
 		}
 	}
 	return true
 }
 
-// hangsOver is how far a roof may hang over a wall that stands between two rooms below it, in mm. One further in is an inner
-// wall below the roof.
-const hangsOver = 1000
+// goesOn reports whether a wall that goes up to the roof, or the place of one that is not there, crosses a line along the
+// edge, between it and a wall behind it. So the front of a dormer goes on past an inner wall, and ends at the outer one at
+// its side.
+func (w *work) goesOn(storey string, from, u Point2, length float64, fronts []front, state building.State) bool {
+	crosses := func(ring plane.Ring) bool {
+		inside, _ := plane.Line{from, from.Add(length, u)}.Split([]plane.Area{{ring}})
+		return len(inside) > 0
+	}
+	return slices.ContainsFunc(fronts, func(f front) bool { return f.storey == storey && crosses(f.ring) }) ||
+		slices.ContainsFunc(w.out.Walls, func(x *Wall) bool {
+			return x.Storey == storey && absent(x.State, &Roof{State: state}) && slices.ContainsFunc(x.Solids, func(s Solid) bool { return crosses(plane.PlanRing(s.Bottom)) })
+		})
+}
 
-// behind is a place at the other side of a wall behind an edge.
-func (w *work) behind(c cover, s float64, a, u, n Point2, fronts []front) Point2 {
-	depth := c.depth(s) + 10
-	for again := true; again; {
-		again = false
-		for _, f := range fronts {
-			if f.storey != c.storey {
-				continue
-			}
-			if p := a.Add(s, u).Add(depth, n); f.ring.Contains(p) {
-				depth, again = depth+50, true
-			}
+// behind is a place in the room at the other side of a wall behind an edge.
+func (w *work) behind(c cover, from, n Point2, s float64) (p Point2, ok bool) {
+	const step = 50.0
+	for depth := c.depth(s) + 10; ; depth += step {
+		p = from.Add(depth, n)
+		if w.inRoom(c.storey, p) {
+			return p, true
+		}
+		if !slices.ContainsFunc(w.outlines[c.storey], func(r plane.Ring) bool { return r.Contains(p) }) {
+			return p, false
 		}
 	}
-	return a.Add(s, u).Add(depth, n)
+}
+
+// inRoom reports whether a place lies in a room of a storey.
+func (w *work) inRoom(storey string, p Point2) bool {
+	return slices.ContainsFunc(w.b.Storey(storey).Rooms, func(r *building.Room) bool { return w.rings[r.ID].Contains(p) })
 }
 
 // noWall reports whether a wall that runs along an edge has its place there and is not there, or too low: that is no room.

@@ -184,7 +184,7 @@ func (w *work) cheeks(planned bool) (result map[*Roof][]Solid, lost map[*Roof]bo
 		solids := slices.DeleteFunc(slices.Clone(solids), func(s standing) bool { return !closes(s.state, upper.owner, planned) })
 		below := func(foot plane.Shape, lower roofSlope, soffit plane.Plane) {
 			for _, part := range w.freeOfWalls(w.Intersection(foot, outline), solids, lower.soffit, soffit) {
-				if w.Offset(part.shape, -5).Empty() && slices.ContainsFunc(solids, func(s standing) bool { return s.shape.Near(part.shape, 1) }) {
+				if w.Offset(part.shape, -5).Empty() && !w.inAnyRoom(part.shape.Inside()) && slices.ContainsFunc(solids, func(s standing) bool { return s.shape.Near(part.shape, 1) }) {
 					continue // a wall stands there, a few mm behind the outline of the house
 				}
 				ring := part.shape.Outline()
@@ -253,13 +253,9 @@ func (w *work) cheeks(planned bool) (result map[*Roof][]Solid, lost map[*Roof]bo
 						return plane.Polygon(plane.Rectangle(a, u, plane.Left(u), [2]float64{from, to}, depth))
 					}
 					foot := strip([2]float64{0, cheek})
-					for _, x := range w.closedByWalls(w.Intersection(strip([2]float64{0, 5}), outline), solids, lower.soffit, upper.soffit) {
-						at, end := math.Inf(1), math.Inf(-1)
-						for _, p := range x.Outline() {
-							at, end = min(at, p.Sub(a).Dot(u)), max(end, p.Sub(a).Dot(u))
-						}
+					for _, x := range w.closedByWalls(w.Intersection(strip([2]float64{0, thinnest}), outline), solids, lower.soffit, upper.soffit, a, u) {
 						// also where that wall is thinner than a piece: behind it there could be a window
-						foot = w.Difference(foot, plane.Polygon(plane.Rectangle(a, u, plane.Left(u), [2]float64{at, end}, [2]float64{0, cheek})))
+						foot = w.Difference(foot, plane.Polygon(plane.Rectangle(a, u, plane.Left(u), x, [2]float64{0, cheek})))
 					}
 					if open := overhangs[k]; !open.shape.Empty() {
 						foot = w.Difference(foot, open.shape)
@@ -378,12 +374,27 @@ type limited struct {
 	above *plane.Plane // the top of a wall that ends below the upper roof
 }
 
-// closedByWalls are the parts of a strip where walls stand all the way from the lower roof up to the upper one.
-func (w *work) closedByWalls(foot plane.Shape, solids []standing, soffit, upper plane.Plane) []plane.Shape {
+func (w *work) inAnyRoom(p Point2) bool {
+	return slices.ContainsFunc(w.b.Storeys, func(s *building.Storey) bool { return w.inRoom(s.ID, p) })
+}
+
+// thinnest is how much of a wall has to stand below the edge of a roof to close it, in mm.
+const thinnest = 40
+
+// closedByWalls are the parts of a strip, along the edge from a in direction u, where walls stand all the way from the lower
+// roof up to the upper one and are as thick as the strip.
+func (w *work) closedByWalls(foot plane.Shape, solids []standing, soffit, upper plane.Plane, a, u Point2) (result [][2]float64) {
 	if !slices.ContainsFunc(solids, func(s standing) bool { return s.shape.Near(foot, 0) }) {
 		return nil
 	}
-	var open []plane.Shape
+	along := func(s plane.Shape) [2]float64 {
+		from, to := math.Inf(1), math.Inf(-1)
+		for _, p := range s.Outline() {
+			from, to = min(from, p.Sub(a).Dot(u)), max(to, p.Sub(a).Dot(u))
+		}
+		return [2]float64{from, to}
+	}
+	closed := foot
 	for _, part := range w.freeOfWalls(foot, solids, soffit, upper) {
 		if slices.ContainsFunc(part.shape.Outline(), func(p Point2) bool {
 			low := soffit.Z(p)
@@ -392,10 +403,13 @@ func (w *work) closedByWalls(foot plane.Shape, solids []standing, soffit, upper 
 			}
 			return min(upper.Z(p), part.limit)-low > 10
 		}) {
-			open = append(open, part.shape)
+			closed = w.Difference(closed, plane.Polygon(plane.Rectangle(a, u, plane.Left(u), along(part.shape), [2]float64{-1, thinnest + 1})))
 		}
 	}
-	return w.Parts(w.Difference(foot, w.Union(open...)))
+	for _, part := range w.Parts(closed) {
+		result = append(result, along(part))
+	}
+	return result
 }
 
 // freeOfWalls cuts a strip into pieces with the height up to which no wall stands there, and those above a wall that does
