@@ -446,7 +446,7 @@ func TestABuildingOpensWithoutOneOfItsSteps(t *testing.T) {
 				steps = append(steps, name)
 			}
 		}))
-		if err != nil || len(steps) != 11 {
+		if err != nil || len(steps) != 12 {
 			t.Fatalf("%d steps, %v", len(steps), err)
 		}
 		whole, _ := idsAndTexts(t, r.Geometry)
@@ -480,6 +480,11 @@ func TestABuildingOpensWithoutOneOfItsSteps(t *testing.T) {
 				r.Geometry.Broken = nil
 				here, texts := idsAndTexts(t, r.Geometry)
 				for id := range whole {
+					// A system names its source and its switches also when nobody knows where they stand. The disciplines of
+					// types are words, and some are the ids of layers as well.
+					if name == "points of the plot" && (strings.HasPrefix(texts[id], ".systems ") || strings.HasPrefix(texts[id], ".types.")) {
+						continue
+					}
 					// a trench goes on naming what lies in it: somebody may dig there
 					if !here[id] && texts[id] != "" && !strings.HasPrefix(texts[id], ".site plot-garden.trenches ") {
 						t.Errorf("%s points to %s, which is gone", texts[id], id)

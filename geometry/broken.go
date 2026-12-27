@@ -141,7 +141,7 @@ func (w *work) addition(rule, id string, build func()) bool {
 
 // step does one of the steps in which the parts are built. Parts guard themselves; what happens between them costs the whole
 // step, so that nothing half done is left.
-func (w *work) step(name string, do func()) {
+func (w *work) step(name string, do func()) bool {
 	before := w.mark()
 	outlines, rings, floors, ceilings, voids := maps.Clone(w.outlines), maps.Clone(w.rings), maps.Clone(w.floors), maps.Clone(w.ceilings), maps.Clone(w.voids)
 	if err := w.Try(func() {
@@ -153,7 +153,9 @@ func (w *work) step(name string, do func()) {
 		w.outlines, w.rings, w.floors, w.ceilings, w.voids = outlines, rings, floors, ceilings, voids
 		w.lose(StepLost, w.b.Info.ID, err)
 		w.out.Broken[len(w.out.Broken)-1].Step = name
+		return false
 	}
+	return true
 }
 
 // guarded is a step that looks at everything together after the parts were built. The house stands without what it adds.

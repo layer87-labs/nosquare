@@ -242,6 +242,15 @@ func (w *work) insideHouse(p Point2) bool {
 	return false
 }
 
+// plotPoints is sitePoints as a step: a defect there costs the plot and everything on it, and the house stands.
+func (w *work) plotPoints() (wrong error) {
+	xy, provenance := maps.Clone(w.xy), maps.Clone(w.pointProvenance)
+	if !w.step("points of the plot", func() { wrong = w.sitePoints() }) {
+		w.plot, w.xy, w.pointProvenance = nil, xy, provenance
+	}
+	return cmp.Or(wrong, w.Err())
+}
+
 // sitePoints places the points of the plot. The house is finished by then and does not move.
 func (w *work) sitePoints() error {
 	if w.b.Plot == nil {

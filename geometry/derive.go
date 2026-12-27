@@ -423,7 +423,7 @@ func (w *work) assemble() error {
 	if err := w.Err(); err != nil {
 		return err
 	}
-	if err := w.sitePoints(); err != nil {
+	if err := w.plotPoints(); err != nil {
 		return err
 	}
 	for _, x := range []struct {
@@ -434,7 +434,7 @@ func (w *work) assemble() error {
 		{"what closes the gaps below roofs", w.cheeks}, {"houses and trees around", w.around}, {"cuts of the eaves", w.eavesCuts},
 		{"objects and timbers", w.elements}, {"plot", w.site}, {linesStep, w.systems}, {"solar panels", w.solar},
 	} {
-		if x.name == "" { // without rooms and walls there is no house, and all else points to them
+		if x.name == "" { // each room, wall and window guards itself; without all of them there is no house, and all else points to them
 			x.do()
 		} else {
 			w.step(x.name, x.do)
