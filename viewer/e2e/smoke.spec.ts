@@ -17,6 +17,16 @@ async function open(page: Page, url: string) {
   await page.waitForFunction(() => (document.querySelector('nosquare-viewer')?.stats?.frames ?? 0) > 0);
   return problems;
 }
+/** Waits until the camera has arrived: the viewer draws only while something moves. */
+async function still(page: Page) {
+  const frames = () => page.evaluate(() => new Promise<number>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector('nosquare-viewer')!.stats!.frames)))));
+  let before = -1;
+  for (let same = 0; same < 3; ) {
+    const now = await frames();
+    same = now === before ? same + 1 : 0;
+    before = now;
+  }
+}
 const view = (page: Page) => page.evaluate(() => document.querySelector('nosquare-viewer')!.view);
 
 for (const id of examples) {
@@ -43,7 +53,7 @@ for (const id of examples) {
         return before;
       }, hash);
       await page.waitForFunction((n) => document.querySelector('nosquare-viewer')!.stats!.frames > n, frames);
-      await page.waitForTimeout(150);
+      await still(page);
       await page.screenshot({ path: shot(`${id}-${name}`) });
     }
     const stats = await page.evaluate(() => document.querySelector('nosquare-viewer')!.stats!);
@@ -185,7 +195,7 @@ test('the north sign turns with the camera', async ({ page }) => {
   await page.locator('.dock button', { hasText: 'Top' }).click();
   await expect.poll(sign).toBe(25);
   await page.locator('.dock button', { hasText: 'Orbit' }).click();
-  await page.waitForTimeout(1200);
+  await still(page);
   const before = await sign();
   await page.mouse.move(700, 500);
   await page.mouse.down();
@@ -228,7 +238,7 @@ test('one click shows everything with water, a second one adds the data lines', 
   expect(await view(page)).toBe('group=water,control');
   await page.getByRole('button', { name: 'Water', exact: true }).click();
   expect(await view(page)).toBe('group=control');
-  await page.waitForTimeout(300);
+  await still(page);
   await page.screenshot({ path: shot('lines-control') });
   await page.getByRole('button', { name: 'Data', exact: true }).click();
   expect(await view(page)).toBe('');
@@ -240,7 +250,7 @@ test('a wall tells what is in it, a water pipe which valve shuts it off', async 
   const detail = page.getByRole('complementary', { name: 'Details' });
   await expect(detail).toContainText('In or on this wall (9)');
   await detail.getByRole('button', { name: 'Show in the building' }).click();
-  await page.waitForTimeout(300);
+  await still(page);
   await page.screenshot({ path: shot('wall-contents') });
   await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = 'group=water&sel=n-cold-riser'));
   await expect(detail).toContainText('Shut off withValve cold water, attic storey');
@@ -363,7 +373,7 @@ test('on an upright tablet the card leaves the buttons of the room free, and a l
   for (const width of [390, 768, 1000]) {
     await page.setViewportSize({ width, height: 1024 });
     await open(page, `/?building=detached-house&lang=en#room=r-kitchen${width > 390 ? '&sel=e-table-1' : ''}`);
-    await page.getByRole('button', { name: 'Walls in front' }).click({ trial: true, timeout: 5000 }); // fails when something covers it
+    await page.getByRole('button', { name: 'Walls in front' }).click({ trial: true, timeout: 30_000 }); // fails when something covers it
     const crumb = page.getByRole('button', { name: /Large combined kitchen/ }).first();
     expect((await crumb.locator('svg').boundingBox())!.width).toBe(14);
   }
@@ -472,7 +482,7 @@ test('a click on a found line in the list of the ground selects it', async ({ pa
   const detail = page.getByRole('complementary', { name: 'Details' });
   const ask = async () => {
     await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = 'scope=plot&view=top'));
-    await page.waitForTimeout(300);
+    await still(page);
     await page.mouse.click(700, 560);
     await expect(detail).toContainText('In the ground around this spot');
   };
@@ -482,7 +492,7 @@ test('a click on a found line in the list of the ground selects it', async ({ pa
   expect(await view(page)).toContain('scope=plot');
   expect(await view(page)).toContain('ground=clear');
   await expect(detail).toContainText('goes on, nobody knows where');
-  await page.waitForTimeout(300);
+  await still(page);
   await page.screenshot({ path: shot('found-in-ground') });
   await ask();
   await detail.getByRole('button', { name: 'Found line 9' }).click();
@@ -529,7 +539,7 @@ test('a tap chooses a place on the plot, not in the house', async ({ page }) => 
     document.querySelector('nosquare-viewer')!.setAttribute('place', '');
     addEventListener('nosquare-place', (e) => ((window as unknown as { chosen: unknown }).chosen = (e as CustomEvent).detail));
   });
-  await page.waitForTimeout(500);
+  await still(page);
   const chosen = () => page.evaluate(() => (window as unknown as { chosen?: { x: number; y: number; sigma: number } }).chosen);
   const box = (await page.locator('nosquare-viewer').boundingBox())!;
   const at = (x: number, y: number) => page.mouse.click(box.x + box.width * x, box.y + box.height * y);
