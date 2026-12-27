@@ -215,10 +215,15 @@ func TestDrawGoesOnWhenTheListFails(t *testing.T) {
 // Without the places of the sections the floor plans have no marks of them, and say so.
 func TestPlansWithoutSectionMarksSaySo(t *testing.T) {
 	m := modelOf(t, load(t, "detached-house"), "en", 0)
-	m.stairs = append([]*geometry.Stair{}, m.stairs...)
-	m.stairs[0] = nil // whatever looks at it for a section panics
-	jobs, err := m.fork(t.Context()).jobs(Request{Types: []string{"plan", "section"}})
-	if err != nil || jobs[len(jobs)-1].blank.name != "section" || jobs[len(jobs)-1].lost == nil {
+	// The outline of the stair crosses itself, so whatever looks at it for a section needs an operation. That one panics. A nil
+	// pointer would be an exception of the processor, and recovering from one can end a program on Windows (golang/go#81238).
+	stair := *m.stairs[0]
+	stair.Footprint = slices.Clone(stair.Footprint)
+	stair.Footprint[0], stair.Footprint[1] = stair.Footprint[1], stair.Footprint[0]
+	m.stairs = append([]*geometry.Stair{&stair}, m.stairs[1:]...)
+	list := m.fork(plane.Probed(t.Context(), func() { panic("a defect") }))
+	jobs, err := list.jobs(Request{Types: []string{"plan", "section"}})
+	if err != nil || jobs[len(jobs)-1].blank.name != "section" || !errors.As(jobs[len(jobs)-1].lost, new(*fault.Panic)) || len(list.Defects()) != 1 {
 		t.Fatalf("%v, %+v", err, jobs)
 	}
 	m = modelOf(t, load(t, "detached-house"), "en", 0)
