@@ -98,7 +98,8 @@ type standing struct {
 func (w *work) closeRoofs() {
 	now, _ := w.cheeks(false)
 	then := now
-	if slices.ContainsFunc(w.out.Walls, func(x *Wall) bool { return x.State == building.Planned }) {
+	if slices.ContainsFunc(w.out.Walls, func(x *Wall) bool { return x.State == building.Planned }) ||
+		slices.ContainsFunc(w.out.Roofs, func(x *Roof) bool { return x.State == building.Planned }) {
 		var lost map[*Roof]bool
 		then, lost = w.cheeks(true)
 		for r := range lost { // named already; what is there now stays better than a part
@@ -114,8 +115,9 @@ func (w *work) closeRoofs() {
 
 // cheeks closes the upright gaps where one roof plane ends above another, as at the sides of dormers and cross
 // gables. Where a wall stands in the gap only the part below its foot is added. Eaves outside the plan stay open, and so
-// does an overhang: there the wall behind it closes the gap. planned: with
-// the walls that are only planned.
+// does an overhang: there the wall behind it closes the gap. Above a roof
+// that is only planned, or gone, nothing is closed in the house as it is. planned: with the walls and roofs that are only
+// planned.
 func (w *work) cheeks(planned bool) (result map[*Roof][]Solid, lost map[*Roof]bool) {
 	result, lost = map[*Roof][]Solid{}, map[*Roof]bool{}
 	var slopes []roofSlope
@@ -228,7 +230,7 @@ func (w *work) cheeks(planned bool) (result map[*Roof][]Solid, lost map[*Roof]bo
 				if w.Err() != nil {
 					return
 				}
-				if !lower.shape.Near(outside, 0) {
+				if !closes(lower.owner.State, upper.owner, planned) || !lower.shape.Near(outside, 0) {
 					continue
 				}
 				for _, beside := range w.Parts(w.Intersection(outside, lower.shape)) {
@@ -408,7 +410,12 @@ func (w *work) freeOfWalls(foot plane.Shape, solids []standing, soffit, upper pl
 			if slices.ContainsFunc(tall, func(o standing) bool { return o.top.Z(at) > s.top.Z(at) && o.shape.Distance(at) < 1e-6 }) {
 				continue // a taller one stands here
 			}
-			result = append(result, limited{shape: p, limit: math.Inf(1), above: &s.top})
+			// the wall ends below the lower roof at one side and inside it at the other: a piece for each, as its foot is flat
+			from, to := p.Bounds()
+			higher := w.Intersection(p, plane.Plane{A: soffit.A - s.top.A, B: soffit.B - s.top.B, C: soffit.C - s.top.C}.Below(0, from, to))
+			for _, part := range append(w.Parts(higher), w.Parts(w.Difference(p, higher))...) {
+				result = append(result, limited{shape: part, limit: math.Inf(1), above: &s.top})
+			}
 			covered = w.Difference(covered, p)
 		}
 	}

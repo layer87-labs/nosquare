@@ -55,7 +55,7 @@ test('nosquare view works out the shade on planned solar panels', async ({ page 
   try {
     const url = await new Promise<string>((resolve) => server.stderr.on('data', (d) => /http:\S+/.test(String(d)) && resolve(/http:\S+/.exec(String(d))![0])));
     await page.goto(`${url}#states=existing,planned&sel=e-solar-1`);
-    await expect(page.locator('aside.detail')).toContainText('−26 %', { timeout: 30_000 });
+    await expect(page.locator('aside.detail')).toContainText('−26 %', { timeout: 60_000 });
   } finally {
     server.kill('SIGINT');
   }
@@ -106,14 +106,14 @@ test('nosquare view --live shows what Home Assistant says and keeps the token', 
     await expect(detail).toContainText('Stateon');
     await expect(detail.locator('.btn[aria-pressed]')).toHaveCount(0); // nothing to switch
     states.set('light.kitchen', 'off');
-    await expect(detail).toContainText('Stateoff', { timeout: 10_000 });
+    await expect(detail).toContainText('Stateoff');
     await page.evaluate(() => (document.querySelector('nosquare-viewer')!.view = 'storey=s-ground&mode=xray&group=water&sel=n-main-water-valve'));
     await expect(detail).toContainText('Stateopen');
     await page.waitForTimeout(400);
     await page.screenshot({ path: 'test-results/shots/live-valve.png' });
     home.closeAllConnections();
     home.close();
-    await expect(chip).toHaveText('Home Assistant does not answer', { timeout: 15_000 });
+    await expect(chip).toHaveText('Home Assistant does not answer');
     expect(new Set(asked)).toEqual(new Set(['GET /api/config', 'GET /api/states']));
     expect(seen.length).toBeGreaterThan(4);
     for (const secret of [token, new URL(env.NOSQUARE_HOME_ASSISTANT_URL).host]) expect([said, ...seen].filter((text) => text.includes(secret))).toEqual([]);

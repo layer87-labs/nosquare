@@ -1,0 +1,99 @@
+# Does what the instructions tell somebody new, on machines that have nothing of ours: docs/testing.md and CONTRIBUTING.md.
+# Every week, because Go, Node.js, PostgreSQL and browsers change without us, and when the commands themselves change.
+name: first-steps
+
+on:
+  pull_request:
+    paths: [.devcontainer/**, internal/cmd/dev/**, docs/first-feature.md, .github/workflows/first-steps.yml]
+  schedule:
+    - cron: "23 6 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: first-steps-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # as root in the container, like somebody who tries it out
+  empty-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: ubuntu:24.04
+      options: --init
+    steps:
+      - run: apt-get update && apt-get install -y git ca-certificates
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: sh .devcontainer/install.sh
+      - run: go run ./internal/cmd/dev setup
+      - run: go run ./internal/cmd/dev quick
+      - run: go run ./internal/cmd/dev test ./internal/server/store -run TestMigrate -v
+      - run: go run ./internal/cmd/dev e2e -g "north sign"
+
+  # like an editor does it: the folder belongs to number 1000, and dev works in it
+  dev-container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag nosquare-dev .devcontainer
+      - run: |
+          prepare=$(jq -r .postCreateCommand .devcontainer/devcontainer.json)
+          sudo cp -r . "$RUNNER_TEMP/nosquare"
+          sudo chown -R 1000:1000 "$RUNNER_TEMP/nosquare"
+          docker run --rm --init --volume "$RUNNER_TEMP/nosquare:/workspaces/nosquare" --workdir /workspaces/nosquare nosquare-dev sh -euxc "
+            test \"\$(id -u)\" = 1000
+            $prepare
+            go run ./internal/cmd/dev quick
+            go run ./internal/cmd/dev test ./internal/server/store -run TestMigrate -v
+            go run ./internal/cmd/dev e2e -g 'north sign'"
+
+  # does what docs/first-feature.md says, word for word
+  first-feature:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm --prefix viewer ci --ignore-scripts
+      - run: go run ./internal/cmd/dev example
+
+  # without anything but Go and Node.js
+  others:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: go run ./internal/cmd/dev setup
+      - run: go run ./internal/cmd/dev quick
+      - run: go run ./internal/cmd/dev test ./object
+      - run: go run ./internal/cmd/dev e2e -g "north sign"

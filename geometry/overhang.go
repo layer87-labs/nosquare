@@ -20,7 +20,7 @@ func absent(wall building.State, roof *Roof) bool {
 	return wall == building.Removed && roof.State != building.Removed || wall == building.Planned && roof.State != building.Planned
 }
 
-// closes says of a wall whether it counts below a roof. planned: in the house with the plan.
+// closes says of a wall or roof whether it counts below a roof. planned: in the house with the plan.
 func closes(wall building.State, roof *Roof, planned bool) bool {
 	return !absent(wall, roof) || planned && wall == building.Planned
 }

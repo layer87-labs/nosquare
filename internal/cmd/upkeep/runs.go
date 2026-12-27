@@ -32,6 +32,9 @@ type workflowRun struct {
 
 const dependabotUpdates = "dynamic/dependabot/dependabot-updates"
 
+// The workflow houses looks at other houses every week. That these are fine says nothing about the one that was not.
+const otherEveryTime = ".github/workflows/houses.yml"
+
 // dependabotDays is how far to look back for Dependabot: some of its tasks run once a month. The other workflows are
 // asked for their last results, however old these are.
 const dependabotDays = 35
@@ -66,6 +69,9 @@ func lastResults(runs []workflowRun) map[string]workflowRun {
 	for _, r := range runs {
 		if strings.HasPrefix(r.Event, "pull_request") || r.Status != "completed" || r.Conclusion != "success" && !r.failed() {
 			continue
+		}
+		if r.Path == otherEveryTime && r.Event == "schedule" && !r.failed() {
+			continue // only somebody who looks at the same houses again settles it
 		}
 		if before, there := last[r.name()]; !there || before.ID < r.ID {
 			last[r.name()] = r
@@ -104,7 +110,8 @@ func failureText(failed map[string]failure) string {
 		rows = append(rows, failed[name].String())
 	}
 	return "These ran by themselves and failed the last time. Until they work, fixes may not come in or not go out. " +
-		"Most of them run again within a day. If one stays here, open its run and read the red step.\n\n" +
+		"Most of them run again within a day. If one stays here, open its run and read the red step. " +
+		"`houses.yml` looks at other houses every week, so it stays here until somebody has started it by hand with the same first number and it was green.\n\n" +
 		"| What | Day | Run |\n|---|---|---|\n" + strings.Join(rows, "\n") +
 		"\n\nA release stands here when the changelog has its version and nothing came out. It is started again, unless somebody " +
 		"has cancelled it or new lines wait above it; then the next release takes its lines along.\n\n" +

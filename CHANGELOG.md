@@ -15,6 +15,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 - An old driveway or lawn no longer has 0 m² as soon as something new is planned over it. The site plan, the list of quantities, `nosquare plot list`, the answers to AI clients and pictures without the plan show it as it is today. `geometry.json` stays as it was. (#258)
 - Pictures for AI clients no longer say that a place was not measured when a surface is only covered by something else. (#258)
+- A roof that is only planned, or that is gone, no longer adds pieces of wall to the house as it is, in the worst case across a window. With the plan, a planned roof counts. Nothing is stored differently; the pieces are gone when a building is opened. (#267)
+- No narrow slot is left any more between a dormer and the roof below it where a side wall of the dormer is too low. (#267)
 
 ## 0.15.0 — 2026-12-27
 
