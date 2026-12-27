@@ -2615,6 +2615,7 @@
           "size_provenance": {"$ref": "#/$defs/provenance"},
           "ring": {"$ref": "#/$defs/ring3", "description": "of an outbuilding and of an object: the box around it"},
           "solids": {"type": "array", "items": {"$ref": "#/$defs/solid"}, "description": "empty with an object"},
+          "areas_below": {"type": "integer", "minimum": 0, "description": "since 1.11; of an outbuilding: how many of areas lie below it, from the first on. The others were recorded later and lie on top of it. Absent when all lie below it, or when nothing on the plot is planned or removed"},
           "object": {"type": "string", "description": "since 1.6; key into objects: the shape of something made from a template. position is then the middle of its back"},
           "direction": {"$ref": "#/$defs/point2", "description": "since 1.6; with an object: along its back, the front lies to the left of it"},
           "assumed": {"$ref": "#/$defs/assumed"}, "steps": {"$ref": "#/$defs/steps"}, "fixed": {"$ref": "#/$defs/fixed"},

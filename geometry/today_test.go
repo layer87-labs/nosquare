@@ -1,10 +1,14 @@
 package geometry_test
 
 import (
+	"encoding/json"
 	"errors"
 	"math"
+	"slices"
+	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/internal/plane"
@@ -111,5 +115,121 @@ func TestAnAreaThatFailsIsNotKnown(t *testing.T) {
 	k.Fail(errors.New("a defect"))
 	if today := r.Geometry.Today(k); today.Area(by("e-drive")) != nil || today.Area(by("e-lawn")) == nil {
 		t.Error("the driveway below the plan is unknown, the lawn beside it is known")
+	}
+}
+
+// Three things over each other, in every order and state: a surface is never larger than its outline, has the size that is
+// computed on its own from what was recorded after it, and is as in geometry.json when nothing is planned or gone. The same
+// holds for a file that was written and read again, as for drawings.
+func TestEveryOrderOfWhatCoversTheGround(t *testing.T) {
+	const old = `  - {id: "e-drive", type: "site:driveway", outline: [p-e1, p-e2, p-e3, p-e4], name: "Driveway"}`
+	outlines := map[string]string{"path": "p-e2, p-e3, p-d2", "outbuilding": "p-e1, p-e2, p-e3", "lawn": "p-e1, p-e2, p-e4", "terrace_roof": "p-e1, p-e3, p-e4"}
+	kinds := [][3]string{
+		{"path", "outbuilding", "lawn"}, {"path", "lawn", "outbuilding"}, {"outbuilding", "path", "lawn"},
+		{"outbuilding", "lawn", "path"}, {"lawn", "path", "outbuilding"}, {"lawn", "outbuilding", "path"}, {"terrace_roof", "path", "lawn"},
+	}
+	states := []building.State{building.Existing, building.Planned, building.Removed}
+	there := func(s building.State) bool { return s == building.Existing }
+	name := func(kind string) string {
+		if kind == "drive" {
+			return "e-drive"
+		}
+		return "e-x-" + strings.ReplaceAll(kind, "_", "-")
+	}
+	for _, order := range kinds {
+		for n := range 27 {
+			state := [3]building.State{states[n%3], states[n/3%3], states[n/9]}
+			text := ""
+			for i, kind := range order {
+				text += "\n" + `  - {id: "` + name(kind) + `", type: "site:` + kind + `", state: "` + string(state[i]) + `", outline: [` + outlines[kind] + `]}`
+			}
+			h := houses.Slope(t)
+			h.Edit("model/plot.yaml", old, old+text)
+			_, r := h.Derive()
+			data, err := json.Marshal(r.Geometry)
+			if err != nil {
+				t.Fatal(err)
+			}
+			again := &geometry.Geometry{}
+			if err := json.Unmarshal(data, again); err != nil {
+				t.Fatal(err)
+			}
+			for from, g := range map[string]*geometry.Geometry{"": r.Geometry, "read again: ": again} {
+				k := plane.NewKit(t.Context())
+				today := g.Today(k)
+				whole := map[string]plane.Shape{}
+				for _, a := range g.Site.Areas {
+					whole[a.ID] = k.Sound(plane.PlanRing(a.Ring))
+				}
+				for _, o := range g.Site.Objects {
+					if len(o.Ring) > 2 {
+						whole[o.ID] = k.Sound(plane.PlanRing(o.Ring))
+					}
+				}
+				for i, kind := range append([]string{"drive"}, order[:]...) {
+					id := name(kind)
+					at := slices.IndexFunc(g.Site.Areas, func(a *geometry.SiteArea) bool { return a.ID == id })
+					if at < 0 {
+						continue
+					}
+					a, mine := g.Site.Areas[at], building.Existing
+					if i > 0 {
+						mine = state[i-1]
+					}
+					if mine == building.Removed {
+						continue
+					}
+					var off []plane.Shape // none of it lies below the house
+					for j, other := range order {
+						area := other == "path" || other == "lawn"
+						covers := j+1 > i && there(state[j])
+						if mine == building.Planned {
+							covers = other == "outbuilding" && state[j] != building.Removed || area && j+1 > i && state[j] == building.Planned
+						}
+						if covers && other != kind {
+							off = append(off, whole[name(other)])
+						}
+					}
+					want := k.Difference(whole[id], k.Union(off...)).Area() / 1e6
+					got, sum := today.Area(a), 0.0
+					for _, f := range today.Facets(a) {
+						sum += plane.PlanRing(f).SquareMetres()
+					}
+					switch {
+					case got == nil || math.Abs(*got-want) > 0.02 || math.Abs(sum-want) > 0.05:
+						t.Errorf("%s%v %v: %s has %v m², pieces %v, not %v", from, order, state, id, *got, sum, want)
+					case *got > whole[id].Area()/1e6+0.01:
+						t.Errorf("%s%v %v: %s is larger than its outline", from, order, state, id)
+					case n == 0 && *got != *a.Area.Value:
+						t.Errorf("%s%v: %s has %v m², %v in the file", from, order, id, *got, *a.Area.Value)
+					}
+				}
+				if k.Err() != nil {
+					t.Fatal(k.Err())
+				}
+			}
+		}
+	}
+}
+
+// Only what somebody has to know is in the file, which is then of the new format.
+func TestAShedBelowASurfaceIsInTheFile(t *testing.T) {
+	const old = `  - {id: "e-drive", type: "site:driveway", outline: [p-e1, p-e2, p-e3, p-e4], name: "Driveway"}`
+	const shed = `  - {id: "e-shed", type: "site:outbuilding", outline: [p-e1, p-e2, p-e3]}`
+	for name, c := range map[string]struct {
+		text string
+		want bool
+	}{
+		"nothing planned": {shed + "\n" + old, false},
+		"on top of all":   {old + "\n" + `  - {id: "e-x", type: "site:path", state: "planned", outline: [p-e1, p-e2, p-e3]}`, false},
+		"below one":       {shed + "\n" + old + "\n" + `  - {id: "e-x", type: "site:path", state: "planned", outline: [p-e1, p-e2, p-e3]}`, true},
+	} {
+		h := houses.Slope(t)
+		h.Edit("model/plot.yaml", old, c.text)
+		_, r := h.Derive()
+		has := slices.ContainsFunc(r.Geometry.Site.Objects, func(x *geometry.SiteObject) bool { return x.AreasBelow != nil })
+		if has != c.want || (r.Geometry.Version == "1.11") != c.want {
+			t.Errorf("%s: %v, format %s", name, has, r.Geometry.Version)
+		}
 	}
 }

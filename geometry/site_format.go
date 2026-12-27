@@ -194,6 +194,9 @@ type SiteObject struct {
 	SizeProvenance Provenance `json:"size_provenance"`
 	Ring           []Point3   `json:"ring,omitempty"`
 	Solids         []Solid    `json:"solids"`
+	// AreasBelow is how many of the areas lie below one with an outline, from the first on: the others were recorded later
+	// and lie on top of it. Nil means all of them, or that nothing on the plot is planned or gone, so that nobody has to know.
+	AreasBelow *int `json:"areas_below,omitempty"`
 	// Object is the shape of what was made from a template, a key of objects, instead of Solids. Position is then the
 	// middle of its back, and Direction runs along the back; the front lies to the left of it.
 	Object    string  `json:"object,omitempty"`

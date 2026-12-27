@@ -1,6 +1,7 @@
 package geometry
 
 import (
+	"math"
 	"slices"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -23,8 +24,20 @@ type Today struct {
 	low, high plane.P2 // around everything that is planned or gone
 	some      bool     // there is something
 	house     *plane.Shape
-	upper     []onTop // by the place of an area: what lies on top of it; built from the last one on
+	all       []outlined // what covers the ground, the last one first
+	upper     []onTop    // what lies on top of all[i] and of everything after it in the list
 }
+
+// outlined is something that was recorded with an outline, and covers what was recorded before it.
+type outlined struct {
+	*SiteItem
+	ring []Point3
+	area bool
+	at   int // its place among all of them
+}
+
+// outlined is false for what stands at a point, which covers no ground.
+func (x *SiteObject) outlined() bool { return x.Object == "" && len(x.Ring) > 2 }
 
 // onTop is what lies on top of an area.
 type onTop struct{ there, gone plane.Shape }
@@ -35,34 +48,38 @@ func (g *Geometry) Today(k *plane.Kit) *Today {
 	if g.Site == nil {
 		return t
 	}
-	add := func(x *SiteItem, ring []Point3) {
-		if thereToday(x.State) || len(ring) < 3 {
-			return
+	for i, x := range g.Site.Areas {
+		if len(x.Ring) > 2 {
+			t.all = append(t.all, outlined{&x.SiteItem, x.Ring, true, 2*i + 1})
 		}
-		low, high := plane.PlanRing(ring).Bounds()
+	}
+	for _, x := range g.Site.Objects {
+		if x.outlined() {
+			below := len(g.Site.Areas)
+			if x.AreasBelow != nil {
+				below = *x.AreasBelow
+			}
+			t.all = append(t.all, outlined{&x.SiteItem, x.Ring, false, 2 * below})
+		}
+	}
+	slices.SortStableFunc(t.all, func(a, b outlined) int { return b.at - a.at })
+	for _, x := range t.all {
+		if thereToday(x.State) {
+			continue
+		}
+		low, high := plane.PlanRing(x.ring).Bounds()
 		if !t.some {
 			t.low, t.high, t.some = low, high, true
-			return
+			continue
 		}
 		t.low = plane.P2{min(t.low[0], low[0]), min(t.low[1], low[1])}
 		t.high = plane.P2{max(t.high[0], high[0]), max(t.high[1], high[1])}
-	}
-	for _, x := range g.Site.Areas {
-		add(&x.SiteItem, x.Ring)
-	}
-	for _, x := range g.Site.Objects {
-		if stands(x) {
-			add(&x.SiteItem, x.Ring)
-		}
 	}
 	return t
 }
 
 // Err is what made something impossible to compute.
 func (t *Today) Err() error { return t.k.Err() }
-
-// stands reports whether an object covers the ground below it.
-func stands(x *SiteObject) bool { return !Overhead(x.Type) && x.Object == "" }
 
 // touches is false for most of what has nothing to do with a plan.
 func (t *Today) touches(ring []Point3) bool {
@@ -74,34 +91,32 @@ func boxesMeet(r plane.Ring, low, high plane.P2) bool {
 	return from[0] < high[0] && to[0] > low[0] && from[1] < high[1] && to[1] > low[1]
 }
 
-// above is what lies on top of the area at a place in the list: objects and every later area.
-func (t *Today) above(at int) onTop {
-	areas := t.g.Site.Areas
-	if t.upper == nil {
-		var there, gone []plane.Shape
-		for _, x := range t.g.Site.Objects {
-			switch {
-			case !stands(x) || !t.touches(x.Ring):
-			case thereToday(x.State):
-				there = append(there, t.k.Sound(plane.PlanRing(x.Ring)))
-			default:
-				gone = append(gone, t.k.Sound(plane.PlanRing(x.Ring)))
-			}
-		}
-		t.upper = []onTop{{t.k.Union(there...), t.k.Union(gone...)}}
+// find is the place of an area in the list of all, -1 when it is not there.
+func (t *Today) find(a *SiteArea) int {
+	return slices.IndexFunc(t.all, func(x outlined) bool { return x.SiteItem == &a.SiteItem })
+}
+
+// above is what lies on top of an area: everything with an outline that was recorded after it, as in the derivation.
+func (t *Today) above(a *SiteArea) onTop {
+	at := t.find(a)
+	if at < 0 {
+		return onTop{}
 	}
-	for n := len(t.upper); n < len(areas)-at; n++ { // upper[n] holds for areas[len(areas)-1-n]
-		c, x := t.upper[n-1], areas[len(areas)-n]
-		if t.touches(x.Ring) {
-			if shape := t.k.Sound(plane.PlanRing(x.Ring)); thereToday(x.State) {
-				c.there = t.k.Union(c.there, shape)
-			} else {
-				c.gone = t.k.Union(c.gone, shape)
+	for n := len(t.upper); n <= at; n++ {
+		var c onTop
+		if n > 0 {
+			c = t.upper[n-1]
+			if x := t.all[n-1]; t.touches(x.ring) {
+				if shape := t.k.Sound(plane.PlanRing(x.ring)); thereToday(x.State) {
+					c.there = t.k.Union(c.there, shape)
+				} else {
+					c.gone = t.k.Union(c.gone, shape)
+				}
 			}
 		}
 		t.upper = append(t.upper, c)
 	}
-	return t.upper[len(areas)-1-at]
+	return t.upper[at]
 }
 
 func (t *Today) onGround() plane.Shape {
@@ -114,14 +129,10 @@ func (t *Today) onGround() plane.Shape {
 // belowPlan is the part of an area that is there today although its facets leave it out: only something planned or removed
 // lies on it.
 func (t *Today) belowPlan(a *SiteArea) plane.Shape {
-	if t.g.Site == nil || !thereToday(a.State) || !t.touches(a.Ring) {
+	if !thereToday(a.State) || !t.touches(a.Ring) {
 		return plane.Shape{}
 	}
-	at := slices.Index(t.g.Site.Areas, a)
-	if at < 0 {
-		return plane.Shape{}
-	}
-	on := t.above(at)
+	on := t.above(a)
 	below := t.k.Intersection(t.k.Sound(plane.PlanRing(a.Ring)), on.gone)
 	if below.Empty() {
 		return below
@@ -129,20 +140,19 @@ func (t *Today) belowPlan(a *SiteArea) plane.Shape {
 	return t.k.Difference(below, t.k.Union(on.there, t.onGround()))
 }
 
-// Extent is a surface as it is today. One that is planned or gone has all its outline but the house and what stands there or
-// is planned to: it does not matter which other surfaces were recorded after it.
+// Extent is a surface as it is today, also where the ground is not known. One that is planned or gone has all its outline but
+// the house and what stands there or is planned to: it does not matter which other surfaces were recorded after it.
 func (t *Today) Extent(a *SiteArea) plane.Shape {
-	if thereToday(a.State) {
-		all := []plane.Shape{t.belowPlan(a)}
-		for _, f := range a.Facets {
-			all = append(all, t.k.Sound(plane.PlanRing(f)))
-		}
-		return t.k.Union(all...)
-	}
 	off := []plane.Shape{t.onGround()}
-	for _, x := range t.g.Site.Objects {
-		if x.State.Or() != building.Removed && stands(x) && len(x.Ring) > 2 {
-			off = append(off, t.k.Sound(plane.PlanRing(x.Ring)))
+	low, high := plane.PlanRing(a.Ring).Bounds()
+	at := t.find(a)
+	for i, x := range t.all {
+		covers := i < at && thereToday(x.State)
+		if !thereToday(a.State) {
+			covers = !x.area && x.State.Or() != building.Removed && !Overhead(x.Type)
+		}
+		if covers && boxesMeet(plane.PlanRing(x.ring), low, high) {
+			off = append(off, t.k.Sound(plane.PlanRing(x.ring)))
 		}
 	}
 	return t.k.Difference(t.k.Sound(plane.PlanRing(a.Ring)), t.k.Union(off...))
@@ -152,19 +162,22 @@ func (t *Today) Extent(a *SiteArea) plane.Shape {
 // What is there today or gone takes nothing off it, although the recorded area leaves that out too. False when the recorded
 // one is right.
 func (t *Today) visible(a *SiteArea) (plane.Shape, bool) {
-	if a.State.Or() != building.Planned || t.g.Site == nil || len(a.Ring) < 3 {
+	at := t.find(a)
+	if a.State.Or() != building.Planned || at < 0 {
 		return plane.Shape{}, false
 	}
 	low, high := plane.PlanRing(a.Ring).Bounds()
-	on := func(ring []Point3) bool { return len(ring) > 2 && boxesMeet(plane.PlanRing(ring), low, high) }
 	var later []plane.Shape
-	wrong := slices.ContainsFunc(t.g.Site.Objects, func(x *SiteObject) bool { return x.State.Or() == building.Removed && stands(x) && on(x.Ring) })
-	for _, x := range t.g.Site.Areas[slices.Index(t.g.Site.Areas, a)+1:] {
+	wrong := false
+	for i, x := range t.all {
+		stands := !x.area && x.State.Or() != building.Removed && !Overhead(x.Type)
 		switch {
-		case !on(x.Ring):
-		case x.State.Or() == building.Planned:
-			later = append(later, t.k.Sound(plane.PlanRing(x.Ring)))
-		default:
+		case !boxesMeet(plane.PlanRing(x.ring), low, high):
+		case i > at: // below it, but something that stands there is no part of a new surface
+			wrong = wrong || stands
+		case i < at && x.area && x.State.Or() == building.Planned:
+			later = append(later, t.k.Sound(plane.PlanRing(x.ring)))
+		case i < at && !stands:
 			wrong = true
 		}
 	}
@@ -191,7 +204,7 @@ func (t *Today) Area(a *SiteArea) *float64 {
 	switch {
 	case t.k.Err() != nil && (other || t.touches(a.Ring)):
 		return nil
-	case area-*a.Area.Value >= least:
+	case math.Abs(area-*a.Area.Value) >= least:
 		return new(plane.Round(area, 2))
 	}
 	return a.Area.Value
@@ -209,10 +222,21 @@ func (t *Today) Facets(a *SiteArea) [][]Point3 {
 	return append(slices.Clone(a.Facets), t.OnTerrain(below)...)
 }
 
-// OnTerrain cuts a shape along the pieces of the ground as it is.
+// Edge is how far the ground is known: to the boundary, or without one around everything that is recorded. Nil when it is not.
+func (s *Site) Edge() plane.Ring {
+	if s.Boundary != nil {
+		return plane.PlanRing(s.Boundary.Ring)
+	}
+	return plane.PlanRing(s.Terrain.Outline)
+}
+
+// OnTerrain cuts a shape along the pieces of the ground as it is. What lies beyond the Edge has none.
 func (t *Today) OnTerrain(s plane.Shape) (facets [][]Point3) {
 	if s.Empty() {
 		return nil
+	}
+	if edge := t.g.Site.Edge(); t.g.Site.Terrain.Outline != nil { // without the strip around it, which belongs to nothing
+		s = t.k.Intersection(s, t.k.Sound(edge))
 	}
 	low, high := s.Bounds()
 	for _, f := range t.g.Site.Terrain.Facets {
