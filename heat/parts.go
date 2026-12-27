@@ -342,7 +342,7 @@ func (e *Envelope) lack(b *building.Building, g *geometry.Geometry, lang string)
 			e.without = append(e.without, text)
 		}
 	}
-	lossy := len(g.Broken) > 0
+	lossy := slices.ContainsFunc(g.Broken, func(x *geometry.Broken) bool { return !x.OnlyLook() })
 	for _, x := range e.Gaps {
 		switch x.Why {
 		case "lost":

@@ -175,6 +175,23 @@ export interface Eaves {
   /** The cut goes less far than it should: a wall stands there. */
   stops?: boolean;
 }
+/** What somebody has said about the edge of a roof; what is missing nobody has said. */
+export interface Trim {
+  front?: 'wood' | 'metal' | 'plaster' | 'none';
+  below?: 'slope' | 'level' | 'open';
+  /** Of the underside, when it differs from the front. */
+  material?: 'wood' | 'metal' | 'plaster';
+  /** red, brown, anthracite, grey, green, white or #rrggbb. */
+  color?: string;
+}
+export interface SideTrim extends Trim {
+  /** From this corner of the ring to the next one. */
+  side: number;
+  /** Below level eaves: the body back to the wall. */
+  box?: Solid;
+  /** Why there is none although it was asked for. */
+  instead?: 'room' | 'opening';
+}
 export interface Roof extends Status {
   id: string;
   name: string | null;
@@ -201,7 +218,13 @@ export interface Roof extends Status {
     total_source?: string;
     /** Since 1.10: how the lower edges are cut. The underside ends further in than the ring, except where it is plumb. */
     eaves?: Eaves[];
+    /** Since 1.11: edges that are clad in another way than the trim of the roof says, and those with a level underside. */
+    trims?: SideTrim[];
   }[];
+  /** Since 1.11: named as in Trim, or absent when it is that of the material. */
+  covering_color?: string;
+  /** Since 1.11. */
+  trim?: Trim;
   /** Since 1.8: nobody knows the fall of this flat roof, so it is level here. */
   fall_unknown?: boolean;
   /** Since 1.1: upright faces between a plane and a lower one beside it. */

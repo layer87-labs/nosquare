@@ -33,7 +33,7 @@ elements:
     names: {de: "Sparren Süd"}
     type: "core:rafter"
     line: ["p-rafters-south-1", "p-rafters-south-2"]
-    ends: "plumb"
+    ends: ["square", "plumb"]
     last: true
     towards: "p-rafters-south-3"
   - id: "e-rafters-north"
@@ -41,7 +41,7 @@ elements:
     names: {de: "Sparren Nord"}
     type: "core:rafter"
     line: ["p-rafters-north-1", "p-rafters-north-2"]
-    ends: "plumb"
+    ends: ["square", "plumb"]
     last: true
     towards: "p-rafters-north-3"
   - id: "e-collar-ties"

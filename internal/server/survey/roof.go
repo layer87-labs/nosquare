@@ -114,6 +114,8 @@ type RoofPage struct {
 	Windows  RoofWindows  `json:"windows"`
 	// Cuts are the eaves of all roofs, and how they are cut.
 	Cuts []RoofCuts `json:"cuts,omitempty"`
+	// Looks are what the roofs are covered and clad with.
+	Looks []RoofLook `json:"looks,omitempty"`
 }
 
 // P2 is a place on the plan in mm.
@@ -1164,7 +1166,7 @@ func (j *job) roofPage(now *state) (*Result, error) {
 		return nil, err
 	}
 	page := j.roofNow(now, args.Over)
-	page.Windows, page.Cuts = j.windowsNow(now), j.roofCuts(now)
+	page.Windows, page.Cuts, page.Looks = j.windowsNow(now), j.roofCuts(now), j.roofLooks(now)
 	return answeredWithin(page, visibleJSON, planBytes)
 }
 
@@ -1405,8 +1407,12 @@ func (b *roomBuilder) held(model *building.Building, id string, ids []string) (b
 		}
 		for i, x := range n.Items {
 			if mine && n.Keys[i] == "planes" {
-				for _, side := range x.Items {
-					if len(side.Keys) > 2 {
+				for _, side := range x.Items { // what all are covered with goes over to another shape
+					known := 2
+					if side.Get("material") != nil {
+						known++
+					}
+					if len(side.Keys) > known || text(side, "material") != text(x.Items[0], "material") {
 						return true
 					}
 				}
@@ -1461,7 +1467,11 @@ func (b *roomBuilder) reshape(id string, ids []string, before, shape, side strin
 			if i < len(planes.Items) {
 				planes.Items[i].Set("points", fields("points", points).Get("points"))
 			} else {
-				planes.Items = append(planes.Items, fields("id", strconv.Itoa(i+1), "points", points))
+				side := fields("id", strconv.Itoa(i+1), "points", points)
+				if material := text(planes.Items[0], "material"); material != "" {
+					side.Set("material", canon.NewString(material))
+				}
+				planes.Items = append(planes.Items, side)
 			}
 		}
 		planes.Items = planes.Items[:len(roofPlanes(shape, ids))]
