@@ -22,7 +22,7 @@ func TestCutOfTheEavesOnThePage(t *testing.T) {
 	if n := strings.Count(page.Body, "In the model: Square to the slope, assumed"); n != 2 || !strings.Contains(page.Body, `<select name="cut"><option value="" selected>Not known`) {
 		t.Fatalf("%d eaves: %s", n, page.Body)
 	}
-	edges := regexp.MustCompile(`name="edge" value="([^"]+)"`).FindAllStringSubmatch(page.Body, -1)
+	edges := regexp.MustCompile(`name="edge" value="([^"]+)"><select name="eaves_cut"`).FindAllStringSubmatch(page.Body, -1)
 	if len(edges) != 2 {
 		t.Fatalf("%v", edges)
 	}
