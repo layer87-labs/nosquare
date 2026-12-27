@@ -718,3 +718,30 @@ func (t Thing) Middle() (at [2]float64, known bool) {
 	}
 	return at, len(t.At) > 0
 }
+
+// sideOf is what the side of the roof is called on which a field of panels lies, with a number where there are more fields.
+func sideOf(b *building.Building, g *geometry.Geometry, field, lang string) string {
+	i := slices.IndexFunc(g.Solar, func(f *geometry.SolarField) bool { return f.ID == field })
+	if i < 0 {
+		return ""
+	}
+	on, name := g.Solar[i].OnRoof, field
+	for _, s := range planning.Slopes(b, g, lang) {
+		if s.Roof == on.Roof && s.Plane == on.Plane {
+			name = s.Name
+		}
+	}
+	number, all := 0, 0
+	for k, f := range g.Solar {
+		if f.OnRoof == on {
+			all++
+			if k <= i {
+				number++
+			}
+		}
+	}
+	if all > 1 {
+		name += " " + strconv.Itoa(number)
+	}
+	return name
+}
