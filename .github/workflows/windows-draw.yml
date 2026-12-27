@@ -1,0 +1,47 @@
+name: windows-draw
+# Temporary, for issue #296. The branch is deleted afterwards.
+on:
+  push:
+    branches: ["claude/windows-draw-*"]
+permissions:
+  contents: read
+jobs:
+  draw:
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1, 2, 3, 4, 5, 6, 7, 8]
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - shell: pwsh
+        run: (Get-CimInstance Win32_Processor).Name
+      - shell: bash
+        env:
+          CGO_ENABLED: 0
+        run: |
+          go version
+          go run ./.github/windows-draw/main.go
+          go test -c -o before.exe ./draw
+          cp .github/windows-draw/not_made_test.go.txt draw/not_made_test.go
+          go test -c -o after.exe ./draw
+          cd draw
+          ten() {
+            ended=0
+            for i in 1 2 3 4 5 6 7 8 9 10; do
+              if ! "$@" > out.txt 2>&1; then ended=$((ended+1)); cp out.txt failed.txt; fi
+            done
+            echo "RESULT $1 ${2#-test.run=} failed $ended of 10"
+            if [ $ended -gt 0 ]; then head -12 failed.txt; rm failed.txt; fi
+          }
+          ten ../before.exe -test.run=TestPlansWithoutSectionMarksSaySo
+          ten ../before.exe -test.run=TestADefectCostsOneSheet
+          ten ../after.exe -test.run=TestPlansWithoutSectionMarksSaySo
+          if ../after.exe -test.timeout 10m > all.txt 2>&1; then echo "RESULT after, all tests: ok"; else echo "RESULT after, all tests: failed"; tail -30 all.txt; fi
