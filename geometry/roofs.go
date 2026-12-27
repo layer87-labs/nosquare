@@ -3,6 +3,7 @@ package geometry
 import (
 	"cmp"
 	"math"
+	"reflect"
 	"slices"
 
 	"github.com/layer87-labs/nosquare/building"
@@ -74,12 +75,16 @@ func (w *work) roof(e *building.Element) *Roof {
 			one.Azimuth = pointer(direction(-fit.A, -fit.B))
 		}
 		result.Planes = append(result.Planes, one)
-		w.undersides = append(w.undersides, underside{plane.Polygon(ring), plane.Fit(one.Underside), given})
+		w.undersides = append(w.undersides, underside{e.ID, e.State, plane.Polygon(ring), plane.Fit(one.Underside), given})
 	}
 	return result
 }
 
-const cheek = 100.0 // mm, thickness of what closes a gap
+const (
+	cheek   = 100.0  // mm, thickness of what closes a gap
+	leansTo = 500.0  // mm, a lower roof that ends so near a wall leans against it
+	deepest = 2000.0 // mm, no roof hangs out further in front of a house
+)
 
 // standing is a wall solid as an obstacle.
 type standing struct {
@@ -89,25 +94,52 @@ type standing struct {
 	state     building.State
 }
 
-// cheeks closes the upright gaps where one roof plane ends above another, as at the sides of dormers and cross
-// gables. Where a wall stands in the gap only the part below its foot is added. Eaves outside the plan stay open, and so
-// does an overhang: there the wall behind it closes the gap.
-func (w *work) cheeks() {
-	type slope struct {
-		owner       *Roof
-		ring        plane.Ring
-		shape       plane.Shape
-		top, soffit plane.Plane
-	}
-	var slopes []slope
-	for _, r := range w.out.Roofs {
-		for _, p := range r.Planes {
-			ring := plane.PlanRing(p.Ring)
-			slopes = append(slopes, slope{r, ring, plane.Polygon(ring), plane.Fit(p.Ring), plane.Fit(p.Underside)})
+// closeRoofs adds the cheeks. Those of the house with the plan are there when a planned wall takes the place of one.
+func (w *work) closeRoofs() {
+	now, _ := w.cheeks(false)
+	then := now
+	if slices.ContainsFunc(w.out.Walls, func(x *Wall) bool { return x.State == building.Planned }) {
+		var lost map[*Roof]bool
+		then, lost = w.cheeks(true)
+		for r := range lost { // named already; what is there now stays better than a part
+			then[r] = now[r]
 		}
 	}
+	for _, r := range w.out.Roofs {
+		if r.Cheeks = now[r]; !reflect.DeepEqual(now[r], then[r]) {
+			r.CheeksPlanned = pointer(append([]Solid{}, then[r]...))
+		}
+	}
+}
+
+// cheeks closes the upright gaps where one roof plane ends above another, as at the sides of dormers and cross
+// gables. Where a wall stands in the gap only the part below its foot is added. Eaves outside the plan stay open, and so
+// does an overhang: there the wall behind it closes the gap. planned: with
+// the walls that are only planned.
+func (w *work) cheeks(planned bool) (result map[*Roof][]Solid, lost map[*Roof]bool) {
+	result, lost = map[*Roof][]Solid{}, map[*Roof]bool{}
+	var slopes []roofSlope
+	eaves := map[*Roof]plane.Ring{}
+	for _, r := range w.out.Roofs {
+		var shapes []plane.Shape
+		for _, p := range r.Planes {
+			ring := plane.PlanRing(p.Ring)
+			slopes = append(slopes, roofSlope{r, ring, plane.Polygon(ring), plane.Fit(p.Ring), plane.Fit(p.Underside)})
+			shapes = append(shapes, plane.Polygon(ring))
+		}
+		if len(r.Planes) == 1 {
+			eaves[r] = slopes[len(slopes)-1].ring
+			continue
+		}
+		w.At(r.ID)
+		w.addition(ClosingsMissing, r.ID, func() {
+			if parts := w.Parts(w.Union(shapes...)); len(parts) == 1 {
+				eaves[r] = parts[0].Outline().Clean()
+			}
+		})
+	}
 	if len(slopes) == 0 {
-		return
+		return result, lost
 	}
 	var plan []plane.Ring
 	for _, s := range w.b.Storeys {
@@ -115,7 +147,10 @@ func (w *work) cheeks() {
 	}
 	var outline plane.Shape
 	if !w.addition(ClosingsMissing, w.out.Roofs[0].ID, func() { outline = union(w, plan) }) {
-		return
+		for _, r := range w.out.Roofs {
+			lost[r] = true
+		}
+		return result, lost
 	}
 	var solids []standing
 	for _, x := range w.out.Walls {
@@ -141,10 +176,11 @@ func (w *work) cheeks() {
 		}
 	}
 	slices.SortStableFunc(solids, func(a, b standing) int { return cmp.Or(cmp.Compare(a.low, b.low), cmp.Compare(a.high, b.high)) })
-	close := func(upper slope) {
-		solids := slices.DeleteFunc(slices.Clone(solids), func(s standing) bool { return absent(s.state, upper.owner) })
-		fill := func(foot plane.Shape, lower slope) {
-			for _, part := range w.freeOfWalls(w.Intersection(foot, outline), solids, lower.soffit, upper.soffit) {
+	shared := map[*Roof][]*overhang{}
+	close := func(upper roofSlope) {
+		solids := slices.DeleteFunc(slices.Clone(solids), func(s standing) bool { return !closes(s.state, upper.owner, planned) })
+		below := func(foot plane.Shape, lower roofSlope, soffit plane.Plane) {
+			for _, part := range w.freeOfWalls(w.Intersection(foot, outline), solids, lower.soffit, soffit) {
 				ring := part.shape.Outline()
 				low := liftTo(ring, lower.soffit.Z)
 				if part.above != nil {
@@ -153,19 +189,41 @@ func (w *work) cheeks() {
 				high := make([]Point3, len(ring))
 				tallest := 0.0
 				for k, p := range ring {
-					high[k] = p.At(max(low[k][2], min(upper.soffit.Z(p), part.limit)))
+					high[k] = p.At(max(low[k][2], min(soffit.Z(p), part.limit)))
 					tallest = max(tallest, high[k][2]-low[k][2])
 				}
 				if tallest > 10 {
-					upper.owner.Cheeks = append(upper.owner.Cheeks, w.prism("body", low, high))
+					result[upper.owner] = append(result[upper.owner], w.prism("body", low, high))
 				}
 			}
 		}
-		overhangs := make([]*overhang, len(slopes)) // over each lower plane
+		fill := func(foot plane.Shape, lower roofSlope) { // up to the plane that is there: behind an edge a hip leads to another
+			for _, o := range slopes {
+				if o.owner == upper.owner && o.shape.Near(foot, 0) {
+					if part := w.Intersection(foot, o.shape); part.Area() > 1 {
+						below(part, lower, o.soffit)
+						foot = w.Difference(foot, o.shape)
+					}
+				}
+			}
+			below(foot, lower, upper.soffit)
+		}
+		overhangs := make([]*overhang, len(slopes)) // over each lower plane; the sides of a roof with one outline share them
+		if eaves[upper.owner] != nil {
+			if known := shared[upper.owner]; known != nil {
+				overhangs = known
+			}
+			shared[upper.owner] = overhangs
+		}
 		for i, a := range upper.ring {
 			c := upper.ring[(i+1)%len(upper.ring)]
 			u, length := plane.Unit(a, c), plane.Dist(a, c)
 			outside := plane.Polygon(plane.Rectangle(a, u, plane.Left(u), [2]float64{0, length}, [2]float64{-5, -1}))
+			for _, o := range slopes { // the roof goes on there, as behind its ridge
+				if at := plane.Mid(a, c); o.owner == upper.owner && math.Abs(o.soffit.Z(a)-upper.soffit.Z(a)) < 50 && math.Abs(o.soffit.Z(at)-upper.soffit.Z(at)) < 50 {
+					outside = w.Difference(outside, o.shape)
+				}
+			}
 			for k, lower := range slopes {
 				if w.Err() != nil {
 					return
@@ -179,7 +237,11 @@ func (w *work) cheeks() {
 						continue
 					}
 					if overhangs[k] == nil {
-						overhangs[k] = w.overhang(upper.ring, w.fronts(upper.owner, upper.shape, upper.soffit, cheek), lowerRoof{lower.shape, lower.top})
+						ring, at := upper.ring, lowerRoof{lower.shape, lower.top}
+						if whole := eaves[upper.owner]; whole != nil {
+							ring = whole
+						}
+						overhangs[k] = w.overhang(ring, w.fronts(upper.owner, plane.Polygon(ring), at, planned), at, upper.owner.State)
 					}
 					strip := func(depth [2]float64) plane.Shape {
 						return plane.Polygon(plane.Rectangle(a, u, plane.Left(u), [2]float64{from, to}, depth))
@@ -187,27 +249,80 @@ func (w *work) cheeks() {
 					foot := strip([2]float64{0, cheek})
 					if open := overhangs[k]; !open.shape.Empty() {
 						foot = w.Difference(foot, open.shape)
-						for _, x := range open.back[i] {
-							if from-1 <= x.at && x.at <= to+1 {
+						for _, x := range open.back {
+							if at, _, ok := x.along(a, u); ok && from-1 <= at && at <= to+1 {
 								fill(w.Difference(x.shape, open.shape), lower)
 							}
 						}
-						if under := open.under[i]; !under.Empty() { // what is below the wall behind the edge
-							fill(w.Intersection(w.Intersection(under, strip([2]float64{cheek, open.deepest + cheek})), w.Offset(lower.shape, cheek)), lower)
+						for _, x := range open.under { // what is below the wall behind the edge
+							if _, _, ok := x.along(a, u); ok {
+								fill(w.Intersection(w.Intersection(x.shape, strip([2]float64{cheek, open.deepest + cheek})), w.Offset(lower.shape, leansTo)), lower)
+							}
 						}
 					}
 					fill(foot, lower)
+					done := []plane.Shape{overhangs[k].shape}
+					for _, x := range overhangs[k].under {
+						done = append(done, x.shape)
+					}
+					fill(w.Difference(w.atHouse(outline, a, u, from, to), w.Union(done...)), lower)
 				}
 			}
 		}
 	}
 	for _, upper := range slopes {
 		w.At(upper.owner.ID)
-		before := len(upper.owner.Cheeks)
+		before := len(result[upper.owner])
 		if !w.addition(ClosingsMissing, upper.owner.ID, func() { close(upper) }) {
-			upper.owner.Cheeks = upper.owner.Cheeks[:before]
+			result[upper.owner], lost[upper.owner] = result[upper.owner][:before], true
+			delete(shared, upper.owner) // it can be half finished
 		}
 	}
+	return result, lost
+}
+
+// roofSlope is a plane of a roof.
+type roofSlope struct {
+	owner       *Roof
+	ring        plane.Ring
+	shape       plane.Shape
+	top, soffit plane.Plane
+}
+
+// atHouse is where the gap below the edge of a roof is closed when the edge lies in front of the house: along the outside
+// of the house, behind the edge from one place on it to another.
+func (w *work) atHouse(outline plane.Shape, a, u Point2, from, to float64) plane.Shape {
+	n := plane.Left(u)
+	var result []plane.Shape
+	for _, ring := range outline.Rings() {
+		for i, p := range ring {
+			q := ring[(i+1)%len(ring)]
+			if outline.Distance(plane.Mid(p, q).Add(1, plane.Left(plane.Unit(p, q)))) > 0 { // the house lies to the left
+				p, q = q, p
+			}
+			if plane.Unit(p, q).Dot(u) < 0.2 { // another side
+				continue
+			}
+			start, end := max(from, p.Sub(a).Dot(u)), min(to, q.Sub(a).Dot(u))
+			if end-start < 1 {
+				continue
+			}
+			depth := func(s float64) float64 {
+				return p.Sub(a).Dot(n) + q.Sub(p).Dot(n)*(s-p.Sub(a).Dot(u))/q.Sub(p).Dot(u)
+			}
+			near, far := depth(start), depth(end)
+			if min(near, far) < 0 || max(near, far) < 1 || max(near, far) > deepest {
+				continue
+			}
+			at := func(s, d float64) Point2 { return a.Add(s, u).Add(d, n) }
+			if free := w.Sound(plane.Ring{at(start, 0), at(end, 0), at(end, far), at(start, near)}); w.Intersection(free, outline).Area() > 1e3 {
+				continue // another side of the house stands before it
+			}
+			result = append(result, w.Sound(plane.Ring{at(start, near), at(end, far), at(end, far+cheek), at(start, near+cheek)}))
+		}
+	}
+	// the strip at the edge itself is there already
+	return w.Difference(w.Union(result...), plane.Polygon(plane.Rectangle(a, u, n, [2]float64{from, to}, [2]float64{0, cheek})))
 }
 
 // gapBetween finds the part of an edge along which one roof plane ends above another.
@@ -260,12 +375,16 @@ func (w *work) freeOfWalls(foot plane.Shape, solids []standing, soffit, upper pl
 			}
 			// a wall that ends below the lower roof does not close the gap above it
 			if s.high > lowest+10 {
-				result, found = append(result, limited{shape: p, limit: s.low}), true
+				from, to := p.Bounds()
+				for _, gap := range w.Parts(w.Intersection(p, soffit.Below(s.low, from, to))) { // elsewhere its foot is above no gap
+					result = append(result, limited{shape: gap, limit: s.low})
+				}
+				found = true
 			}
 		}
 		if found {
 			foot, tall = w.Difference(foot, s.shape), append(tall, s)
-		} else if s.high > soffit.Z(s.shape.Inside())+10 && s.shape.Near(whole, 0) { // on the one before it
+		} else if on := w.Intersection(whole, s.shape); on.Area() > 1 && s.high > soffit.Z(on.Inside())+10 { // on the one before it
 			tall = append(tall, s)
 		}
 	}

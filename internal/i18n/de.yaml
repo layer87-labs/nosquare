@@ -330,6 +330,7 @@
 "solar panels that are there reach beyond their side of the roof as it is recorded": "vorhandene Solarmodule ragen über ihre Dachseite hinaus, wie sie erfasst ist"
 "there is no panel on the roof that could have been built": "auf dem Dach liegt kein Modul, das gebaut sein könnte"
 "%s place(s) left out by hand meet no panel any more": "%s von Hand ausgelassene Plätze treffen auf kein Modul mehr"
+"a roof goes on through a storey whose walls end at the roof above it: cut it out there, or let the walls end below it": "ein Dach geht durch ein Geschoss, dessen Wände am Dach darüber enden: schneide es dort aus oder lass die Wände darunter enden"
 "lies in the same place of the roof as another window": "liegt an derselben Stelle des Dachs wie ein anderes Fenster"
 "these are more solar panels than can be shown; take larger ones or a smaller roof": "das sind mehr Solarmodule, als sich zeigen lassen; nimm größere oder eine kleinere Dachfläche"
 "could not be computed. It is missing in the 3D view and the drawings, and the quantities do not count it, only others of its kind. The rest is as it should be. Look at its points and dimensions; if they are right, report this: %s": "ließ sich nicht berechnen. Es fehlt in der 3D-Ansicht und den Zeichnungen, und die Mengen zählen es nicht mit, nur andere dieser Art. Alles andere ist da. Sieh dir seine Punkte und Maße an. Wenn sie stimmen, melde das: %s"

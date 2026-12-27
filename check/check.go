@@ -133,6 +133,7 @@ var rules = map[string]struct {
 	"panels_beyond_roof":         {Anomaly, "solar panels that are there reach beyond their side of the roof as it is recorded"},
 	"planned_panels_no_room":     {Anomaly, "moved solar panels lie on something else on the roof or beyond its edge, or nearer than they may; move them again or lay them in rows"},
 	"panels_left_out_unmet":      {Anomaly, "%s place(s) left out by hand meet no panel any more"},
+	"roof_through_storey":        {Recheck, "a roof goes on through a storey whose walls end at the roof above it: cut it out there, or let the walls end below it"},
 	"roof_windows_overlap":       {Contradiction, "lies in the same place of the roof as another window"},
 	"solar_too_many":             {Undetermined, "these are more solar panels than can be shown; take larger ones or a smaller roof"},
 	geometry.NotComputed:         {Undetermined, "could not be computed. It is missing in the 3D view and the drawings, and the quantities do not count it, only others of its kind. The rest is as it should be. Look at its points and dimensions; if they are right, report this: %s"},

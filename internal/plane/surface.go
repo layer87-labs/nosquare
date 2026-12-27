@@ -51,7 +51,7 @@ func (p Plane) Below(height float64, low, high P2) Shape {
 		return Shape{}
 	}
 	corner := func(t, w float64) P2 { return mid.Add(t, uphill).Add(w, Left(uphill)) }
-	reach = min(reach, 1e3*size) // far enough; a flat plane would otherwise give coordinates without precision
+	reach = min(reach, size) // past the whole box; a flat plane would otherwise lead kilometres away
 	return Polygon(Ring{corner(-size, -size), corner(reach, -size), corner(reach, size), corner(-size, size)})
 }
 

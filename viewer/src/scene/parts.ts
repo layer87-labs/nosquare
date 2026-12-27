@@ -548,7 +548,8 @@ export function buildParts(model: Model): PartInput[] {
     }
     if (!glass) for (const [color, solids] of byColor) slopes.push({ by: { entity: e, role: 'roof', color, levels: [level(e.storey)], state: r.state, outside: false }, faces: solids.flatMap((s) => facesOf(s, s.shafts, uncoveredSides(solids))) });
     for (const [color, solids] of byColor) solidsPart(e, 'roof', color, solids, [level(e.storey)], {}, glass ? undefined : 'ceiling'); // plaster seen from below
-    if (r.cheeks?.length) solidsPart(e, 'roof', 'facade', r.cheeks, [level(e.storey)]);
+    if (r.cheeks?.length) solidsPart(e, 'roof', 'facade', r.cheeks, [level(e.storey)], r.cheeks_planned && { plan: 'without' });
+    if (r.cheeks_planned?.length) solidsPart(e, 'roof', 'facade', r.cheeks_planned, [level(e.storey)], { plan: 'with' });
   }
 
   for (const f of geo.solar ?? []) {

@@ -139,6 +139,8 @@ func NextStep(found []Finding, texts survey.Texts) string {
 		return "nosquare derive"
 	case f.Class == Contradiction:
 		return texts.Get("next_resolve", "id", f.ID)
+	case f.Rule == "roof_through_storey":
+		return texts.Get("next_roof", "id", f.ID)
 	case f.Class == Recheck:
 		return texts.Get("next_recheck", "id", f.ID)
 	case f.Class == Undetermined:

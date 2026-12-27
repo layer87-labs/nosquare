@@ -253,6 +253,7 @@ export function makeStyler(input: StyleInput): (part: Part) => Style {
     if (level !== null && !walk && !bones && !isSelected && !beam && model.overhead.get(e.id)?.has(level)) return HIDDEN;
     // Slabs without their floor build-up have a body of their own.
     if (e.kind === 'slab' && part.when !== 'lid' && bones !== (part.when === 'bones')) return HIDDEN;
+    if (part.plan && (part.plan === 'with') !== states.has('planned')) return HIDDEN;
     if (part.when === 'apart' && !apart) return HIDDEN;
     const inFront = e.kind === 'wall' && state.room !== null && !walk && e.rooms.includes(state.room) && cutaway.has(e.id);
     if (part.when === 'front' && !(inFront && state.mode === 'solid')) return HIDDEN;

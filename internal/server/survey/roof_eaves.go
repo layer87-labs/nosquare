@@ -34,7 +34,7 @@ type EavesCut struct {
 	Length  float64   `json:"length"`
 	Cut     string    `json:"cut"`
 	Assumed bool      `json:"assumed"`
-	Stops   bool      `json:"stops,omitempty"` // the wall is nearer than the cut would reach
+	Stops   bool      `json:"stops,omitempty"` // there is less room than the cut would take
 	Own     bool      `json:"own,omitempty"`   // recorded for this eaves alone
 }
 
