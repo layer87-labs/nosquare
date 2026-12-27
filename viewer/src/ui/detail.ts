@@ -65,6 +65,8 @@ export interface DetailContext {
   roof: string | null;
   /** Where the drawing of a field of solar panels is; its id is added. */
   panels: string | null;
+  /** Whether what is planned is shown. */
+  planned: boolean;
   /** Whether the rafters below solar panels are shown. */
   rafters: boolean;
   /** Which battens are shown below solar panels. */
@@ -126,7 +128,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     const colorName = (c: string) => (c.startsWith('#') ? c : (l.colors[c] ?? c));
     if (color) row(l.color, colorName(color));
     const depth = () => {
-      if (!flat(r) && r.planes.some((p) => p.thickness.value && rafterDepth(model, p) === null)) rows.at(-1)!.append(h('dd', { class: 'below muted' }, l.depth));
+      if (!flat(r) && r.planes.some((p) => p.thickness.value && rafterDepth(model, r, p, c.planned) === null)) rows.at(-1)!.append(h('dd', { class: 'below muted' }, l.depth));
     };
     if (!trim && !differ) {
       usual(l.trim);
