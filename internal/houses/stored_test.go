@@ -3,29 +3,34 @@ package houses_test
 import (
 	"archive/zip"
 	"encoding/json"
+	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 
+	"github.com/layer87-labs/nosquare"
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/draw"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/heat"
 	"github.com/layer87-labs/nosquare/internal/houses"
+	"github.com/layer87-labs/nosquare/internal/houses/estate"
 	"github.com/layer87-labs/nosquare/quantity"
 	"github.com/layer87-labs/nosquare/storage"
 )
 
 // What a released version has stored opens with this one. The archives in testdata/stored hold invented houses as the
 // released program of that version accepted them, with every type it knew, and in derived/shown.json the ids it showed.
-// They never change. A new release adds one. Those
-// with heat in their name hold what people had said about the heat of a house.
+// They never change. After a release, -store adds one, see docs/testing.md. Those with heat in their name hold what people
+// had said about the heat of a house.
 func TestBuildingsOfReleasedVersionsOpen(t *testing.T) {
 	archives, err := filepath.Glob("testdata/stored/*.zip")
 	if err != nil || len(archives) < 6 {
@@ -71,6 +76,67 @@ func estimates(t *testing.T, b *building.Building, g *geometry.Geometry) {
 		if x.Why == "lost" {
 			t.Error(x.Text)
 		}
+	}
+}
+
+var store = flag.String("store", "", "write testdata/stored/VERSION.zip with houses as this program accepts them; only in the checkout of that release")
+
+// TestStoreAVersion writes the archive of a release, and nothing without -store.
+func TestStoreAVersion(t *testing.T) {
+	if *store == "" {
+		t.Skip("only with -store")
+	}
+	if nosquare.Version != *store {
+		t.Fatalf("this is %s, not %s", nosquare.Version, *store)
+	}
+	all := map[string]map[string][]byte{}
+	for name, h := range map[string]*houses.House{"detached-house": houses.Example(t, "detached-house"), "terraced-house": houses.Example(t, "terraced-house"),
+		"slope": houses.Slope(t), "two-parts": houses.TwoParts(t), "invented-8": houses.Invent(8).Build(t), "invented-11": houses.Invent(11).Build(t)} {
+		names, err := h.List(t.Context(), ".")
+		if err != nil {
+			t.Fatal(err)
+		}
+		all[name] = map[string][]byte{}
+		for _, file := range names {
+			r, err := h.Open(t.Context(), file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if all[name][file], err = io.ReadAll(r); err != nil {
+				t.Fatal(err)
+			}
+			_ = r.Close()
+		}
+	}
+	files, err := estate.Files(39)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all["estate-39"] = files
+	out, err := os.OpenFile(filepath.Join("testdata", "stored", *store+".zip"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644) // they never change
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive := zip.NewWriter(out)
+	for _, name := range slices.Sorted(maps.Keys(all)) {
+		_, r := houses.Derive(t, storage.NewMemory(all[name]))
+		shown, err := json.MarshalIndent(ids(t, r.Geometry), "", " ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		all[name]["derived/shown.json"] = shown
+		for _, file := range slices.Sorted(maps.Keys(all[name])) {
+			w, err := archive.CreateHeader(&zip.FileHeader{Name: name + "/" + file, Method: zip.Deflate}) // without a time
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := w.Write(all[name][file]); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := errors.Join(archive.Close(), out.Close()); err != nil {
+		t.Fatal(err)
 	}
 }
 

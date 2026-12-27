@@ -376,7 +376,7 @@ type Roof struct {
 	FallUnknown bool        `json:"fall_unknown,omitempty"`
 	Planes      []RoofPlane `json:"planes"`
 	Cheeks      []Solid     `json:"cheeks,omitempty"`
-	// CheeksPlanned are the cheeks of the house with the plan, when a planned wall closes a gap; nil when they are the same.
+	// CheeksPlanned are the cheeks of the house with the plan, when a planned wall closes a gap or a planned roof makes one; nil when they are the same.
 	CheeksPlanned *[]Solid       `json:"cheeks_planned,omitempty"`
 	Props         map[string]any `json:"props"`
 	State         building.State `json:"state"`

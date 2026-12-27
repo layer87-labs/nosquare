@@ -6,6 +6,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Fixes
 
+- A roof that is only planned, or that is gone, no longer adds pieces of wall to the house as it is, in the worst case across a window. With the plan, a planned roof counts. Nothing is stored differently; the pieces are gone when a building is opened. (#267)
+- No narrow slot is left any more between a dormer and the roof below it where a side wall of the dormer is too low. (#267)
 - Heat loss: when a room or storey cannot be computed, the estimate leaves it out, names it and goes on with the rest. Before, there was no estimate at all. (#273)
 - Drawings: when one drawing cannot be made, its sheet says so and why, and all others are there. Before, a defect in one of them ended the whole program. Walls, rooms and stairs that are missing on a sheet or not exact are named in its title block. (#273)
 - IFC: a shape that cannot be computed is left out, and the file names it with the reason, in `Nosquare_Missing` of the building. A room stays with its size, only without a body. `nosquare export ifc` lists what is missing. (#273)

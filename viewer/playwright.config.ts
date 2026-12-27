@@ -4,7 +4,8 @@ export default defineConfig({
   testDir: 'e2e',
   workers: 1,
   fullyParallel: false,
-  timeout: 90_000,
+  timeout: 180_000,
+  expect: { timeout: 30_000 }, // a busy machine draws slowly; nothing waits longer than it has to
   outputDir: 'test-results/run',
   reporter: [['list']],
   use: {

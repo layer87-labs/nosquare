@@ -1,0 +1,48 @@
+# Many invented houses, other ones every week. A few of them are part of every pull request, see docs/testing.md. When a
+# house breaks a rule, the red step names it and the command that shows it again, and upkeep puts it into its issue about
+# what has failed.
+name: houses
+
+on:
+  schedule:
+    - cron: "41 6 * * 2"
+  workflow_dispatch:
+    inputs:
+      houses:
+        description: How many
+        default: "3000"
+      first:
+        description: Number of the first one. To settle a failure, the one in the summary of the run that failed
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: houses-${{ github.ref }}
+
+env:
+  CGO_ENABLED: 0
+  GOFLAGS: -mod=readonly
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - env:
+          HOUSES: ${{ inputs.houses || '3000' }}
+          FIRST: ${{ inputs.first }}
+        shell: bash # with pipefail
+        run: |
+          first=${FIRST:-$(( $(date +%s) / 604800 * 3000 ))}
+          case "$first$HOUSES" in *[!0-9]*) echo "numbers, please"; exit 1 ;; esac
+          echo "$HOUSES houses, the first one is $first" | tee -a "$GITHUB_STEP_SUMMARY"
+          go -C internal/houses test -count=1 -timeout 40m -run InventedHouses -first "$first" -houses "$HOUSES" | tee "$RUNNER_TEMP/log"
+          grep "known findings" "$RUNNER_TEMP/log" >> "$GITHUB_STEP_SUMMARY"
