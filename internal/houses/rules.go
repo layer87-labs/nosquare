@@ -65,6 +65,18 @@ func (b body) at(p plane.P2) (span plane.Span, ok bool) {
 	return plane.Span{b.low.Z(p), b.high.Z(p)}, true
 }
 
+// closeTo is like at, also right beside the body: corners are rounded to 0.1 mm, so two that meet can leave a crack.
+func (b body) closeTo(p plane.P2) (span plane.Span, ok bool) {
+	const crack = 0.2
+	if p[0] < b.from[0]-crack || p[0] > b.to[0]+crack || p[1] < b.from[1]-crack || p[1] > b.to[1]+crack {
+		return span, false
+	}
+	if _, away := b.ring.Nearest(p); away > crack && !b.ring.Contains(p) {
+		return span, false
+	}
+	return plane.Span{b.low.Z(p), b.high.Z(p)}, true
+}
+
 // kinds of solids. planned: of the house with the plan, so also what is only planned.
 type kinds struct{ walls, planned, cheeks, slabs, roofs, openings bool }
 
@@ -252,7 +264,7 @@ func leaks(g *geometry.Geometry, bodies []body, ground func(plane.P2) float64, a
 	air := func(p plane.P2) (free []gap) {
 		taken := []plane.Span{{math.Inf(-1), max(bottom, ground(p))}}
 		for _, b := range bodies {
-			if span, ok := b.at(p); ok {
+			if span, ok := b.closeTo(p); ok {
 				taken = append(taken, span)
 			}
 		}

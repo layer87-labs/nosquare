@@ -193,6 +193,7 @@ var named = []struct {
 		d.Setback, d.DormerSetback, d.Split, d.Low, d.Dormer = 500, 500, 4000, true, "shed"
 		d.Walls = map[string]string{"w-attic-1": "planned"}
 	}, "dormer closed", 0},
+	{"crack of 0.05 mm between a floor and the wall on it", func(d *Design) { *d = Invent(8700945) }, "closed", 0},
 	{"side of a dormer that only just lies in an inner wall", func(d *Design) {
 		attic(d)
 		d.Split, d.Dormer, d.DormerFrom, d.DormerTo, d.DormerVerge = 4480, "shed", 1840, 4140, 300
