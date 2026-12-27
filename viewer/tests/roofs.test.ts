@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { type Geometry, type P3, parseGeometry, type Roof } from '../src/contract.ts';
 import { cross, dot, sub } from '../src/geometry/mesh.ts';
-import { Model } from '../src/model.ts';
+import { sliceSolid } from '../src/geometry/slice.ts';
+import { inRing, Model } from '../src/model.ts';
 import { coveringColor, edgeLook, lookFacts, patternOf, rafterDepth } from '../src/rooflook.ts';
 import type { Part } from '../src/scene/batch.ts';
 import { buildParts } from '../src/scene/parts.ts';
@@ -330,5 +331,134 @@ describe('the boards at the eaves', () => {
     const old = (l: [P3, P3][]) => l.filter((x) => x.some((p) => Math.abs(p[1] + 312.6) < 1));
     expect(old(lines({}))).toEqual([]);
     expect(old(lines({ mode: 'xray' })).length).toBeGreaterThan(0);
+  });
+});
+
+describe('a section through a roof', () => {
+  interface Invented { name: string; storeys: Partial<Geometry['storeys'][number]>[]; walls: Partial<Geometry['walls'][number]>[]; roofs: Roof[] }
+  const all = JSON.parse(readFileSync(new URL('../../geometry/testdata/roofs-over-walls.json', import.meta.url), 'utf8')) as Invented[];
+  type Kind = 'open' | 'lined';
+  const dress = (r: Roof, kind: Kind) => {
+    if (kind === 'open') r.trim = { below: 'open' };
+    else for (const p of r.planes) {
+      const layer = (fn: string, share: number) => ({ id: fn, function: fn, material: 'x', thickness: { ...p.thickness, value: p.thickness.value! * share }, remainder: false });
+      p.layers = [layer('boards', 0.5), layer('rafters', 0.3), layer('covering', 0.2)] as unknown as Roof['planes'][number]['layers'];
+    }
+  };
+  const invented = (h: Invented, kind: Kind) => house((_, geo) => {
+    const [storey, wall] = [geo.storeys[0], geo.walls[0]];
+    for (const [k, v] of Object.entries(geo)) if (Array.isArray(v)) (geo as unknown as Record<string, unknown[]>)[k] = [];
+    delete geo.site;
+    geo.storeys = h.storeys.map((s, order) => ({ ...storey, rooms: [], outline_parts: [], ...s, order }));
+    geo.walls = h.walls.map((w) => ({ ...wall, faces: [], openings: [], layers: [], ...w }));
+    geo.roofs = structuredClone(h.roofs);
+    for (const r of geo.roofs) dress(r, kind);
+  });
+  /** What lies above a place of a section, from below to above. */
+  const over = (rings: P3[][], u: (p: P3) => number, at: number) => {
+    const found = rings.flatMap((ring) => {
+      const z = ring.flatMap((p, i) => {
+        const q = ring[(i + 1) % ring.length];
+        const [a, b] = [u(p) - at, u(q) - at];
+        return a > 0 !== b > 0 ? [p[2] + ((q[2] - p[2]) * a) / (a - b)] : [];
+      }).sort((a, b) => a - b);
+      return z.flatMap((low, i) => (i % 2 || i + 1 >= z.length ? [] : [[low, z[i + 1]]]));
+    }).sort((a, b) => a[0] - b[0]);
+    const whole: number[][] = [];
+    for (const [low, high] of found) {
+      const last = whole.at(-1);
+      if (last && low <= last[1] + 1) last[1] = Math.max(last[1], high);
+      else whole.push([low, high]);
+    }
+    return whole;
+  };
+  /** The roof as it looks and as it was recorded, cut by a plane. */
+  const both = (model: Model) => {
+    const parts = partsOf(model).filter((p) => p.role === 'roof');
+    const [looks, is] = [parts.filter((p) => p.look !== 'off'), parts.filter((p) => p.look !== 'on')];
+    return (plane: { normal: P3; d: number }) => [looks, is].map((some) => cutFaces(some, plane).flatMap((c) => c.rings));
+  };
+
+  it.each(all.flatMap((h) => (['open', 'lined'] as const).map((kind) => [h.name, kind, h] as const)))('leaves no gap over a wall: %s, %s', (_, kind, h) => {
+    const model = invented(h, kind);
+    const cut = both(model);
+    const gaps = new Set<string>();
+    let looked = 0;
+    for (const w of model.geo.walls.filter((w) => w.state !== 'removed' && w.state !== 'planned')) for (const s of w.solids) {
+      const sides = s.bottom.map((a, i) => [a, s.bottom[(i + 1) % s.bottom.length]]);
+      const [a, b] = sides.reduce((x, y) => (Math.hypot(...sub(y[1], y[0])) > Math.hypot(...sub(x[1], x[0])) ? y : x));
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const along: P3 = [(b[0] - a[0]) / long, (b[1] - a[1]) / long, 0];
+      const across = (p: P3) => p[1] * along[0] - p[0] * along[1];
+      for (const t of [0.13, 0.87]) {
+        const plane = { normal: along, d: dot(along, a) + t * long };
+        const wall = sliceSolid(s, plane);
+        if (!wall.length) continue;
+        const [low, high] = [Math.min(...wall.flat().map(across)), Math.max(...wall.flat().map(across))];
+        const [looks, is] = cut(plane);
+        for (const v of [0.05, 0.5, 0.95]) {
+          const at = low + (high - low) * v + 0.013;
+          const top = over(wall, across, at).at(-1)?.[1] ?? NaN;
+          for (const [from, to] of over(is, across, at).filter(([from]) => Math.abs(from - top) < 20)) { // the wall carries it
+            looked++;
+            if (!over(looks, across, at).some(([x, y]) => Math.abs(x - from) < 2 && Math.abs(y - to) < 2)) gaps.add(w.id!);
+          }
+        }
+      }
+    }
+    expect(looked).toBeGreaterThan(40);
+    expect([...gaps]).toEqual([]);
+  });
+
+  it('has the opening of a roof window as it is, also when the roof is lined', () => {
+    for (const kind of ['open', 'lined'] as const) {
+      const cut = both(house((roof) => dress(roof, kind)));
+      for (const x of [5300, 7600, 9100]) {
+        const [looks, is] = cut({ normal: [1, 0, 0], d: x });
+        for (let y = 23; y < 8700; y += 60) {
+          const [a, b] = [looks, is].map((rings) => over(rings, (p) => p[1], y).flat());
+          expect(a.length, `${kind} ${x} ${y}`).toBe(b.length);
+          a.forEach((z, i) => expect(z).toBeCloseTo(b[i], 0));
+        }
+      }
+    }
+  });
+
+  it('has boards and rafters only in front of the house, also where a roof begins above the next floor or the attic stands back', () => {
+    for (const [name, id] of [['walls of the attic that stand back', 'e-roof'], ['a wing whose eaves lie above the next floor', 'e-wing']]) {
+      const model = invented(all.find((h) => h.name === name)!, 'open');
+      const ring = model.geo.storeys[0].outline!;
+      const middle = ring.reduce((m, p) => [m[0] + p[0] / ring.length, m[1] + p[1] / ring.length], [0, 0]);
+      const inside = (p: P3) => inRing(ring, p[0], p[1]) && inRing(ring, p[0] + 100 * Math.sign(p[0] - middle[0]), p[1]) && inRing(ring, p[0], p[1] + 100 * Math.sign(p[1] - middle[1]));
+      const boards = drawn(model).filter((p) => p.entity.id === id && p.mesh.look?.includes(PATTERNS.boards)).flatMap(points);
+      expect(boards.filter(inside), name).toEqual([]);
+    }
+  });
+
+  it('is closed below where the edge of a roof is flush with the wall', () => {
+    const model = invented(all.find((h) => h.name.startsWith('a wing whose eaves'))!, 'open');
+    const wing = model.geo.roofs.find((r) => r.id === 'e-wing')!;
+    const front = drawn(model).filter((p) => p.entity.id === 'e-wing' && p.color === 'trim_wood').flatMap(points);
+    const [a, b] = wing.planes[0].underside;
+    expect(front.some((p) => Math.hypot(...sub(p, a)) < 2 || Math.hypot(...sub(p, b)) < 2)).toBe(true);
+  });
+
+  it('is that of a roof on posts where no wall stands below it', () => {
+    for (const outline of [true, false]) {
+      const model = house((roof, geo) => {
+        roof.trim = { below: 'open' };
+        geo.walls = [];
+        geo.elements = [];
+        if (!outline) for (const s of geo.storeys) [s.outline, s.outline_parts] = [null, []];
+      });
+      const plaster = drawn(model).filter((p) => p.color === 'ceiling' && p.look !== 'on').map(points).filter((ps) => ps.some((_, i) => i % 3 === 0 && inRing(ps.slice(i, i + 3), 4000, 2500)));
+      expect(plaster).toEqual([]);
+      const cut = both(model);
+      const high = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => over(cut({ normal: [1, 0, 0], d: 5000 + 90 * i })[0], (p) => p[1], 2500).map(([low, up]) => Math.round((up - low) * Math.cos((38.66 * Math.PI) / 180))));
+      expect([...new Set(high)].sort((a, b) => a - b)).toEqual([55, 300]); // the sheathing, and a rafter below it
+      const boards = drawn(model).filter((p) => p.mesh.look?.includes(PATTERNS.boards)).flatMap(points);
+      expect(Math.min(...boards.map((p) => p[1]))).toBeLessThan(0);
+      expect(Math.max(...boards.map((p) => p[2]))).toBeGreaterThan(7000); // up to the ridge
+    }
   });
 });

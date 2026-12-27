@@ -4,6 +4,7 @@ import { add, cross, dot, emptyMesh, lerp, type Mesh, piecesOf, pushPrism, pushR
 import { type Cover, coverOf, part as partFacets, partLine } from '../geometry/cover.ts';
 import { type Entity, inRing, type Model } from '../model.ts';
 import { coveringColor, coveringOf, type EdgeLook, edgeLook, FLAT, flat, isRafter, type Pattern, patternOf, rafterDepth, type RoofPlane } from '../rooflook.ts';
+import type { Plane } from '../geometry/slice.ts';
 import type { PartInput } from './batch.ts';
 
 /**
@@ -22,6 +23,7 @@ const INSIDE = 60; // mm, above the underside
 const OUT = 30; // mm beyond an edge, where its neighbour is looked for
 const JOINS = 45; // mm of height between two sides that go on in each other
 const STEP = 250; // mm between two places of an edge that are looked at
+const REACHES = 50; // mm below the roof, where a wall still counts as one that carries it
 const LIFT = 4; // mm, clear of the surface below
 
 type V2 = [number, number];
@@ -67,21 +69,35 @@ function longest(ring: P3[]): P3 {
   return unit([s[0], s[1], 0]);
 }
 
+/** Level and at right angles to an edge of a side, towards the side. */
+function inward(s: Side, k: number): P3 {
+  const [a, b] = [s.top[k], s.top[(k + 1) % s.top.length]];
+  const turn = (ringNormal(s.top)[2] < 0 ? -1 : 1) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1);
+  return [-turn * (b[1] - a[1]), turn * (b[0] - a[0]), 0];
+}
+
+/** Places on the top of a wall, a little inside of it. */
+function placesOn(top: P3[]): P3[] {
+  const middle = scale(top.reduce((a, p) => add(a, p), [0, 0, 0] as P3), 1 / top.length);
+  return top.flatMap((p, i) => [p, lerp(p, top[(i + 1) % top.length], 0.5)]).map((p) => lerp(p, middle, 0.05));
+}
+
 /** What the edges of the roofs meet, and which part of a roof lies over the house. */
 export class Eaves {
   private readonly sides: Side[];
-  private readonly walls: { state: string; ring: P3[]; box: Side['box']; low: number; high: number }[];
-  private readonly covers: { low: number; high: number; cover: Cover }[];
+  private readonly walls: { state: string; storey: string; places: P3[]; ring: P3[]; box: Side['box']; low: number; high: number }[];
+  private readonly covers: { ring: P3[]; low: number; high: number; walls: Eaves['walls']; cover: Cover }[];
 
   constructor(model: Model) {
     const { geo } = model;
     this.sides = geo.roofs.flatMap((r) => r.planes.map((p) => sideOf(r, p))).filter((s) => s !== null);
-    this.walls = geo.walls.flatMap((w) => w.solids.map((s) => ({ state: w.state, ring: s.bottom, box: boxOf(s.bottom), low: Math.min(...s.bottom.map((p) => p[2])), high: Math.max(...s.top.map((p) => p[2])) })));
+    this.walls = geo.walls.flatMap((w) => w.solids.map((s) => ({ state: w.state, storey: w.storey, places: placesOn(s.top), ring: s.bottom, box: boxOf(s.bottom), low: Math.min(...s.bottom.map((p) => p[2])), high: Math.max(...s.top.map((p) => p[2])) })));
     this.covers = geo.storeys.flatMap((s, i) => {
-      const rings = [s.outline, ...(s.outline_parts ?? [])].filter((r) => !!r && r.length > 2);
       const low = s.elevation.value;
-      if (!rings.length || low === null) return [];
-      return [{ low, high: geo.storeys[i + 1]?.elevation.value ?? Infinity, cover: coverOf(rings.map((r) => r!.map((p): P3 => [p[0], p[1], 0]))) }];
+      const walls = this.walls.filter((w) => w.storey === s.id);
+      return [s.outline, ...(s.outline_parts ?? [])].filter((r) => !!r && r.length > 2).map((r) => ({
+        ring: r!.map((p): P3 => [p[0], p[1], 0]), low: low ?? Infinity, high: geo.storeys[i + 1]?.elevation.value ?? Infinity, walls, cover: coverOf([r!.map((p): P3 => [p[0], p[1], 0])]),
+      }));
     });
   }
 
@@ -89,11 +105,21 @@ export class Eaves {
     return this.sides.find((s) => s.roof === roof && s.plane === plane) ?? null;
   }
 
-  /** The outlines of the storeys below a side: beyond them one sees its underside from outside. */
-  house(s: Side): Cover[] {
+  /**
+   * What of a side lies over the house: beyond it one sees its underside from outside. The outline of a storey counts when
+   * the side lies in that storey, or when walls of the storey reach up to it, as those of a wing whose roof begins above the
+   * next floor. Without any wall there is no house, only a roof on posts. Null when walls stand below and nobody knows the outline.
+   */
+  house(s: Side): Cover[] | null {
     const zs = s.plane.underside.map((p) => p[2]);
     const [low, high] = [Math.min(...zs), Math.max(...zs)];
-    return this.covers.filter((c) => c.low <= high && c.high > low).map((c) => c.cover);
+    const there = this.walls.filter((w) => !this.absent(w.state, s.roof));
+    const reaches = (w: Eaves['walls'][number]) => w.places.some(([x, y, z]) => within(s.box, x, y) && inRing(s.top, x, y) && w.low < height(s, x, y) && z > height(s, x, y) - s.thick / s.n[2] - REACHES);
+    const covers = this.covers.filter((c) => {
+      const on = there.filter((w) => w.low < high && w.places.some((p) => inRing(c.ring, p[0], p[1])));
+      return on.length > 0 && ((c.low <= high && c.high > low) || on.some((w) => c.walls.includes(w) && reaches(w)));
+    }).map((c) => c.cover);
+    return covers.length || !there.some(reaches) ? covers : null;
   }
 
   private absent(state: string, roof: Roof) {
@@ -121,8 +147,8 @@ export class Eaves {
     const [a, b] = [s.top[k], s.top[(k + 1) % s.top.length]];
     const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (long < 5) return [];
-    const turn = ringNormal(s.top)[2] < 0 ? -1 : 1;
-    const out: V2 = [(turn * (b[1] - a[1])) / long, (-turn * (b[0] - a[0])) / long];
+    const [x, y] = inward(s, k);
+    const out: V2 = [-x, -y];
     const at = (t: number) => this.look(s, lerp(a, b, t), out);
     const same = (p: Pick<Run, 'at' | 'by'>, q: Pick<Run, 'at' | 'by'>) => p.at === q.at && p.by === q.by;
     const n = Math.min(80, Math.max(3, Math.ceil(long / STEP)));
@@ -191,6 +217,8 @@ interface Dressed {
   runs: Run[][];
   looks: EdgeLook[];
   open: boolean;
+  /** What lies over the house; null when nobody knows. */
+  house: Cover[] | null;
   /** How far the rafters reach under the covering, square to it. */
   deep: number;
   /** Where the trim ends below, when that is less than the roof is thick: what lines it inside does not go on outside. */
@@ -202,7 +230,7 @@ export function roofParts({ model, eaves, roof, entity, levels, dashed, plan }: 
   const parts: PartInput[] = [];
   const base = { entity, role: 'roof' as const, levels };
   const push = (color: string, mesh: Mesh, extra: Partial<PartInput> = {}) => {
-    if (mesh.position.length || extra.edges?.length) parts.push({ ...base, color, mesh, edges: [], dashed: false, ...extra });
+    if (mesh.position.length || extra.edges?.length || extra.solids?.length) parts.push({ ...base, color, mesh, edges: [], dashed: false, ...extra });
   };
   const flush: PartInput[] = [];
   const sides: Dressed[] = [];
@@ -220,10 +248,11 @@ export function roofParts({ model, eaves, roof, entity, levels, dashed, plan }: 
     }
     const looks = p.ring.map((_, k) => edgeLook(roof, p, k));
     const runs = p.ring.map((_, k) => eaves.runs(side, k));
-    const open = side.thick > RAFTERS.sheathing + 40 && looks.some((l, k) => l.below === 'open' && runs[k].some((r) => r.at === 'free'));
+    const house = eaves.house(side);
+    const open = !!house && side.thick > RAFTERS.sheathing + 40 && looks.some((l, k) => l.below === 'open' && runs[k].some((r) => r.at === 'free'));
     const deep = Math.min(side.thick, rafterDepth(model, roof, p, plan) ?? side.thick);
-    const lined = side.thick - deep > 2 * BOARD && !flat(roof) && !p.trims?.some((t) => t.box); // a box ends at the roof as it is
-    sides.push({ side, solid, color, pattern: patternOf(model, coveringOf(p), p.pitch_deg), runs, looks, open, deep, thin: open ? RAFTERS.sheathing : lined ? deep + BOARD : null });
+    const lined = !!house && side.thick - deep > 2 * BOARD && !flat(roof) && !p.trims?.some((t) => t.box); // a box ends at the roof as it is
+    sides.push({ side, solid, color, pattern: patternOf(model, coveringOf(p), p.pitch_deg), runs, looks, open, house, deep, thin: open ? RAFTERS.sheathing : lined ? deep + BOARD : null });
   }
 
   for (const color of new Set(sides.map((s) => s.color))) {
@@ -238,7 +267,8 @@ export function roofParts({ model, eaves, roof, entity, levels, dashed, plan }: 
     const solids = mine.map((s) => s.solid);
     const uncovered = solids.length > 1 ? uncoveredSides(solids) : undefined;
     const lines = (some: Dressed[]) => [...objectEdges(some.map((s) => s.solid)), ...some.flatMap((s) => (s.solid.shafts ?? []).flatMap((x) => x.top.map((p, i): [P3, P3] => [p, x.top[(i + 1) % x.top.length]])))];
-    const cut = solids.flatMap((s) => (s.shafts ? piecesOf(s, s.shafts) : [s]));
+    const bodies = (some: Dressed[], convex = false) => some.flatMap(({ solid }) => (solid.shafts || convex ? piecesOf(solid, solid.shafts ?? []) : [solid]));
+    const cut = bodies(mine);
     const top = emptyMesh();
     for (const s of mine) {
       const { side } = s;
@@ -253,7 +283,8 @@ export function roofParts({ model, eaves, roof, entity, levels, dashed, plan }: 
     if (otherLines) { // the trim ends at the boards on the rafters or below them, or a box hides where the roof ends
       push(color, emptyMesh(), { edges: lines(mine), solids: cut, dashed, look: 'off' });
       const thin = (s: Dressed): Dressed => ({ ...s, solid: { ...s.solid, bottom: underside(s) } });
-      push(color, emptyMesh(), { edges: beside(lines(mine.map(thin)), mine), solids: mine.flatMap((s) => bodies(s)), dashed, look: 'on' });
+      push(color, emptyMesh(), { edges: beside(lines(mine.map(thin)), mine), solids: bodies(mine.filter((s) => s.thin === null)), dashed, look: 'on' });
+      for (const s of thinner) push(color, emptyMesh(), { solids: bodies([s], true), front: { above: planeBelow(s), house: s.house! }, dashed, look: 'on' });
     }
 
     const fronts = new Map<string, Mesh>();
@@ -284,7 +315,12 @@ export function roofParts({ model, eaves, roof, entity, levels, dashed, plan }: 
           if (r.at === 'joint' && r.by!.roof === roof && r.by!.plane !== s.side.plane && mine.some((m) => m.side === r.by)) continue; // inside of the body
           if (s.thin === null) piece(front(token), r.from, r.to);
           else {
-            piece(front(token), r.from, r.to, true);
+            // where the trim ends over the house there is nothing in front of the wall to look at, and the front goes on down to it
+            const [p, q] = [r.from, r.to].map((t) => add(lerp(ends[k], ends[j], t), scale(inward(s.side, k), 2)));
+            const over = partLine([p, q], s.house ?? []);
+            const share = (x: P3) => r.from + ((r.to - r.from) * Math.hypot(x[0] - p[0], x[1] - p[1])) / (Math.hypot(q[0] - p[0], q[1] - p[1]) || 1);
+            for (const [a, b] of over.free) piece(front(token), share(a), share(b), true);
+            for (const { line: [a, b] } of over.under) piece(front(token), share(a), share(b));
             piece(full.get(color) ?? full.set(color, emptyMesh()).get(color)!, r.from, r.to);
           }
         }
@@ -302,8 +338,8 @@ export function roofParts({ model, eaves, roof, entity, levels, dashed, plan }: 
       for (const x of shafts) pushShaft(inside, x);
       const from = [...s.solid.bottom, ...shafts.flatMap((x) => x.bottom)];
       const facets = triangulate(s.solid.bottom, shafts.map((x) => x.bottom)).map((t) => t.map((i) => from[i]));
-      const house = eaves.house(s.side);
-      const plain = !house.length || (flat(roof) && !roof.trim && !s.side.plane.trims);
+      const house = s.house ?? [];
+      const plain = !s.house || (flat(roof) && !roof.trim && !s.side.plane.trims);
       const { free, under } = plain ? { free: [], under: facets.map((ring) => ({ ring })) } : partFacets(facets, house);
       for (const x of under) pushRing(inside, x.ring, 1, true);
       if (s.open) seen.set(color, [...(seen.get(color) ?? []), ...under.map((x) => x.ring)]);
@@ -313,7 +349,7 @@ export function roofParts({ model, eaves, roof, entity, levels, dashed, plan }: 
       let visible = free;
       if (s.thin !== null) {
         for (const ring of free) pushRing(whole, ring, 1, true);
-        visible = partFacets(trimmed(s).facets, house).free;
+        visible = partFacets(trimmed(s), house).free;
       }
       for (const ring of visible) skin.ring(ring, true, s.open ? 0.92 : 1);
       // Nobody sees this one, inside of the roof. The shadow of the underside alone would begin a little below it on the wall.
@@ -326,18 +362,6 @@ export function roofParts({ model, eaves, roof, entity, levels, dashed, plan }: 
     push('ceiling', whole, { look: 'off' });
     push('ceiling', shadow, { look: 'on' });
     for (const [token, mesh] of outside) push(token, mesh, { bare: 'ceiling', ...(thinner.length ? { look: 'on' as const } : {}) });
-  }
-
-  /** What a section cuts through: all of the roof over the house, and in front of the walls only what is above the trim. */
-  function bodies(s: Dressed): Solid[] {
-    const whole = (x: Dressed['solid']) => (x.shafts ? piecesOf(x, x.shafts) : [x]);
-    if (s.thin === null) return whole(s.solid);
-    const { ends, shafts, facets } = trimmed(s);
-    const rest = s.side.thick - s.thin;
-    // straight down at the wall, and along the lining of a window
-    const down = (p: P3): P3 => (shafts.some((x) => x.bottom.some((a, i) => onLine(a, x.bottom[(i + 1) % x.bottom.length], p))) ? add(p, scale(s.side.n, -rest)) : [p[0], p[1], p[2] - rest / s.side.n[2]]);
-    const over = partFacets(facets, eaves.house(s.side)).under;
-    return [...whole({ ...s.solid, bottom: ends, ...(shafts.length ? { shafts } : {}) }), ...over.map((x): Solid => ({ role: 'body', bottom: x.ring.map(down), top: x.ring }))];
   }
 
   /** The underside is one surface: it looks like that of its longest free edge at the eaves, else of any. */
@@ -380,7 +404,7 @@ export function roofParts({ model, eaves, roof, entity, levels, dashed, plan }: 
   /** The wall ends below the roof with all its layers, so it goes on up to the trim. */
   function wallBelow(s: Dressed, house: Cover[]) {
     const { side } = s;
-    const own = coverOf([side.top.map((p): P3 => [p[0], p[1], 0])]);
+    const own = coverOf([underside(s).map((p): P3 => [p[0], p[1], 0])]); // beyond it the front goes down to the wall
     const wall = emptyMesh();
     for (const c of house) {
       for (const rim of c.rim) {
@@ -440,17 +464,17 @@ export function roofParts({ model, eaves, roof, entity, levels, dashed, plan }: 
 const underside = (s: Dressed): P3[] => s.solid.top.map((p, i) => (s.thin === null ? s.solid.bottom[i] : lerp(p, s.solid.bottom[i], s.thin / s.side.thick)));
 
 /** The lower side of the trim with the holes of its windows, in triangles. */
-function trimmed(s: Dressed): { ends: P3[]; shafts: Shaft[]; facets: P3[][] } {
+function trimmed(s: Dressed): P3[][] {
   const ends = underside(s);
-  const shafts = (s.solid.shafts ?? []).map((x) => ({ top: x.top, bottom: x.top.map((p, i) => lerp(p, x.bottom[i], s.thin! / s.side.thick)) }));
-  const all = [...ends, ...shafts.flatMap((x) => x.bottom)];
-  return { ends, shafts, facets: triangulate(ends, shafts.map((x) => x.bottom)).map((t) => t.map((i) => all[i])) };
+  const holes = (s.solid.shafts ?? []).map((x) => x.top.map((p, i) => lerp(p, x.bottom[i], s.thin! / s.side.thick)));
+  const all = [...ends, ...holes.flat()];
+  return triangulate(ends, holes).map((t) => t.map((i) => all[i]));
 }
 
-function onLine(a: P3, b: P3, p: P3): boolean {
-  const [ab, ap] = [sub(b, a), sub(p, a)];
-  const t = Math.max(0, Math.min(1, dot(ap, ab) / (dot(ab, ab) || 1)));
-  return Math.hypot(...sub(ap, scale(ab, t))) < 1;
+/** The plane in which the trim ends below; above it lies the covering. */
+function planeBelow(s: Dressed): Plane {
+  const n = scale(s.side.n, -1);
+  return { normal: n, d: dot(n, s.side.origin) + s.thin! };
 }
 
 const onSide = (s: Side) => (p: P3): V2 => [dot(sub(p, s.origin), s.u), dot(sub(p, s.origin), s.v)];
