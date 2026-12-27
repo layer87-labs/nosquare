@@ -425,7 +425,7 @@
   }
  ],
  "format": "nosquare-geometry",
- "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.15.0"},
+ "generator": {"solver": "robust-3", "tool": "nosquare", "version": "0.16.0"},
  "grid": [],
  "input_hash": "4c90a35ac1c5951b5b8b1cd601f125d290e74ebc1c1edd9c69b440b54603a5a7",
  "locale": "en",
