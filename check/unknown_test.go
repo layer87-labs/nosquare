@@ -33,6 +33,16 @@ func TestWhatNobodyKnowsIsSaid(t *testing.T) {
 	}
 }
 
+// What is gone is not looked at.
+func TestNobodyKnowsWhatIsGone(t *testing.T) {
+	h := houses.Slope(t)
+	const drive = `outline: [p-e1, p-e2, p-e3, p-e4], name: "Driveway"}`
+	h.Edit("model/plot.yaml", drive, `outline: [p-e1, p-e2, p-e3, p-e4], name: "Driveway", state: "removed", build_up: "b-gravel", props: {site.surfce: "gravel"}}`)
+	if found := named(t, h); len(found) != 0 {
+		t.Errorf("the driveway is gone: %+v", found)
+	}
+}
+
 func named(t *testing.T, h *houses.House) []check.Finding {
 	t.Helper()
 	b, r := h.Derive()

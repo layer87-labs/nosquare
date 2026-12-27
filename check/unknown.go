@@ -8,8 +8,9 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 )
 
-// unknown looks for what an element names and nothing knows: layers that are not in the building, and on the plot a
-// property that is written like one of the program and is none. The building opens all the same.
+// unknown looks for what something on the plot names and nothing knows: layers that are not in the building, and a property
+// that is written like one of the program and is none. The building opens all the same. With layers nobody knows inside the
+// house it would not have opened.
 func (c *checker) unknown() {
 	var layers, properties []string
 	own := map[string]bool{} // the beginnings of the keys that the program knows
@@ -30,19 +31,15 @@ func (c *checker) unknown() {
 		f.ID += "-" + strings.NewReplacer(".", "-", "_", "-").Replace(name)
 		c.add(f)
 	}
-	elements := c.b.Elements
-	if c.b.Plot != nil {
-		elements = slices.Concat(elements, c.b.Plot.Elements)
+	if c.b.Plot == nil {
+		return
 	}
-	for _, e := range elements {
+	for _, e := range c.b.Plot.Elements {
 		if e.State == building.Removed {
 			continue
 		}
 		if e.BuildUp != nil && !slices.Contains(layers, *e.BuildUp) {
 			say("build_up_unknown", e, *e.BuildUp, layers)
-		}
-		if !strings.HasPrefix(e.Type, "site:") {
-			continue
 		}
 		for _, key := range slices.Sorted(maps.Keys(e.Props)) {
 			if space, _, _ := strings.Cut(key, "."); own[space] && !slices.Contains(properties, key) {
