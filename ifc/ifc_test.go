@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -224,6 +225,76 @@ func TestBrokenGeometryIsRefused(t *testing.T) {
 		if _, err := Write(context.Background(), &bytes.Buffer{}, g, Options{}); err == nil {
 			t.Errorf("%s was written", name)
 		}
+	}
+}
+
+// A wall takes its windows and doors along when its shape is lost. Each of them is named, for every wall that has any.
+func TestALostWallNamesItsOpenings(t *testing.T) {
+	g := load(t, "detached-house")
+	in := map[string][]string{}
+	for _, o := range g.Openings {
+		if !existing(o.State) {
+			continue
+		}
+		walls := o.Walls
+		if len(walls) == 0 {
+			walls = []string{o.Wall}
+		}
+		for _, id := range walls {
+			in[id] = append(in[id], o.ID)
+		}
+	}
+	middle := func(ring []geometry.Point3) (m geometry.Point3) { // of its last side
+		for i := range m {
+			m[i] = (ring[len(ring)-1][i] + ring[0][i]) / 2
+		}
+		return m
+	}
+	for _, x := range g.Walls { // a body whose top is uneven has to be cut into triangles, and only that can fail
+		if s := &x.Solids[0]; len(in[x.ID]) > 0 {
+			s.Bottom = append(slices.Clone(s.Bottom), middle(s.Bottom))
+			s.Top = append(slices.Clone(s.Top), middle(s.Top))
+			s.Top[len(s.Top)-1][2] += 40
+		}
+	}
+	places := 0
+	whole, err := Write(plane.Probed(t.Context(), func() { places++ }), io.Discard, g, Options{})
+	if err != nil || len(whole.Lost) > 0 {
+		t.Fatal(err, whole.Lost)
+	}
+	reached := map[string]bool{}
+	for chosen := range places {
+		n := 0
+		var out bytes.Buffer
+		w, err := Write(plane.Probed(t.Context(), func() {
+			if n++; n == chosen+1 {
+				panic("a defect")
+			}
+		}), &out, g, Options{})
+		if err != nil || len(w.Lost) == 0 {
+			t.Fatalf("operation %d: %v, %v", chosen, err, w.Lost)
+		}
+		wall := w.Lost[0].ID
+		if len(in[wall]) == 0 {
+			continue
+		}
+		reached[wall] = true
+		var with []string
+		for _, x := range w.Lost[1:] {
+			if x.With != wall || !strings.Contains(out.String(), "'"+x.ID+"',$,IFCTEXT('It is in "+wall) {
+				t.Errorf("%s: %+v", wall, x)
+			}
+			with = append(with, x.ID)
+		}
+		if slices.Sort(with); !slices.Equal(with, slices.Sorted(slices.Values(in[wall]))) {
+			t.Errorf("without %s, %v are named and %v are missing", wall, with, in[wall])
+		}
+		if missing := whole.Windows + whole.Doors - w.Windows - w.Doors; missing > len(with) {
+			t.Errorf("without %s, %d windows and doors are missing and %d named", wall, missing, len(with))
+		}
+	}
+	if len(reached) != len(in) {
+		t.Errorf("%d of %d walls with openings were lost once", len(reached), len(in))
 	}
 }
 

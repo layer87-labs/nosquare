@@ -34,7 +34,11 @@ func exportIFCCommand(a *app, flags *flag.FlagSet) func(context.Context, []strin
 		}
 		var lost []string
 		for _, x := range count.Lost {
-			lost = append(lost, a.t("%s is missing in the file, or its shape is: %s", x.ID, x.Reason))
+			line := a.t("%s is missing in the file, or its shape is: %s", x.ID, x.Reason)
+			if x.With != "" {
+				line = x.ID + ": " + x.Reason
+			}
+			lost = append(lost, line)
 		}
 		return result{
 			data: struct {

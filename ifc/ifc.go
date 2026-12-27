@@ -41,10 +41,11 @@ type Count struct {
 	Elements int `json:"elements"`
 }
 
-// Lost is something whose shape could not be computed. The file says so as well.
+// Lost is something whose shape could not be computed, or that is in a wall of which that is true. The file says so as well.
 type Lost struct {
 	ID     string `json:"id"`
-	Reason string `json:"reason"` // in the language of the file
+	Reason string `json:"reason"`         // in the language of the file
+	With   string `json:"with,omitempty"` // of what is only missing because this is
 }
 
 // Written says what is in a file.
@@ -291,15 +292,19 @@ func these(solids ...geometry.Solid) func() []geometry.Solid {
 	return func() []geometry.Solid { return solids }
 }
 
+func (w *writer) isLost(id string) bool {
+	return slices.ContainsFunc(w.lost, func(x Lost) bool { return x.ID == id })
+}
+
 func (w *writer) lose(id string, err error) {
-	if slices.ContainsFunc(w.lost, func(x Lost) bool { return x.ID == id }) {
+	if w.isLost(id) {
 		return // a hole and the window in it
 	}
 	said := i18n.M("%s", err.Error())
 	if known := new(fault.Error); errors.As(err, &known) {
 		said = known.Text()
 	}
-	w.lost = append(w.lost, Lost{id, said.In(w.language)})
+	w.lost = append(w.lost, Lost{ID: id, Reason: said.In(w.language)})
 }
 
 // missing says at the building what is not in the file as it should be. The remark that begins the file was written before
@@ -307,7 +312,11 @@ func (w *writer) lose(id string, err error) {
 func (w *writer) missing() {
 	var lines []property
 	for _, x := range w.lost {
-		lines = append(lines, property{x.ID, typed{"IFCTEXT", i18n.T(w.language, "The shape could not be computed: %s", x.Reason)}})
+		text := x.Reason
+		if x.With == "" {
+			text = i18n.T(w.language, "The shape could not be computed: %s", text)
+		}
+		lines = append(lines, property{x.ID, typed{"IFCTEXT", text}})
 	}
 	w.describe(w.building.entity, w.g.Building.ID, "Nosquare_Missing", lines...)
 }
@@ -499,6 +508,9 @@ func (w *writer) opening(o *geometry.Opening) {
 	for i, id := range walls {
 		wall, ok := w.walls[id]
 		if !ok {
+			if w.isLost(id) && !w.isLost(o.ID) { // it has no place without the wall
+				w.lost = append(w.lost, Lost{o.ID, i18n.T(w.language, "It is in %s, which could not be computed.", id), id})
+			}
 			continue
 		}
 		key := o.ID + "/hole"
