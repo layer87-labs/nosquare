@@ -15,6 +15,13 @@
       <p>{{$.T (print "returned.reason_" .Reason)}}{{if .Expected}} {{$.T "returned.read" "read" ($.Length .Value) "expected" ($.Length .Expected)}}{{else if .Value}} {{$.T "returned.read_as" "read" ($.Length .Value)}}{{end}}</p></div>
     {{if .Doubtful}}<label class="tick"><input type="checkbox" name="take" value="{{.Key}}"><span>{{$.T "returned.take"}}</span></label>{{end}}</li>{{end}}</ul>
 </section>{{end}}
+{{if .Data.Heights}}<section class="card">
+  <h2>{{.T "returned.heights"}}</h2><p class="muted">{{.T "returned.heights_about"}}</p>
+  <ul class="rows small">{{range .Data.Heights}}<li>
+    <div class="grow"><strong>{{if .Number}}{{.Number}} · {{end}}{{.Label}}: {{$.Length .Value}}</strong>
+      <p>{{$.T "returned.heights_comes" "comes" ($.Length .Comes)}}</p></div>
+    {{if .Follow}}<label class="tick"><input type="checkbox" name="follow" value="{{.Key}}"><span>{{$.T "returned.follow" "floor" .Floor}}</span></label>{{end}}</li>{{end}}</ul>
+</section>{{end}}
 <section class="card">
   <h2>{{.T "returned.accepted" "count" (print (len .Data.Accepted))}}</h2>
   {{if .Data.Unchanged}}<p class="muted">{{.T "returned.unchanged" "count" (print .Data.Unchanged)}}</p>{{end}}

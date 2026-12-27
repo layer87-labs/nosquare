@@ -8,6 +8,7 @@ import { foundShape, pieces } from './found.ts';
 import { type Entity, inGarden, inRing, type Model } from '../model.ts';
 import { above, type Cover, coverOf, heightOn, onRim, part as partGround, partLine, splits } from '../geometry/cover.ts';
 import { bentRing, closedSides, groundAndStrip, groundBeside, groundEnds, outwards, runsOf, terrainAt } from '../ground.ts';
+import { battensUnder } from '../battens.ts';
 import { raftersUnder } from '../rafters.ts';
 import { GUTTER, hangsOnRoof, RAIN_PIPE } from '../water.ts';
 import type { PartInput, Role } from './batch.ts';
@@ -17,6 +18,7 @@ import { wallOutline } from './front.ts';
 import { bars, tree } from './garden.ts';
 import { Eaves, roofParts } from './roofs.ts';
 import { coveringColor, glazed } from '../rooflook.ts';
+import { UNDER } from './styles.ts';
 
 /** Tops of cut walls are drawn darker, which makes a storey seen from above read like a plan. */
 export const CUT_SHADE = 0.34;
@@ -43,6 +45,17 @@ export function finishColor(model: Model, surface: Surface, fallback: string): s
 
 /** What a slab is made of, when its floor names it. */
 export const slabMaterial = (model: Model, s: Slab): string | undefined => model.geo.rooms.find((r) => r.id === s.room)?.floor.layers.find((l) => l.function === 'structure')?.material;
+
+/** What is only drawn in addition never keeps the building from opening. */
+function attempt<T>(work: () => T): T | null {
+  try {
+    return work();
+  } catch (error) {
+    console.warn('left out of the 3D view:', error);
+    return null;
+  }
+}
+
 const slabColor = (model: Model, s: Slab): string => {
   const material = slabMaterial(model, s);
   return material ? materialColor(model, material, 'concrete') : 'concrete';
@@ -64,6 +77,12 @@ export function materialColor(model: Model, material: string, fallback: string):
     [/clay|brick/, 'brick'],
   ];
   return table.find(([re]) => re.test(m))?.[1] ?? fallback;
+}
+
+/** Colour of something that carries: wood has that of its own kind from the materials file, all else a token. */
+export function memberColor(model: Model, material: string, fallback: string): string {
+  const known = model.geo.materials[material];
+  return (known?.registered && known.category === 'wood' && known.color) || materialColor(model, material, fallback);
 }
 
 function shift(ring: P3[], dz: number): P3[] {
@@ -257,6 +276,12 @@ export function crossOn(panel: Solid): Solid[] {
 /** Carries something: a beam, a joist, a column. */
 export function isMember(model: Model, x: { type: string }): boolean {
   return model.geo.types[x.type]?.group === 'structure' || /beam|joist|column/.test(x.type.split(':')[1] ?? '');
+}
+
+/** Colour of the cut face of a member: what it is made of, if somebody recorded it. Everything else has none of its own. */
+export function cutColor(model: Model, entity: Entity): string | null {
+  const material = entity.kind === 'element' && isMember(model, entity.data) ? entity.data.props['core.material'] : undefined;
+  return typeof material === 'string' ? memberColor(model, material, '') : null;
 }
 
 /** Turns the building into drawable parts. Pure: no renderer, so tests can look at the result. */
@@ -562,11 +587,14 @@ export function buildParts(model: Model): PartInput[] {
         parts.push({ ...common, color: 'solar', mesh: cross, solids: [], panel, cross: true });
       }
     }
-    const below = raftersUnder(model, f)?.under.flatMap((r) => r.solids) ?? [];
-    if (below.length) {
+    const rafters = attempt(() => raftersUnder(model, f));
+    const laths = rafters && attempt(() => battensUnder(model, f, rafters));
+    const below = { rafters: rafters?.under.flatMap((r) => r.solids), counter: laths?.counter?.solids, battens: laths?.battens?.solids };
+    for (const kind of ['rafters', 'counter', 'battens'] as const) { // the outer ones are drawn over the others
+      if (!below[kind]?.length) continue;
       const mesh = emptyMesh();
-      for (const s of below) pushPrism(mesh, s);
-      parts.push({ ...common, color: 'under', mesh, solids: [], below: true });
+      for (const s of below[kind]) pushPrism(mesh, s);
+      parts.push({ ...common, color: UNDER[kind], mesh, solids: [], below: kind });
     }
     if (!single) parts.push({ ...common, color: 'solar', mesh: glass, cells, solids: f.panels.map((p) => p.solid) });
     parts.push({ ...common, color: 'solar_frame', mesh: frame, edges: f.panels.flatMap((p) => ringEdges(p.solid.top)), dashed: dashedOf(e) });
@@ -591,7 +619,7 @@ export function buildParts(model: Model): PartInput[] {
     }
     const kind = x.type.split(':')[1] ?? '';
     const hollow = /void/.test(kind);
-    const color = hollow ? 'void' : /boxed/.test(kind) ? 'wall' : isMember(model, x) ? materialColor(model, String(x.props['core.material'] ?? (/ring|lintel|upstand/.test(kind) ? 'concrete' : 'timber')), 'wood') : /chimney/.test(kind) ? 'brick' : /window|skylight/.test(kind) ? 'glass' : /lift/.test(kind) ? 'metal' : geo.types[x.type]?.appearance === 'glass' ? 'glass' : typeof x.props['core.material'] === 'string' ? materialColor(model, x.props['core.material'], 'element') : 'element';
+    const color = hollow ? 'void' : /boxed/.test(kind) ? 'wall' : isMember(model, x) ? memberColor(model, String(x.props['core.material'] ?? (/ring|lintel|upstand/.test(kind) ? 'concrete' : 'timber')), 'wood') : /chimney/.test(kind) ? 'brick' : /window|skylight/.test(kind) ? 'glass' : /lift/.test(kind) ? 'metal' : geo.types[x.type]?.appearance === 'glass' ? 'glass' : typeof x.props['core.material'] === 'string' ? materialColor(model, x.props['core.material'], 'element') : 'element';
     if (isMember(model, x) && flushPart(e, color, solids, levels)) continue;
     for (const [l, piece] of storeyPieces(solids, levels)) solidsPart(e, hollow ? 'void' : color === 'glass' ? 'glass' : 'element', color, piece, [l]);
   }

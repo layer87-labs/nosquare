@@ -322,7 +322,7 @@ func (v *standing) surfaces(near float64, inside bool) ([]face, []symbolLine) {
 				found = append(found, m.flatFaces(s.Top, v.frame, near, "roof window", e.ID)...)
 			}
 		case e.Type != "core:ceiling_void":
-			add(e.Solids, "element "+e.ID, e.ID)
+			add(e.Solids, m.tagOf(e), e.ID)
 		}
 	}
 	for _, r := range m.roofs {

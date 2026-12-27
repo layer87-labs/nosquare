@@ -19,7 +19,11 @@ import (
 )
 
 func derive(ctx context.Context, b *building.Building) (*geometry.Result, error) {
-	return geometry.Derive(ctx, b, geometry.Options{})
+	r, err := geometry.Derive(ctx, b, geometry.Options{})
+	if err == nil {
+		err = houses.Defect(r)
+	}
+	return r, err
 }
 
 func near(t *testing.T, what string, got, want, tolerance float64) {

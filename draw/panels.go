@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
@@ -14,14 +15,33 @@ import (
 // The drawing of a field of solar panels shows its side of the roof at right angles, so that lengths up the slope are
 // true, with the recorded rafters below the panels. It has no hooks, rails or loads: nobody has worked them out.
 
+// The colours of counter battens and battens, apart from the rafters and from each other.
+const (
+	counterColor = "#0f766e"
+	battenColor  = "#b45309"
+)
+
 // panelRow is the distance between two rows of dimensions, mm on paper: each has a word below its numbers.
 const panelRow = 11.0
 
-// mostRows of rafters one above the other get dimensions; the list has all of them.
+// mostRows of rafters one above the other get dimensions.
 const mostRows = 4
 
-func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
-	r, word := geometry.RaftersUnder(m.g, f.ID), m.t.word
+// mostListed pieces of rafters are in the list. A longer one fits on no sheet, whatever the scale.
+const mostListed = 100
+
+// facing says which way the side of a roof faces, to tell the sheets of several fields apart; empty when nobody knows.
+func (m *Model) facing(on geometry.OnRoof) string {
+	if _, x := m.g.RoofSide(on); x != nil {
+		if n := m.g.Faces(x); n >= 0 {
+			return ", " + m.t.word["faces_"+strings.ReplaceAll(geometry.Compass[n], "-", "_")]
+		}
+	}
+	return ""
+}
+
+func (m *Model) panelsDrawing(f *geometry.SolarField, r *geometry.Rafters, scale float64, battens bool) *drawing {
+	word := m.t.word
 	c := newCanvas(scale, m.numbers)
 	k := m.kit
 	k.At(f.ID)
@@ -48,12 +68,18 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 		c.fill(plane.Polygon(box), "#dcebf5", "A-GLAZING")
 		c.ring(ink("A-GLAZING", "thin").of(o.Element), "", box...)
 	}
+	unnamed := c.keptFree(m, f, r, flat)
 	// a point from its place along the row of rafters and its place in their direction
 	at := func(along, across float64) p2 {
 		if r.Along == 1 {
 			return p2{across, along}
 		}
 		return p2{along, across}
+	}
+	var laths *geometry.Battens
+	if battens {
+		laths = r.Battens(m.g)
+		c.battens(laths)
 	}
 	for _, x := range r.Under {
 		ends := [2]float64{x.At, x.At}
@@ -158,7 +184,7 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 	}
 
 	name := cmp.Or(m.name(f.Named), m.typeName(f.Type))
-	d := &drawing{canvas: c, title: word["panels"], name: "panels-" + shortID(f.ID, "e-"), storeys: m.storeyIDs(), subtitle: name}
+	d := &drawing{canvas: c, title: word["panels"], name: "panels-" + shortID(f.ID, "e-"), storeys: m.storeyIDs(), subtitle: name + m.facing(f.OnRoof)}
 	count := m.t.fill("solar_count", "name", name, "count", strconv.Itoa(len(f.Panels)))
 	if f.State == building.Planned {
 		count += ", " + word["planned"]
@@ -180,6 +206,14 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 	if len(r.Askew) > 0 {
 		d.notes = append(d.notes, word["rafters_askew"])
 	}
+	if len(unnamed) > 0 {
+		d.notes = append(d.notes, m.t.fill("panels_around", "names", strings.Join(unnamed, ", ")))
+	}
+	if slices.ContainsFunc(rafterRows, func(x geometry.RafterRow) bool {
+		return slices.ContainsFunc(x.Steps, func(s geometry.Step) bool { return s.Between > 0 })
+	}) {
+		d.notes = append(d.notes, word["rafters_between"])
+	}
 	if len(rafterRows) > 1 {
 		d.notes = append(d.notes, word["rafter_rows"])
 	}
@@ -192,6 +226,9 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 	if len(lines) > 0 {
 		d.notes = append(d.notes, word["rows_rounded"])
 	}
+	if laths != nil {
+		m.battenNotes(d, laths)
+	}
 	d.notes = append(d.notes, word["panels_note"])
 	panel := word["panel"]
 	if f.State == building.Planned {
@@ -201,6 +238,14 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 	if len(lines) > 0 {
 		rowsOf = append(rowsOf, legendRow{stroke("visible", "hidden", memberColor), word["rafter_below"]})
 	}
+	if laths != nil {
+		if b := laths.Counter; b != nil && len(b.Strips) > 0 {
+			rowsOf = append(rowsOf, legendRow{battenSymbol(b, counterColor), word["counter_batten"]})
+		}
+		if b := laths.Battens; b != nil && len(b.Strips) > 0 {
+			rowsOf = append(rowsOf, legendRow{battenSymbol(b, battenColor), word["batten"]})
+		}
+	}
 	if len(r.Openings) > 0 {
 		rowsOf = append(rowsOf, legendRow{func(c *Canvas, at p2) {
 			c.fill(plane.Polygon(rectangle(at[0]-3, at[1]-1.5, at[0]+3, at[1]+1.5)), "#dcebf5", "A-SHEET")
@@ -208,6 +253,51 @@ func (m *Model) panelsDrawing(f *geometry.SolarField, scale float64) *drawing {
 	}
 	d.blocks = append(d.blocks, legend(word["legend"], rowsOf, 2))
 	return d
+}
+
+// keptFree draws what the panels go around besides roof windows, such as a dormer or a chimney, each with its name. It
+// gives the names that have no room in the drawing.
+func (c *Canvas) keptFree(m *Model, f *geometry.SolarField, r *geometry.Rafters, flat func(geometry.Point3) p2) (unnamed []string) {
+	var named []string
+	for _, k := range f.KeptFree {
+		if slices.ContainsFunc(r.Openings, func(o geometry.RoofOpening) bool { return o.Element == k.ID }) {
+			continue
+		}
+		ring := make(plane.Ring, len(k.Ring))
+		for i, p := range k.Ring {
+			ring[i] = flat(p)
+		}
+		c.outline(plane.Polygon(ring), ink("A-ROOF", "thin").of(k.ID))
+		name := m.nameOn(k.ID)
+		if name == "" || slices.Contains(named, name) {
+			continue
+		}
+		low, high := ring.Bounds()
+		if textWidth(name, c.mm(2.5), false) > 0.9*(high[0]-low[0]) || c.mm(3.5) > high[1]-low[1] {
+			if !slices.Contains(unnamed, name) {
+				unnamed = append(unnamed, name)
+			}
+			continue
+		}
+		named = append(named, name)
+		c.text(c.letter(low.Add(0.5, high.Sub(low)), name, 2.5, ink("A-ROOF", "thin")))
+	}
+	return slices.DeleteFunc(unnamed, func(name string) bool { return slices.Contains(named, name) })
+}
+
+// nameOn is the name of something on a roof; empty for a wall, which belongs to the dormer or gable it carries.
+func (m *Model) nameOn(id string) string {
+	for _, x := range m.g.Roofs {
+		if x.ID == id {
+			return cmp.Or(m.name(x.Named), m.typeName(x.Type))
+		}
+	}
+	for _, x := range m.g.Elements {
+		if x.ID == id {
+			return cmp.Or(m.name(x.Named), m.typeName(x.Type))
+		}
+	}
+	return ""
 }
 
 type edge struct {
@@ -245,6 +335,10 @@ func (m *Model) rafterTable(r *geometry.Rafters) *Canvas {
 	}
 	var rows [][]string
 	for i, x := range r.Under {
+		if len(rows) == mostListed && len(r.Under) > mostListed+1 {
+			rows = append(rows, []string{"…", m.t.fill("and_more", "n", strconv.Itoa(len(r.Under)-mostListed)), "", "", "", ""})
+			break
+		}
 		named, state := "", ""
 		for _, e := range m.g.Elements {
 			if e.ID == x.Element {

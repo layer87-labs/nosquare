@@ -120,7 +120,27 @@ func derive(source building.Reader) (*building.Building, *geometry.Result, error
 		return nil, nil, err
 	}
 	r, err := geometry.Derive(context.Background(), b, geometry.Options{})
+	if err == nil {
+		err = Defect(r)
+	}
 	return b, r, err
+}
+
+// Defect is the first panic that cost only a part of the building. The building opens all the same, so every test that
+// calls geometry.Derive itself has to ask, or a defect of the program goes by unseen.
+func Defect(r *geometry.Result) error {
+	if len(r.Defects) == 0 {
+		return nil
+	}
+	return fmt.Errorf("a panic cost a part of the building: %w\n%s", r.Defects[0], r.Defects[0].Stack)
+}
+
+// Sound fails the test when there was one.
+func Sound(t testing.TB, r *geometry.Result) {
+	t.Helper()
+	if err := Defect(r); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // sum tells files apart, with their names.

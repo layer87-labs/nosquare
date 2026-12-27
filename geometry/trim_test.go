@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/internal/plane"
@@ -112,5 +113,38 @@ points:
 `)
 		h.Add(houses.Row{"kind": "coordinate", "at": "p-low-w1", "value": []float64{2000, 300}, "sigma": 5, "source": "plan"}, houses.Row{"kind": "coordinate", "at": "p-low-w2", "value": []float64{3000, 300}, "sigma": 5, "source": "plan"},
 			houses.Row{"kind": "dimension", "target": "op-low", "param": "height", "value": height}, houses.Row{"kind": "dimension", "target": "op-low", "param": "sill_height", "value": sill})
+	}
+}
+
+// A box that cannot be computed is left out and named, and the roof keeps the rest of its look.
+func TestALevelBoxThatFailsIsNamed(t *testing.T) {
+	b, _ := eavesHouse(t, onRoof(`covering_color: "grey", trim: {front: "wood", below: "level"}`)).Derive()
+	n := 0
+	r, err := geometry.Derive(t.Context(), b, geometry.Spoiled(func(k *plane.Kit, rule, id string) {
+		if rule == geometry.DetailMissing && id == "e-roof" {
+			if n++; n == 1 {
+				k.Broken(fault.New(fault.Geometry, id, "spoiled"))
+			}
+		}
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	roof := houses.By(t, r.Geometry.Roofs, func(x *geometry.Roof) string { return x.ID }, "e-roof")
+	boxes, without := 0, 0
+	for _, p := range roof.Planes {
+		for _, x := range p.Trims {
+			if x.Box != nil {
+				boxes++
+			} else {
+				without++
+			}
+		}
+	}
+	if n != 2 || boxes != 1 || without != 1 || roof.CoveringColor != "grey" || roof.Trim == nil {
+		t.Errorf("%d tried, %d boxes, %d without: %+v", n, boxes, without, roof)
+	}
+	if x := r.Geometry.Broken; len(x) != 1 || x[0].ID != "e-roof" || x[0].Rule != geometry.DetailMissing {
+		t.Errorf("%+v", x)
 	}
 }

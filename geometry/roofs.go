@@ -96,10 +96,14 @@ type standing struct {
 
 // closeRoofs adds the cheeks. Those of the house with the plan are there when a planned wall takes the place of one.
 func (w *work) closeRoofs() {
-	now := w.cheeks(false)
+	now, _ := w.cheeks(false)
 	then := now
 	if slices.ContainsFunc(w.out.Walls, func(x *Wall) bool { return x.State == building.Planned }) {
-		then = w.cheeks(true)
+		var lost map[*Roof]bool
+		then, lost = w.cheeks(true)
+		for r := range lost { // named already; what is there now stays better than a part
+			then[r] = now[r]
+		}
 	}
 	for _, r := range w.out.Roofs {
 		if r.Cheeks = now[r]; !reflect.DeepEqual(now[r], then[r]) {
@@ -112,8 +116,8 @@ func (w *work) closeRoofs() {
 // gables. Where a wall stands in the gap only the part below its foot is added. Eaves outside the plan stay open, and so
 // does an overhang: there the wall behind it closes the gap. planned: with
 // the walls that are only planned.
-func (w *work) cheeks(planned bool) map[*Roof][]Solid {
-	result := map[*Roof][]Solid{}
+func (w *work) cheeks(planned bool) (result map[*Roof][]Solid, lost map[*Roof]bool) {
+	result, lost = map[*Roof][]Solid{}, map[*Roof]bool{}
 	var slopes []roofSlope
 	eaves := map[*Roof]plane.Ring{}
 	for _, r := range w.out.Roofs {
@@ -125,18 +129,29 @@ func (w *work) cheeks(planned bool) map[*Roof][]Solid {
 		}
 		if len(r.Planes) == 1 {
 			eaves[r] = slopes[len(slopes)-1].ring
-		} else if parts := w.Parts(w.Union(shapes...)); len(parts) == 1 {
-			eaves[r] = parts[0].Outline().Clean()
+			continue
 		}
+		w.At(r.ID)
+		w.addition(ClosingsMissing, r.ID, func() {
+			if parts := w.Parts(w.Union(shapes...)); len(parts) == 1 {
+				eaves[r] = parts[0].Outline().Clean()
+			}
+		})
 	}
 	if len(slopes) == 0 {
-		return nil
+		return result, lost
 	}
 	var plan []plane.Ring
 	for _, s := range w.b.Storeys {
 		plan = append(plan, w.outlines[s.ID]...)
 	}
-	outline := union(w, plan)
+	var outline plane.Shape
+	if !w.addition(ClosingsMissing, w.out.Roofs[0].ID, func() { outline = union(w, plan) }) {
+		for _, r := range w.out.Roofs {
+			lost[r] = true
+		}
+		return result, lost
+	}
 	var solids []standing
 	for _, x := range w.out.Walls {
 		if !w.levelKnown(x.Storey) {
@@ -162,8 +177,7 @@ func (w *work) cheeks(planned bool) map[*Roof][]Solid {
 	}
 	slices.SortStableFunc(solids, func(a, b standing) int { return cmp.Or(cmp.Compare(a.low, b.low), cmp.Compare(a.high, b.high)) })
 	shared := map[*Roof][]*overhang{}
-	for _, upper := range slopes {
-		w.At(upper.owner.ID)
+	close := func(upper roofSlope) {
 		solids := slices.DeleteFunc(slices.Clone(solids), func(s standing) bool { return !closes(s.state, upper.owner, planned) })
 		below := func(foot plane.Shape, lower roofSlope, soffit plane.Plane) {
 			for _, part := range w.freeOfWalls(w.Intersection(foot, outline), solids, lower.soffit, soffit) {
@@ -212,7 +226,7 @@ func (w *work) cheeks(planned bool) map[*Roof][]Solid {
 			}
 			for k, lower := range slopes {
 				if w.Err() != nil {
-					return nil
+					return
 				}
 				if !lower.shape.Near(outside, 0) {
 					continue
@@ -256,7 +270,15 @@ func (w *work) cheeks(planned bool) map[*Roof][]Solid {
 			}
 		}
 	}
-	return result
+	for _, upper := range slopes {
+		w.At(upper.owner.ID)
+		before := len(result[upper.owner])
+		if !w.addition(ClosingsMissing, upper.owner.ID, func() { close(upper) }) {
+			result[upper.owner], lost[upper.owner] = result[upper.owner][:before], true
+			delete(shared, upper.owner) // it can be half finished
+		}
+	}
+	return result, lost
 }
 
 // roofSlope is a plane of a roof.

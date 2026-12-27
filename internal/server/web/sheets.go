@@ -153,7 +153,7 @@ func (s *Server) sendDrawing(w http.ResponseWriter, r *http.Request, c *call) er
 		return err
 	}
 	q := r.URL.Query()
-	drawing := survey.DrawArgs{Type: q.Get("type"), Room: q.Get("room"), Storey: q.Get("storey"), Furniture: q.Get("furniture") == "on", Plot: q.Get("plot") == "on", Planned: q.Get("planned") == "on"}.Known()
+	drawing := survey.DrawArgs{Type: q.Get("type"), Room: q.Get("room"), Storey: q.Get("storey"), Furniture: q.Get("furniture") == "on", Plot: q.Get("plot") == "on", Planned: q.Get("planned") == "on", Battens: q.Get("battens") == "on", Field: q.Get("field")}.Known()
 	a, document, err := s.draw(r.Context(), c, b.ID, b.HeadID, drawing)
 	if drawing.Type == survey.WallsOfRoom {
 		switch fault.CodeOf(err) {
@@ -163,12 +163,18 @@ func (s *Server) sendDrawing(w http.ResponseWriter, r *http.Request, c *call) er
 			return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_ROOM_UNKNOWN"}
 		}
 	}
+	if drawing.Field != "" && fault.CodeOf(err) == fault.Ref { // a page that was open before
+		return &Problem{Status: http.StatusUnprocessableEntity, Code: "E_PANELS_UNKNOWN"}
+	}
 	if err != nil {
 		return onPaper(err)
 	}
 	name := i18n.T(c.language, "drawing."+drawing.Type) + "-"
 	if a.Room != "" {
 		name += fileName(a.Room) + "-"
+	}
+	if a.Side != "" {
+		name += fileName(a.Side) + "-"
 	}
 	return s.sendPDF(w, r, c, name+fileName(b.Name), document)
 }
@@ -268,6 +274,12 @@ func (m *client) drawingLink(in drawingArgs) (a paperAnswer, err error) {
 		remark += " It has only the lines that somebody has seen and recorded. Tell the person to check with a detector before drilling, also where nothing is drawn."
 	}
 	if in.Type == survey.PanelsOnRoof {
+		if in.Battens {
+			q.Set("battens", "on")
+		}
+		if in.Field != "" {
+			q.Set("field", in.Field)
+		}
 		remark += " It has only the rafters that somebody has recorded, with the source of every distance. It has no hooks, rails or loads: the maker of the mounting system and a professional work those out."
 	}
 	return paperAnswer{Building: buildingRef{b.ID, b.Name}, Link: m.s.page(b.ID, "/drawings/pdf", q), Remark: remark}, nil
@@ -381,7 +393,7 @@ func (s *Server) enterSheet(w http.ResponseWriter, r *http.Request, c *call) err
 	if args.Sheet == "" {
 		message = i18n.T(c.language, "sheets.file")
 	}
-	tool := survey.Tool{Name: survey.ToolImport, Args: data, Evidence: evidence, Take: r.PostForm["take"], Chosen: true}
+	tool := survey.Tool{Name: survey.ToolImport, Args: data, Evidence: evidence, Take: r.PostForm["take"], Chosen: true, Follow: r.PostForm["follow"]}
 	if _, _, err := s.addVersion(r.Context(), c, store.NewVersion{Building: b.ID, Expected: head, Message: message, Via: "web"},
 		s.work(r.Context(), c, b.ID, head, tool, true)); err != nil {
 		return onPaper(err)

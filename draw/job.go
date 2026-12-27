@@ -40,6 +40,8 @@ type Request struct {
 	Furniture bool           // plans of storeys and rooms show free objects
 	Show      string         // House or Plot; empty: a site plan shows the plot, everything else the house alone
 	Planned   bool           // planned lines and devices are drawn too, dash-dotted
+	Battens   bool           // the recorded counter battens and battens are drawn below solar panels
+	Field     string         // only this field of solar panels
 }
 
 type job func(*Model) (*drawing, error)
@@ -55,6 +57,9 @@ func (m *Model) jobs(r Request) ([]job, error) {
 			ids = append(ids, x.ID)
 		}
 		return nil, fault.New(fault.Ref, r.Room, "no such room; known: %s", strings.Join(ids, ", "))
+	}
+	if r.Field != "" && !slices.ContainsFunc(m.g.Solar, func(f *geometry.SolarField) bool { return f.ID == r.Field }) {
+		return nil, fault.New(fault.Ref, r.Field, "no such field of solar panels")
 	}
 	corners := m.extent()
 	size := max(plane.Dist(corners[0], corners[1]), plane.Dist(corners[0], corners[3]))
@@ -169,8 +174,10 @@ func (m *Model) jobs(r Request) ([]job, error) {
 			}
 		case "panels":
 			for _, f := range m.g.Solar {
-				if (shown(f.State) || r.Planned && f.State == building.Planned) && geometry.RaftersUnder(m.g, f.ID) != nil {
-					add(func(m *Model) *drawing { return m.panelsDrawing(f, cmp.Or(r.Scale, 50)) })
+				if (r.Field == "" || r.Field == f.ID) && (shown(f.State) || r.Planned && f.State == building.Planned) {
+					if below := geometry.RaftersUnder(m.g, f.ID); below != nil {
+						add(func(m *Model) *drawing { return m.panelsDrawing(f, below, cmp.Or(r.Scale, 50), r.Battens) })
+					}
 				}
 			}
 		default:

@@ -4,10 +4,14 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/building"
+	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/internal/plane"
@@ -654,9 +658,166 @@ func TestARoofThroughAStorey(t *testing.T) {
 			t.Errorf("flat roof at %.0f: no finding", low)
 		}
 	}
-	for name, c := range map[string]cottage{"dormer": dormer(nil), "gable dormer": dormer(gabled), "lean-to in the wall": leanTo(300, "existing")} {
+	over := func(z float64) [][]float64 {
+		return [][]float64{{-300, -500, z}, {8300, -500, z}, {8300, 7500, z}, {-300, 7500, z}}
+	}
+	// a flat roof 3 m above the floor of the attic and one 2.4 m higher; low and high are fields of the two
+	two := func(low, high string) cottage {
+		return dormer(func(c *cottage) {
+			c.eaves = 0
+			c.change = func(h *houses.House) {
+				h.Edit("observations/test.jsonl", "6900]", "8200]")
+				h.Edit("observations/test.jsonl", "2900]", "8199]")
+				h.Edit("model/elements/roof.yaml", `{id: "e-roof", `, `{id: "e-roof", `+high)
+			}
+			c.roof("e-flat", over(5800))
+			before := c.change
+			c.change = func(h *houses.House) {
+				before(h)
+				h.Edit("model/elements/roof.yaml", `{id: "e-flat", `, `{id: "e-flat", `+low)
+			}
+		})
+	}
+	for name, c := range map[string]cottage{"new one higher": two(`state: "removed", `, `state: "planned", `), "new one lower": two(`state: "planned", `, `state: "removed", `)} {
+		_, r := c.build(t).Derive()
+		for _, s := range houses.By(t, r.Geometry.Walls, func(x *geometry.Wall) string { return x.ID }, "w-att-3").Solids {
+			if top := s.Top[0][2]; top < 7800 {
+				t.Errorf("a roof is renewed, the %s: the wall that is there ends at %.0f", name, top)
+			}
+		}
+	}
+	past := dormer(func(c *cottage) { // its underside meets that of the main roof at about 2500
+		c.change = func(h *houses.House) {
+			h.Edit("observations/test.jsonl", "2250,5650]", "2850,5770]")
+		}
+	})
+	// a bungalow: the only storey goes on by 3 m below a flat roof, and the eaves of the house hang 600 mm over that; the attic is out of the way
+	garage := dormer(func(c *cottage) {
+		c.eaves, c.eastOf, c.floor = 0, 3000, 20000
+		c.lowerRoof([][]float64{{8000, -100, 2500}, {11100, -100, 2500}, {11100, 7100, 2500}, {8000, 7100, 2500}})
+		before := c.change
+		c.change = func(h *houses.House) {
+			before(h)
+			h.Edit("observations/test.jsonl", `"value":[8300,`, `"value":[8600,`)
+		}
+	})
+	for name, c := range map[string]cottage{"dormer": dormer(nil), "gable dormer": dormer(gabled), "lean-to in the wall": leanTo(300, "existing"),
+		"a roof is renewed, the new one higher": two(`state: "removed", `, `state: "planned", `), "a roof is renewed, the new one lower": two(`state: "planned", `, `state: "removed", `),
+		"a planned roof over the one there": two("", `state: "planned", `), "a planned roof below the one there": two(`state: "planned", `, ""), "a removed roof below the one there": two(`state: "removed", `, ""),
+		"a dormer that reaches past the main roof": past, "a garage below the eaves": garage} {
 		if _, r := c.build(t).Derive(); slices.ContainsFunc(r.Report.Skipped, func(s geometry.Skipped) bool { return s.Rule == "roof_through_storey" }) {
 			t.Errorf("%s: a roof goes through a storey", name)
 		}
 	}
+}
+
+// When what closes the roof with the plan cannot be computed, that is said, and the pieces of the house as it is stay.
+func TestClosingsOfThePlanFailAlone(t *testing.T) {
+	b, whole := dormer(func(c *cottage) { c.state = "planned" }).build(t).Derive()
+	roof := func(r *geometry.Result) *geometry.Roof {
+		return houses.By(t, r.Geometry.Roofs, func(x *geometry.Roof) string { return x.ID }, "e-dormer")
+	}
+	if roof(whole).CheeksPlanned == nil {
+		t.Fatal("the plan changes nothing")
+	}
+	derive := func(fails func(n int) bool) (*geometry.Result, int) {
+		n := 0
+		r, err := geometry.Derive(t.Context(), b, geometry.Spoiled(func(k *plane.Kit, rule, id string) {
+			if rule == geometry.ClosingsMissing && id == "e-dormer" {
+				if n++; fails(n) {
+					k.Broken(fault.New(fault.Geometry, id, "spoiled"))
+				}
+			}
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r, n
+	}
+	_, all := derive(func(int) bool { return false })
+	r, _ := derive(func(n int) bool { return n > all/2 })
+	if x := roof(r); !reflect.DeepEqual(x.Cheeks, roof(whole).Cheeks) || x.CheeksPlanned != nil {
+		t.Errorf("%d pieces, %d in the whole house, with the plan %v", len(x.Cheeks), len(roof(whole).Cheeks), x.CheeksPlanned)
+	}
+	if !slices.ContainsFunc(r.Geometry.Broken, func(x *geometry.Broken) bool { return x.ID == "e-dormer" && x.Rule == geometry.ClosingsMissing }) {
+		t.Error("nothing says so")
+	}
+}
+
+// failInside derives a building once for each operation inside a function of the package, and lets that one fail.
+func failInside(t *testing.T, b *building.Building, function string, look func(n int, r *geometry.Result)) {
+	t.Helper()
+	inside := func() bool {
+		pc := make([]uintptr, 40)
+		frames := runtime.CallersFrames(pc[:runtime.Callers(2, pc)])
+		for {
+			f, more := frames.Next()
+			if strings.HasSuffix(f.Function, "(*work)."+function) {
+				return true
+			}
+			if !more {
+				return false
+			}
+		}
+	}
+	for n := 1; ; n++ {
+		at := 0
+		r, err := geometry.Derive(t.Context(), b, geometry.Probed(func(k *plane.Kit) {
+			if inside() {
+				if at++; at == n {
+					k.Broken(fault.New(fault.Geometry, "", "spoiled"))
+				}
+			}
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if at < n {
+			if n == 1 {
+				t.Errorf("nothing is computed in %s", function)
+			}
+			return
+		}
+		if len(r.Geometry.Broken) == 0 {
+			t.Errorf("operation %d fails and nothing says so", n)
+		}
+		look(n, r)
+	}
+}
+
+// The sides of a roof share what is known about its overhang, but nothing that was not finished.
+func TestAnOverhangThatFailsIsNotShared(t *testing.T) {
+	b, whole := dormer(gabled).build(t).Derive()
+	size := func(r *geometry.Result) float64 {
+		return volume(houses.By(t, r.Geometry.Roofs, func(x *geometry.Roof) string { return x.ID }, "e-dormer").Cheeks)
+	}
+	most := size(whole)
+	failInside(t, b, "overhang", func(n int, r *geometry.Result) {
+		if got := size(r); got > most+1e-6 {
+			t.Errorf("operation %d fails: closing pieces of %.4f m³, %.4f in the whole house", n, got, most)
+		}
+	})
+}
+
+// A flat roof over a part of the attic goes on through no storey, also when that cannot be computed to the end.
+func TestNoRoofThroughAStoreyWhenThatFails(t *testing.T) {
+	b, whole := dormer(func(c *cottage) {
+		c.eaves = 0
+		c.change = func(h *houses.House) {
+			h.Edit("observations/test.jsonl", "6900]", "8200]")
+			h.Edit("observations/test.jsonl", "2900]", "8199]")
+		}
+		c.roof("e-flat", [][]float64{{-300, -500, 5400}, {5000, -500, 5400}, {5000, 7500, 5400}, {-300, 7500, 5400}})
+	}).build(t).Derive()
+	found := func(r *geometry.Result) bool {
+		return slices.ContainsFunc(r.Report.Skipped, func(s geometry.Skipped) bool { return s.Rule == "roof_through_storey" })
+	}
+	if found(whole) {
+		t.Fatal("found in the whole house")
+	}
+	failInside(t, b, "goesThrough", func(n int, r *geometry.Result) {
+		if found(r) {
+			t.Errorf("operation %d fails: a roof goes through a storey", n)
+		}
+	})
 }

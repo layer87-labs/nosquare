@@ -1,13 +1,15 @@
 import type { Geometry, P2, P3, Sunshine } from './contract.ts';
 import { parseGeometry } from './contract.ts';
 import { dict, type Lang } from './i18n.ts';
+import { Refusal, type Refused } from './refusal.ts';
 import { busy, type Live } from './live.ts';
+import { crossedHint } from './shade.ts';
 import { inGarden, isOutside, Model, type Trace } from './model.ts';
 import { PropertyColors, propertyKeys, propertyName, propertyText, REST } from './properties.ts';
 import { Engine, type Hit } from './scene/engine.ts';
 import { heightOver } from './scene/parts.ts';
 import { aroundShown, gardenShown, planHidden, type Theme, underRoof } from './scene/styles.ts';
-import { type Around, type Ceiling, type ColorBy, decodeState, encodeState, initialState, type Mode, type PlanShown, planShown, type Scope, scopeShown, type View, type ViewState } from './state.ts';
+import { type Around, type Ceiling, type ColorBy, decodeState, encodeState, initialState, LATHS, type Mode, type PlanShown, planShown, type Scope, scopeShown, type View, type ViewState } from './state.ts';
 import css from './styles.css?inline';
 import { disciplineGroups } from './disciplines.ts';
 import { DISCIPLINE_COLORS, disciplineName, disciplineShort, linesPanel } from './ui/lines.ts';
@@ -49,6 +51,7 @@ type Card = 'show' | 'more';
 type More = 'xray' | 'dims' | 'measure' | 'wire' | 'controls' | 'demo' | 'shutters' | 'home';
 /** Tells a hand on the keyboard from one on the screen; after Tab into an iframe only the release arrives. */
 const INPUT = ['keydown', 'keyup', 'pointerdown'] as const;
+const RELEASE = ['click', 'pointerup', 'pointercancel'] as const;
 
 /** A constructed style sheet works under a content policy without 'unsafe-inline'; a <style> element does not. */
 let sheet: CSSStyleSheet | null = null;
@@ -67,12 +70,13 @@ const styled = (root: ShadowRoot): ShadowRoot => {
  * Attributes: src, lang (en|de), theme (light|dark|auto), units (m|cm), embed, view (URL parameters of a view), full-href,
  * sun (address of the shade on planned solar panels; asked for when there are any),
  * walls-href (address of a drawing of the walls of a room; the id of the room is added),
+ * panels-href (address of the drawing of a field of solar panels; its id is added),
  * roof-href (address of the page with the layers of a roof; the id of the roof is added),
  * place (x,y,radius in mm, or empty: somebody chooses a place on the plot), still (a picture; what is inside the element
  * shows until it is there, and stays when there is none).
  * Slot `building`: an own control for choosing the building.
  * Events (bubbling, composed): nosquare-ready, nosquare-select {id, kind}, nosquare-view {view}, nosquare-toggle {id, on},
- * nosquare-place {x, y, sigma}, nosquare-settings {lang, theme, units}, nosquare-error {message}.
+ * nosquare-place {x, y, sigma}, nosquare-settings {lang, theme, units}, nosquare-error {message, problems, trace}.
  */
 export class NosquareViewer extends HTMLElement {
   static observedAttributes = ['src', 'lang', 'theme', 'units', 'embed', 'view', 'full-href', 'place', 'still', 'sun'];
@@ -112,12 +116,27 @@ export class NosquareViewer extends HTMLElement {
     this.keys = e.type !== 'pointerdown';
     this.root.querySelector('.root')?.classList.toggle('keys', this.keys);
   };
+  /** A button of the card is held down. A new card in its place would swallow the click, so it waits until the click is through. */
+  private held = false;
+  private waiting = false;
+  private releasing = 0;
+  private readonly onRelease = (e: Event) => {
+    if (!this.held) return;
+    clearTimeout(this.releasing);
+    const release = () => {
+      this.held = false;
+      if (this.waiting) this.renderDetail();
+    };
+    this.releasing = window.setTimeout(release, 300); // after a tap the click comes a little later
+    if (e.type === 'click') this.held = false; // what it does is shown at once
+  };
   private readonly onCalm = () => this.engine && (this.engine.reducedMotion = this.calm.matches);
 
   connectedCallback() {
     this.dark.addEventListener('change', this.onScheme);
     this.calm.addEventListener('change', this.onCalm);
     for (const type of INPUT) addEventListener(type, this.onInput, true);
+    for (const type of RELEASE) addEventListener(type, this.onRelease, true);
     if (this.model && !this.engine) this.build();
     else if (!this.model) this.fetchSource();
   }
@@ -125,6 +144,8 @@ export class NosquareViewer extends HTMLElement {
     this.dark.removeEventListener('change', this.onScheme);
     this.calm.removeEventListener('change', this.onCalm);
     for (const type of INPUT) removeEventListener(type, this.onInput, true);
+    for (const type of RELEASE) removeEventListener(type, this.onRelease, true);
+    this.held = this.waiting = false;
     this.teardown();
   }
   attributeChangedCallback(name: string, before: string | null, now: string | null) {
@@ -236,14 +257,15 @@ export class NosquareViewer extends HTMLElement {
     this.message(dict[this.language].loading);
     try {
       const response = await fetch(src);
-      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+      if (!response.ok) throw await Refusal.of(response);
       const data = parseGeometry(await response.json());
       if (run === this.load) this.show(data);
     } catch (error) {
       if (run !== this.load) return;
       const detail = error instanceof Error ? error.message : String(error);
-      this.message(dict[this.language].loadError, detail);
-      this.emit('nosquare-error', { message: detail });
+      const { problems = [], trace, broken } = error instanceof Refusal ? error : {};
+      this.message(dict[this.language].loadError, detail, broken ? this.wayOut(problems, trace) : []);
+      this.emit('nosquare-error', { message: detail, problems, trace: trace ?? null });
     }
   }
   private show(geo: Geometry) {
@@ -277,10 +299,20 @@ export class NosquareViewer extends HTMLElement {
     engine.shaded = new Set(fields.flatMap((f) => f.shaded.map((p) => `${f.id} ${p.row},${p.column}`)));
     engine.restyle();
   }
-  private message(text: string, detail = '') {
+  /** What stopped the computing and what somebody can do about it. */
+  private wayOut(problems: Refused[], trace?: string): Node[] {
+    const t = dict[this.language].unreadable;
+    const places = [...new Set(problems.map((p) => p.place).filter(Boolean))].slice(0, 3);
+    return [
+      ...problems.slice(0, 3).map((p) => h('p', {}, h('code', {}, p.place ? `${p.place}: ${p.message}` : p.message))),
+      h('p', {}, t.safe),
+      h('ul', {}, places.length ? h('li', {}, t.look(places.join(', '))) : null, h('li', {}, t.back), h('li', {}, t.files), trace ? h('li', {}, `${t.report} `, h('code', {}, trace)) : null),
+    ];
+  }
+  private message(text: string, detail = '', more: Node[] = []) {
     this.teardown();
     if (this.hasAttribute('still')) return this.root.replaceChildren(h('slot'));
-    this.root.replaceChildren(h('div', { class: `root ${this.themeName}`, role: 'status' }, h('div', { class: 'message' }, h('p', {}, text), detail ? h('p', { class: 'muted' }, detail) : null)));
+    this.root.replaceChildren(h('div', { class: `root ${this.themeName}`, role: 'status' }, h('div', { class: 'message' }, h('p', {}, text), detail ? h('p', { class: 'muted' }, detail) : null, more.length ? h('div', { class: 'way' }, ...more) : null, more.length ? h('slot', { name: 'building' }) : null)));
   }
   private teardown() {
     this.engine?.dispose();
@@ -498,6 +530,7 @@ export class NosquareViewer extends HTMLElement {
       h('header', {}, h('div', { class: 'grow' }, h('p', { class: 'eyebrow' }, t.structure), h('h2', {}, model.name(model.geo.building, this.language))), button('close', t.close, () => this.toggleSide())),
       h('div', { class: 'segmented tabs', role: 'tablist' }, tabs.tree, groups.size ? tabs.lines : null, tabs.layers), h('div', { class: 'scroll' }, tree, lines.el, layers.el));
     const detail = h('aside', { class: 'detail card', 'aria-label': t.details, hidden: true });
+    detail.addEventListener('pointerdown', () => { clearTimeout(this.releasing); this.held = true; });
     const section = this.createSection(model, format);
     const hint = h('div', { class: 'hint card', hidden: true, role: 'status' });
     const toast = h('div', { class: 'toast card', hidden: true, role: 'status' });
@@ -631,6 +664,7 @@ export class NosquareViewer extends HTMLElement {
     if (next.garden && model.order.get(next.storey ?? '') !== model.groundLevel) next.garden = false;
     if (opts.camera) this.planXray = false;
     if (before.sel !== next.sel) {
+      if (before.sel && before.mark.includes(before.sel) && !next.mark.includes(next.sel ?? '')) next.mark = []; // the side of a roof that was shown alone
       this.scope = 'run';
       if (next.sel && this.oneSheet) this.closeCard(); // the sheet of the object takes its place
       if (next.sel) engine.hidden.delete(next.sel);
@@ -643,7 +677,7 @@ export class NosquareViewer extends HTMLElement {
     const cut = next.cutZ !== null || !!next.cutV;
     if (cut) this.sectionOpen = true;
     else if (opts.camera) this.sectionOpen = false; // a view from outside without a cut
-    this.render(before.sel !== next.sel || before.room !== next.room || !!opts.camera);
+    this.render(before.sel !== next.sel || before.room !== next.room || before.battens !== next.battens || before.rafters !== next.rafters || before.mark !== next.mark || !!opts.camera);
     if (next.view !== 'walk') {
       if (opts.camera && next.cam) engine.setCameraMm(next.cam);
       else if (opts.home || opts.camera || before.view !== next.view) engine.home(opts.animate !== false);
@@ -1063,10 +1097,15 @@ export class NosquareViewer extends HTMLElement {
 
     const hint = this.tool === 'measure' ? t.measureHint : this.tool === 'demo' ? t.demoHint : state.view === 'walk' ? this.walkHint() : '';
     const crossed = !hint && this.engine?.shaded.size && state.states.includes('planned') && state.cover && !state.sel && !state.storey && !state.room && state.scope !== 'plot';
-    if (crossed) ui.hint.replaceChildren(h('span', {}, typeof this.sunshine === 'object' && this.sunshine?.north_assumed ? t.solar.crossedRough : t.solar.crossed));
-    const left = !hint && !crossed && this.engine?.level === null && state.scope !== 'plot' ? model.leftOut : [];
-    if (left.length) ui.hint.replaceChildren(h('span', {}, t.leftOut(left.map((id) => model.storeyName(id, this.language)).join(', '))));
-    ui.hint.hidden = !hint && !crossed && !left.length;
+    if (crossed) ui.hint.replaceChildren(h('span', {}, crossedHint(typeof this.sunshine === 'object' ? this.sunshine : null, t.solar)));
+    const left = !hint && this.engine?.level === null && state.scope !== 'plot' ? model.leftOut : [];
+    const broken = hint ? [] : model.broken(this.language);
+    if (broken.length || (left.length && !crossed)) {
+      const more = broken.length > 4 ? t.andMore(broken.length - 3) : '';
+      const names = broken.slice(0, more ? 3 : 4).join(', ');
+      ui.hint.replaceChildren(h('span', {}, [broken.length ? t.broken(names + more) : '', left.length ? t.leftOut(left.map((id) => model.storeyName(id, this.language)).join(', ')) : ''].filter(Boolean).join(' ')));
+    }
+    ui.hint.hidden = !hint && !crossed && !left.length && !broken.length;
     if (hint) ui.hint.replaceChildren(h('span', {}, hint), this.tool === 'demo' ? h('button', { class: 'btn', onclick: () => this.toggleAllLamps() }, icon('lamp'), t.demoAll) : '');
     if (detail) this.renderDetail();
     this.renderLive();
@@ -1145,13 +1184,21 @@ export class NosquareViewer extends HTMLElement {
     ui.detail.hidden = !e;
     ui.root.classList.toggle('detail-open', !!e);
     if (!e) return ui.detail.replaceChildren();
-    const scroll = ui.detail.firstElementChild?.scrollTop ?? 0;
     const same = ui.detail.dataset.for === e.id;
+    this.waiting = this.held && same;
+    if (this.waiting) return;
+    const scroll = ui.detail.firstElementChild?.scrollTop ?? 0;
+    // what the person has just pressed or opened stays so when the card is drawn again
+    const held = (this.shadowRoot!.activeElement as HTMLElement | null)?.dataset.hold;
+    const opened = [...ui.detail.querySelectorAll<HTMLDetailsElement>('details[data-hold][open]')].map((x) => x.dataset.hold);
     ui.detail.dataset.for = e.id;
     ui.detail.replaceChildren(detailPanel(e, {
       model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, spot: this.spot, lit: this.engine!.lit, shut: this.engine!.shut, live: this.now && { now: this.engine!.live.get(e.id) },
-      sun: this.sunshine, walls: this.getAttribute('walls-href'), roof: this.getAttribute('roof-href'),
+      sun: this.sunshine, walls: this.getAttribute('walls-href'), roof: this.getAttribute('roof-href'), panels: this.getAttribute('panels-href'), rafters: state.rafters, battens: state.battens, mark: state.mark,
       actions: {
+        side: (ids) => this.patch(ids.length ? { mark: ids, sel: ids.includes(state.sel!) ? state.sel : ids[0] } : { mark: [] }),
+        rafters: () => this.patch({ rafters: !state.rafters }),
+        batten: (kind) => this.patch({ battens: LATHS.filter((x) => state.battens.includes(x) !== (x === kind)) }),
         select: (id) => this.reveal(id),
         focus: (room) => (room ? this.focusRoom(room) : this.leaveRoom()),
         zoom: (id) => this.engine!.zoomTo(id),
@@ -1173,6 +1220,10 @@ export class NosquareViewer extends HTMLElement {
         },
       },
     }));
+    for (const x of ui.detail.querySelectorAll<HTMLElement>('[data-hold]')) {
+      if (x instanceof HTMLDetailsElement) x.open ||= opened.includes(x.dataset.hold);
+      if (x.dataset.hold === held) x.focus({ preventScroll: true });
+    }
     if (same && ui.detail.firstElementChild) ui.detail.firstElementChild.scrollTop = scroll;
   }
   private refreshOverlay() {

@@ -48,7 +48,7 @@ func (w *work) trims() {
 			continue
 		}
 		w.At(r.ID)
-		r.CoveringColor, r.Trim = e.CoveringColor, e.Trim
+		sides := make([][]SideTrim, len(r.Planes))
 		for i := range r.Planes {
 			x := &r.Planes[i]
 			for k := range x.Ring {
@@ -59,12 +59,18 @@ func (w *work) trims() {
 				}
 				one.Trim = one.Over(e.Trim)
 				if one.Below == building.BelowLevel && slices.ContainsFunc(x.Eaves, func(e Eaves) bool { return e.Side == k }) {
-					one.Box, one.Instead = w.box(r, x, k)
+					if !w.addition(DetailMissing, r.ID, func() { one.Box, one.Instead = w.box(r, x, k) }) {
+						one.Box, one.Instead = nil, ""
+					}
 				} else if own < 0 {
 					continue
 				}
-				x.Trims = append(x.Trims, one)
+				sides[i] = append(sides[i], one)
 			}
+		}
+		r.CoveringColor, r.Trim = e.CoveringColor, e.Trim
+		for i, trims := range sides {
+			r.Planes[i].Trims = trims
 		}
 	}
 }

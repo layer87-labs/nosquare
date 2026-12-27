@@ -7,6 +7,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/internal/houses"
+	"github.com/layer87-labs/nosquare/survey"
 )
 
 func TestTwoRoofWindowsInOnePlaceAndPanelsUnderOne(t *testing.T) {
@@ -156,5 +157,15 @@ func TestLevelBoxWithoutRoom(t *testing.T) {
 				t.Errorf("%v, want %v", got, test.want)
 			}
 		})
+	}
+}
+
+// There is nothing to measure about a roof that goes on through a storey.
+func TestNextStepForARoofThroughAStorey(t *testing.T) {
+	found := []check.Finding{{ID: "f-1", Rule: "roof_through_storey", Class: check.Recheck, Status: check.Open}}
+	for lang, want := range map[string]string{"en": "look at which storey the roof belongs to, and whether its height is right: f-1", "de": "nachsehen, zu welchem Geschoss das Dach gehört und ob seine Höhe stimmt: f-1"} {
+		if got := check.NextStep(found, survey.TextsFor(lang)); got != want {
+			t.Errorf("%s: %s", lang, got)
+		}
 	}
 }

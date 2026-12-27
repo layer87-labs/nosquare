@@ -33,44 +33,46 @@ func (w *work) around() {
 			continue
 		}
 		w.At(e.ID)
-		x := &Around{ID: e.ID, Named: e.Named, Type: e.Type, Solids: []Solid{}, State: e.State.Or(), Props: e.Props}
-		if s.At != nil {
-			x.Position, x.Size = Point2(*s.At).At(ground).Round(), [3]float64{s.Crown, max(100, s.Crown/15), s.Height}
-			w.out.Around = append(w.out.Around, x)
-			continue
-		}
-		ring := make(plane.Ring, len(s.Outline))
-		for i, p := range s.Outline {
-			ring[i] = p
-		}
-		if !ring.Simple() || len(ring) < 3 {
-			w.skip(e.ID, "area_impossible", e.ID)
-			continue
-		}
-		low, high := ring.Bounds()
-		x.Position, x.Size = plane.Mid(low, high).At(ground).Round(), [3]float64{r1(high[0] - low[0]), r1(high[1] - low[1]), s.Height}
-		if s.Eaves == nil || len(ring) != 4 {
-			x.Solids = append(x.Solids, w.flatPrism("body", counterClockwise(ring), ground, ground+s.Height))
-			w.out.Around = append(w.out.Around, x)
-			continue
-		}
-		if s.Ridge == "second" {
-			ring = append(slices.Clone(ring[1:]), ring[0])
-		}
-		// the ridge runs along the first side, over the middles of the two others
-		a, b := plane.Mid(ring[1], ring[2]), plane.Mid(ring[3], ring[0])
-		eaves, ridge := ground+*s.Eaves, ground+s.Height
-		for _, half := range [][4]Point2{{ring[0], ring[1], a, b}, {ring[2], ring[3], b, a}} {
-			bottom, top := make([]Point3, 4), make([]Point3, 4)
-			for i, p := range half {
-				bottom[i], top[i] = p.At(ground), p.At([]float64{eaves, eaves, ridge, ridge}[i])
+		w.addition(NotComputed, e.ID, func() {
+			x := &Around{ID: e.ID, Named: e.Named, Type: e.Type, Solids: []Solid{}, State: e.State.Or(), Props: e.Props}
+			if s.At != nil {
+				x.Position, x.Size = Point2(*s.At).At(ground).Round(), [3]float64{s.Crown, max(100, s.Crown/15), s.Height}
+				w.out.Around = append(w.out.Around, x)
+				return
 			}
-			if plane.Ring(half[:]).DoubleArea() < 0 {
-				slices.Reverse(bottom)
-				slices.Reverse(top)
+			ring := make(plane.Ring, len(s.Outline))
+			for i, p := range s.Outline {
+				ring[i] = p
 			}
-			x.Solids = append(x.Solids, w.prism("body", bottom, top))
-		}
-		w.out.Around = append(w.out.Around, x)
+			if !ring.Simple() || len(ring) < 3 {
+				w.skip(e.ID, "area_impossible", e.ID)
+				return
+			}
+			low, high := ring.Bounds()
+			x.Position, x.Size = plane.Mid(low, high).At(ground).Round(), [3]float64{r1(high[0] - low[0]), r1(high[1] - low[1]), s.Height}
+			if s.Eaves == nil || len(ring) != 4 {
+				x.Solids = append(x.Solids, w.flatPrism("body", counterClockwise(ring), ground, ground+s.Height))
+				w.out.Around = append(w.out.Around, x)
+				return
+			}
+			if s.Ridge == "second" {
+				ring = append(slices.Clone(ring[1:]), ring[0])
+			}
+			// the ridge runs along the first side, over the middles of the two others
+			a, b := plane.Mid(ring[1], ring[2]), plane.Mid(ring[3], ring[0])
+			eaves, ridge := ground+*s.Eaves, ground+s.Height
+			for _, half := range [][4]Point2{{ring[0], ring[1], a, b}, {ring[2], ring[3], b, a}} {
+				bottom, top := make([]Point3, 4), make([]Point3, 4)
+				for i, p := range half {
+					bottom[i], top[i] = p.At(ground), p.At([]float64{eaves, eaves, ridge, ridge}[i])
+				}
+				if plane.Ring(half[:]).DoubleArea() < 0 {
+					slices.Reverse(bottom)
+					slices.Reverse(top)
+				}
+				x.Solids = append(x.Solids, w.prism("body", bottom, top))
+			}
+			w.out.Around = append(w.out.Around, x)
+		})
 	}
 }

@@ -3,6 +3,7 @@ package geometry
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -169,7 +170,13 @@ func (w *work) walls(s *building.Storey) {
 			w.skip(wall.ID, "undetermined", wall.ID)
 			continue
 		}
-		shape := w.wallShape(wall)
+		var shape *wallShape
+		if !w.part(NotComputed, wall.ID, func() { shape = w.wallShape(wall) }) {
+			if w.Err() != nil {
+				return
+			}
+			continue
+		}
 		if shape == nil {
 			w.skip(wall.ID, "wall_impossible", wall.ID)
 			continue
@@ -193,13 +200,16 @@ func (w *work) walls(s *building.Storey) {
 		}
 		leans[wall.ID] = found
 	}
-	junctions := w.junctions(s, shapes)
+	var junctions map[string][]plane.Shape
+	if !w.addition(JunctionsMissing, s.ID, func() { junctions = w.junctions(s, shapes) }) {
+		junctions = nil
+	}
 	for _, shape := range shapes {
 		w.At(shape.wall.ID)
 		if w.Err() != nil {
 			return
 		}
-		w.wall(s, shape, junctions[shape.wall.ID], leans[shape.wall.ID])
+		w.part(NotComputed, shape.wall.ID, func() { w.wall(s, shape, junctions[shape.wall.ID], leans[shape.wall.ID]) })
 	}
 }
 
@@ -279,6 +289,9 @@ type piece struct {
 	shape plane.Shape
 	z     func(Point2) float64
 	roof  Provenance // of the plane that it follows; empty where it is level
+	// foot is set when the plan is that of the top of a leaning wall: the point below, on the foot of the wall, and how far
+	// the wall leans on a metre of height there.
+	foot func(Point2) (at, lean Point2)
 }
 
 // underside of a roof plane.
@@ -370,7 +383,10 @@ func (w *work) endsAt(storey string, state building.State, shape, above plane.Sh
 	// The upper roof is that of a storey above this one, as over the front of a dormer or a wing below the eaves of the house.
 	next, ok := w.storeyBelowRoof(storey, floor, upper.roof)
 	if !ok || upper.plane.Z(shape.Inside()) <= next || w.onlyReachesIn(storey, lower.roof) {
-		w.goesThrough(storey, floor, lower.roof, upper.roof)
+		if w.through == nil {
+			w.through = map[through]bool{}
+		}
+		w.through[through{storey, low, high}] = true
 		return map[int]plane.Shape{high: shape}
 	}
 	if above.Empty() {
@@ -407,8 +423,11 @@ func (w *work) roofPlan(roof string) plane.Shape {
 	if w.roofPlans == nil {
 		w.roofPlans = map[string]plane.Shape{}
 	}
-	w.roofPlans[roof] = w.Union(shapes...)
-	return w.roofPlans[roof]
+	all := w.Union(shapes...)
+	if w.Err() == nil { // what a failure has left is not kept
+		w.roofPlans[roof] = all
+	}
+	return all
 }
 
 // roofOver is a roof and a storey below it.
@@ -429,7 +448,9 @@ func (w *work) storeyBelowRoof(storey string, floor float64, roof string) (float
 		if w.nextBelow == nil {
 			w.nextBelow = map[roofOver]float64{}
 		}
-		w.nextBelow[key] = next
+		if w.Err() == nil {
+			w.nextBelow[key] = next
+		}
 	}
 	return next, !math.IsInf(next, 1)
 }
@@ -443,43 +464,81 @@ func (w *work) onlyReachesIn(storey, roof string) bool {
 		if w.reachesIn == nil {
 			w.reachesIn = map[roofOver]bool{}
 		}
-		w.reachesIn[key] = reaches
+		if w.Err() == nil {
+			w.reachesIn[key] = reaches
+		}
 	}
 	return reaches
 }
 
 func (w *work) thin(shape plane.Shape) bool { return w.Offset(shape, -leansTo/2).Empty() }
 
-type through struct{ storey, lower, upper string }
+// through are two roof planes one over the other, by their number, of which a storey ends at the upper one.
+type through struct {
+	storey    string
+	low, high int
+}
 
-// goesThrough reports a roof that goes on through a storey whose walls end at the roof above it. The main roof below a
-// dormer, that nobody has cut out, is none: it comes down so far there that nobody could stand.
-func (w *work) goesThrough(storey string, floor float64, lower, upper string) {
+// roofsThrough looks at them once everything stands.
+func (w *work) roofsThrough() {
+	type pair struct{ storey, lower, upper string }
+	seen := map[pair]bool{}
+	for _, x := range slices.SortedFunc(maps.Keys(w.through), func(a, b through) int {
+		return cmp.Or(cmp.Compare(a.storey, b.storey), cmp.Compare(a.low, b.low), cmp.Compare(a.high, b.high))
+	}) {
+		lower, upper := w.undersides[x.low], w.undersides[x.high]
+		if key := (pair{x.storey, lower.roof, upper.roof}); lower.roof != upper.roof && !seen[key] {
+			seen[key] = true
+			if floor, known := w.heights.values[heightVar{level, x.storey}]; known && w.goesThrough(x.storey, floor, lower, upper) && w.Err() == nil {
+				w.skip(lower.roof, "roof_through_storey", x.storey, lower.roof, upper.roof)
+			}
+		}
+	}
+}
+
+// goesThrough finds a roof that goes on through a storey whose walls end at the roof above it, as below a tower that
+// stands in a flat roof. It keeps silent unless that is plain: the lower roof lies below the upper one in all of the
+// storey, and one could stand between them. So a dormer, the eaves above a garage or two shells of a roof are none, and
+// neither is a roof that a planned one takes the place of.
+func (w *work) goesThrough(storey string, floor float64, lower, upper underside) bool {
 	const (
-		standing = 2200.0 // mm above the floor
-		clear    = 500.0  // mm above it, a flat roof is not the one that the storey stands on
+		standing = 2200.0 // mm
+		clear    = 500.0  // mm above the floor, a flat roof is not the one that the storey stands on
 		level    = 0.1    // gradient; no main roof of a dormer is so flat
 	)
-	key := through{storey, lower, upper}
-	if _, known := w.through[key]; known || lower == upper {
-		return
+	if lower.state.Or() != upper.state.Or() || lower.state.Or() == building.Removed {
+		return false
 	}
-	if w.through == nil {
-		w.through = map[through]bool{}
-	}
-	both := w.Intersection(w.Intersection(w.roofPlan(lower), w.roofPlan(upper)), union(w, w.outlines[storey]))
-	w.through[key] = !w.thin(both) && !slices.ContainsFunc(w.undersides, func(u underside) bool {
-		return u.roof == lower && slices.ContainsFunc(w.Intersection(both, u.shape).Rings(), func(r plane.Ring) bool {
-			least := standing
-			if u.plane.Gradient() < level {
-				least = clear
+	outline := union(w, w.outlines[storey])
+	var covered []plane.Shape
+	between := 0.0 // the two roofs
+	for _, u := range w.undersides {
+		if u.roof != lower.roof {
+			continue
+		}
+		least := floor + standing
+		if u.plane.Gradient() < level {
+			least = floor + clear
+		}
+		for _, o := range w.undersides {
+			if o.roof != upper.roof || !o.shape.Near(u.shape, 1) {
+				continue
 			}
-			return slices.ContainsFunc(r, func(p Point2) bool { return u.plane.Z(p) < floor+least })
-		})
-	})
-	if w.through[key] {
-		w.skip(lower, "roof_through_storey", storey, lower, upper)
+			common := w.Intersection(w.Intersection(u.shape, o.shape), outline)
+			low, high := common.Bounds()
+			common = w.Intersection(common, plane.Plane{A: u.plane.A - o.plane.A, B: u.plane.B - o.plane.B, C: u.plane.C - o.plane.C}.Below(0, low, high))
+			for _, ring := range common.Rings() {
+				for _, p := range ring {
+					if u.plane.Z(p) < least {
+						return false
+					}
+					between = max(between, o.plane.Z(p)-u.plane.Z(p))
+				}
+			}
+			covered = append(covered, common)
+		}
 	}
+	return between >= standing && w.thin(w.Difference(outline, w.Union(covered...)))
 }
 
 // belowRoof cuts a part of a storey into pieces that end at the underside of the roof or, if lower, at the limit. Where
@@ -488,7 +547,7 @@ func (w *work) belowRoof(storey string, state building.State, shape plane.Shape,
 	var pieces []piece
 	add := func(s plane.Shape, z func(Point2) float64, roof Provenance) {
 		for _, part := range w.Parts(s) {
-			pieces = append(pieces, piece{part, z, roof})
+			pieces = append(pieces, piece{shape: part, z: z, roof: roof})
 		}
 	}
 	open := shape
@@ -521,6 +580,7 @@ type extent struct {
 	ceilings []*plane.Surface
 	fixed    float64
 	above    plane.Shape // plan of the storey above
+	sunk     []underside // floors of the storey above, where they lie lower than their storey
 }
 
 func (w *work) extent(storey string, wall *building.Wall) *extent {
@@ -554,6 +614,9 @@ func (w *work) extent(storey string, wall *building.Wall) *extent {
 		if e.top == "roof" && e.external {
 			e.above = union(w, w.outlines[next])
 		}
+		if e.top == "roof" || e.top == "storey" {
+			e.sunk = w.sunkFloors(next)
+		}
 	}
 	if e.top == "storey" && e.upper == nil {
 		e.top = "ceiling"
@@ -565,6 +628,107 @@ func (w *work) extent(storey string, wall *building.Wall) *extent {
 		}
 	}
 	return e
+}
+
+// sunkFloors are the parts of the floors of a storey that lie lower than the storey itself, such as a sagging floor
+// of an old house.
+func (w *work) sunkFloors(storey string) []underside {
+	if sunk, ok := w.sunk[storey]; ok {
+		return sunk
+	}
+	var sunk []underside
+	if !w.addition(JunctionsMissing, storey, func() {
+		level := w.elevation(storey) - 1
+		for _, r := range w.b.Storey(storey).Rooms {
+			ring, drawn := w.rings[r.ID]
+			if !drawn || !w.floorKnown(r.ID) {
+				continue
+			}
+			room := w.Sound(ring)
+			for _, facet := range w.floors[r.ID].Facets {
+				if !slices.ContainsFunc(facet, func(p Point3) bool { return p[2] < level }) {
+					continue
+				}
+				fit := plane.Fit(facet)
+				outline := w.Sound(plane.PlanRing(facet))
+				low, high := outline.Bounds()
+				if part := w.Intersection(w.Intersection(outline, fit.Below(level, low, high)), room); !part.Empty() {
+					sunk = append(sunk, underside{shape: part, plane: fit})
+				}
+			}
+		}
+	}) {
+		sunk = nil // the walls go up to the storey as if the floor were level, and that is said once
+	}
+	w.sunk[storey] = sunk
+	return sunk
+}
+
+// belowFloors ends the parts of a wall inside the slab where the floor above it lies lower than its storey. Otherwise
+// the wall would come out of that floor. A wall that leans is cut where its top is and not where its foot is: a strip of
+// the foot under a floor that the top does not reach would become a body that turns inside out on its way up.
+func (e *extent) belowFloors(parts []piece) []piece {
+	if len(e.sunk) == 0 {
+		return parts
+	}
+	var result []piece
+	for _, x := range parts {
+		shape, foot := e.atTop(x)
+		z := x.z
+		if foot != nil {
+			z = func(p Point2) float64 {
+				at, _ := foot(p)
+				return x.z(at)
+			}
+		}
+		rest, cut := shape, false
+		for _, floor := range e.sunk {
+			if !floor.shape.Near(shape, 0) {
+				continue
+			}
+			under := e.Intersection(shape, floor.shape)
+			if under.Area() <= 1e3 {
+				continue
+			}
+			rest, cut = e.Difference(rest, floor.shape), true
+			below := func(p Point2) float64 { return min(z(p), floor.plane.Z(p)-thinnestSlab) }
+			for _, p := range e.WithoutHoles(under) {
+				result = append(result, piece{p, below, x.roof, foot})
+			}
+		}
+		if !cut {
+			result = append(result, x)
+			continue
+		}
+		for _, p := range e.WithoutHoles(rest) {
+			if p.Area() > 1e3 {
+				result = append(result, piece{p, z, x.roof, foot})
+			}
+		}
+	}
+	return result
+}
+
+// atTop is the plan of the upper end of a part of the wall, and the way back to its foot. There is none when the part
+// stands upright: then both are the same.
+func (e *extent) atTop(x piece) (plane.Shape, func(Point2) (at, lean Point2)) {
+	foot := x.shape.Outline()
+	top, leans := make(plane.Ring, len(foot)), make(plane.Ring, len(foot))
+	upright := true
+	for i, p := range foot {
+		leans[i] = e.shift(e.storey, p, 1000).Sub(p)
+		top[i] = p.Add((x.z(p)-e.bottom)/1000, leans[i])
+		upright = upright && leans[i] == Point2{}
+	}
+	if upright {
+		return x.shape, nil
+	}
+	return e.Sound(top), func(p Point2) (at, lean Point2) {
+		for i, weight := range top.Weights(p) {
+			at, lean = at.Add(weight, foot[i]), lean.Add(weight, leans[i])
+		}
+		return at, lean
+	}
 }
 
 func (e *extent) ceiling(p Point2) float64 {
@@ -625,7 +789,7 @@ func (w *work) open(s plane.Shape, width float64) plane.Shape {
 
 // solids fills a part of the wall; low and high replace its bottom and top.
 func (e *extent) solids(role string, shape plane.Shape, low, high func(Point2) float64) []Solid {
-	parts := []piece{{shape, e.end, ""}}
+	parts := []piece{{shape: shape, z: e.end}}
 	if high != nil {
 		parts[0].z = high
 	} else if e.top == "roof" {
@@ -634,6 +798,9 @@ func (e *extent) solids(role string, shape plane.Shape, low, high func(Point2) f
 			parts = append(parts, e.belowRoof(e.storey, e.state, c.shape, c.limit, true)...)
 		}
 		slices.SortStableFunc(parts, func(a, b piece) int { return a.shape.Outline().Compare(b.shape.Outline()) })
+	}
+	if high == nil {
+		parts = e.belowFloors(parts)
 	}
 	if low == nil {
 		low = constant(e.bottom)
@@ -644,6 +811,15 @@ func (e *extent) solids(role string, shape plane.Shape, low, high func(Point2) f
 		bottom, top := make([]Point3, len(ring)), make([]Point3, len(ring))
 		tallest := 0.0
 		for i, p := range ring {
+			if part.foot != nil {
+				at, lean := part.foot(p)
+				from := low(at)
+				to := max(part.z(p), from)
+				tallest = max(tallest, to-from)
+				bottom[i] = at.Add((from-e.bottom)/1000, lean).At(from)
+				top[i] = at.Add((to-e.bottom)/1000, lean).At(to)
+				continue
+			}
 			from := low(p)
 			to := max(part.z(p), from)
 			tallest = max(tallest, to-from)

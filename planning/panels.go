@@ -2,6 +2,7 @@ package planning
 
 import (
 	"cmp"
+	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
@@ -566,6 +567,10 @@ type Field struct {
 	Known     bool     `json:"known"`               // false: the roof has no place yet, or see TooMany
 	// TooMany is true when the field is not laid because the building has more panels than the program lays.
 	TooMany bool `json:"too_many,omitempty"`
+	// Pieces is how many planes make up this side of the roof, when it is more than one: no panel crosses a seam.
+	Pieces int `json:"pieces_of_side,omitempty"`
+	// Closer is a slightly smaller distance to the edges with which more panels fit. Whether it is enough nobody says here.
+	Closer *geometry.CloserEdge `json:"more_with_edge,omitempty"`
 	// Number tells fields of the same side and name apart, in the order of the files. 0: there is only one.
 	Number int `json:"number,omitempty"`
 	// Fixed is true when single panels were moved: all of them keep their places then.
@@ -577,12 +582,16 @@ type Field struct {
 	Basis geometry.Provenance `json:"basis"`
 	// Rafters are those recorded below the panels.
 	Rafters *Rafters `json:"rafters,omitempty"`
+	// Battens are the counter battens and battens among the layers of the roof below the panels.
+	Battens *Battens `json:"battens,omitempty"`
 }
 
 // Rafters are those recorded below a field of panels, in mm on the side of the roof: along it from its left end as seen
 // from before the house, up the slope from its lower end, in true size.
 type Rafters struct {
 	*geometry.Rafters
+	// Under are the single ones. Under and Rows are left out where there are very many, see Plan.Shorten.
+	Under []geometry.Rafter `json:"under,omitempty"`
 	// Rows are those that lie beside each other. Their steps lead from the edge of the panels from middle to middle to the
 	// other edge, each with its weakest source.
 	Rows []geometry.RafterRow `json:"rows,omitempty"`
@@ -606,7 +615,7 @@ func raftersOf(g *geometry.Geometry, id, lang string) *Rafters {
 	if r == nil {
 		return nil
 	}
-	result := &Rafters{Rafters: r, Rows: r.Rows(), Note: i18n.T(lang, RaftersNote)}
+	result := &Rafters{Rafters: r, Under: r.Under, Rows: r.Rows(), Note: i18n.T(lang, RaftersNote)}
 	lines := r.Lines()
 	add := func(text string) { result.Text += text }
 	switch {
@@ -625,14 +634,7 @@ func raftersOf(g *geometry.Geometry, id, lang string) *Rafters {
 		if n := r.Planned(); n > 0 {
 			add(", " + i18n.T(lang, "%d of them only planned", n))
 		}
-		var inner []geometry.Step
-		for _, row := range result.Rows {
-			for _, s := range row.Steps[1 : len(row.Steps)-1] {
-				if s.Between == 0 {
-					inner = append(inner, s)
-				}
-			}
-		}
+		inner, wide := r.Spacing()
 		if len(inner) > 0 {
 			least, most, weakest := inner[0].Length, inner[0].Length, inner[0].Basis
 			for _, s := range inner {
@@ -643,6 +645,9 @@ func raftersOf(g *geometry.Geometry, id, lang string) *Rafters {
 				apart += fmt.Sprintf("–%.0f", most)
 			}
 			add(", " + i18n.T(lang, "%s mm from middle to middle (%s)", apart, i18n.T(lang, sourceText[weakest])))
+			for _, s := range wide {
+				add(", " + i18n.T(lang, "once %.0f mm (no rafter recorded between, %s)", s.Length, i18n.T(lang, sourceText[s.Basis])))
+			}
 		}
 		place := "first one %.0f mm from the left edge of the roof (%s)"
 		if r.Along == 1 {
@@ -660,6 +665,37 @@ func raftersOf(g *geometry.Geometry, id, lang string) *Rafters {
 		}
 	}
 	return result
+}
+
+// raftersLeftOut stands for the single rafters where there are too many for one answer.
+const raftersLeftOut = "This building has very many rafters below panels. Only the text of each field is given here, not the places of single rafters: they are in the panel plan of each field."
+
+// Shorten leaves out the single rafters of all fields when they take more than so many bytes, and says so. An answer has a
+// limit, and what the text of a field says matters more.
+func (p *Plan) Shorten(limit int, lang string) error {
+	size := 0
+	for _, f := range p.Panels {
+		if f.Rafters == nil {
+			continue
+		}
+		data, err := json.Marshal([]any{f.Rafters.Under, f.Rafters.Rows})
+		if err != nil {
+			return err
+		}
+		size += len(data)
+	}
+	if size <= limit {
+		return nil
+	}
+	p.RaftersLeftOut = i18n.T(lang, raftersLeftOut)
+	for i := range p.Panels {
+		if r := p.Panels[i].Rafters; r != nil {
+			short := *r
+			short.Under, short.Rows = nil, nil
+			p.Panels[i].Rafters = &short
+		}
+	}
+	return nil
 }
 
 var sourceText = map[geometry.Provenance]string{observation.Survey: "measured", observation.Plan: "read off a plan", observation.Assumed: "assumed"}
@@ -682,8 +718,6 @@ type Slope struct {
 	Area        float64 `json:"area"` // m²
 }
 
-var compass = []string{"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"}
-
 // Slopes are the planes of the roofs in words.
 func Slopes(b *building.Building, g *geometry.Geometry, lang string) []Slope {
 	result := []Slope{}
@@ -697,9 +731,8 @@ func Slopes(b *building.Building, g *geometry.Geometry, lang string) []Slope {
 			switch {
 			case x.Azimuth == nil || x.Pitch < 1:
 				name = i18n.T(lang, "flat roof")
-			case g.Building.North != nil:
-				turn := math.Mod(math.Round((*g.Building.North-*x.Azimuth)*10)/10+720+22.5, 360)
-				name = i18n.T(lang, "faces "+compass[int(turn/45)])
+			case g.Faces(&x) >= 0:
+				name = i18n.T(lang, "faces "+geometry.Compass[g.Faces(&x)])
 			}
 			names[name]++
 			result = append(result, Slope{r.ID, x.ID, len(result) + 1, name, x.Pitch, r.FallUnknown, x.Area})
@@ -814,7 +847,7 @@ func (f Field) Title(lang string) string {
 
 // fields are the planned fields of panels.
 func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Slope) []Field {
-	result := []Field{}
+	result, inRows := []Field{}, []string{}
 	for _, x := range b.Elements {
 		if !isField(x) || x.State != building.Planned {
 			continue
@@ -842,12 +875,16 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 			for _, panel := range derived.Without {
 				f.Without = append(f.Without, [2]int{panel.Row, panel.Column})
 			}
+			if p.Places == nil {
+				inRows = append(inRows, x.ID)
+			}
 			for _, k := range derived.KeptFree {
 				if name := nameOf(b, k.ID, lang); !slices.Contains(f.KeptFree, name) {
 					f.KeptFree = append(f.KeptFree, name)
 				}
 			}
-			f.Fixed, f.Rafters = p.Places != nil, raftersOf(g, x.ID, lang)
+			f.Fixed, f.Rafters, f.Battens = p.Places != nil, raftersOf(g, x.ID, lang), nil
+			f.Battens = battensOf(g, f.Rafters, lang)
 			for _, id := range derived.Collides {
 				if id == p.Roof {
 					f.Beyond = true
@@ -856,16 +893,32 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 				}
 			}
 			if p.Power != nil {
-				all := math.Round(*p.Power*float64(f.Count)) / 1000
+				all := kilowatts(*p.Power, f.Count)
 				f.Kilowatts = &all
 				if p.Yield != nil {
-					yearly := math.Round(all**p.Yield/10) * 10
-					f.Yearly = &yearly
+					sum := yearly(all, *p.Yield)
+					f.Yearly = &sum
 				}
 			}
 		}
 		f.TooMany = there && !f.Known // where a side is known, only the limit keeps panels away
 		result = append(result, f)
+	}
+	var sides []geometry.OnRoof
+	for _, f := range result {
+		if f.Known {
+			sides = append(sides, geometry.OnRoof{Roof: f.Roof, Plane: f.Plane})
+		}
+	}
+	pieces := g.Pieces(sides)
+	for i := range result {
+		if n := pieces[geometry.OnRoof{Roof: result[i].Roof, Plane: result[i].Plane}]; n > 1 && result[i].Known {
+			result[i].Pieces = n
+		}
+	}
+	for id, closer := range g.CloserEdges(inRows) {
+		i := slices.IndexFunc(result, func(f Field) bool { return f.ID == id })
+		result[i].Closer = &closer
 	}
 	type same struct{ name, roof, plane string }
 	all, count := map[same]int{}, map[same]int{}

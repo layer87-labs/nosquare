@@ -7,7 +7,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -31,6 +30,7 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 			if list.Sun, err = planning.Sun(ctx, d.b, d.r.Geometry, a.lang); err != nil {
 				return result{}, err
 			}
+			list.Overview.Shade(d.r.Geometry, list.Sun)
 		}
 		var lines []string
 		for _, r := range list.Lines {
@@ -54,18 +54,24 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 		for _, f := range list.Panels {
 			text := fmt.Sprintf("%s  %s: ", f.ID, f.Where) + a.t("%d panels", f.Count)
 			if f.Kilowatts != nil {
-				text += fmt.Sprintf(", %g kWp", *f.Kilowatts)
+				text += ", " + planning.Number(a.lang, *f.Kilowatts, 1) + " kWp"
 			}
 			if f.Known {
 				text += " (" + a.t(planning.BasisText(f.Basis)) + ")"
 			}
 			if len(f.KeptFree) > 0 {
-				text += ", " + a.t("around %s", strings.Join(f.KeptFree, ", "))
+				text += ", " + a.t("around %s", planning.Names(a.lang, f.KeptFree))
 			}
 			if f.TooMany {
 				text = fmt.Sprintf("%s  %s: ", f.ID, f.Where) + a.t("no panels, because the building has more than the program can lay")
 			}
 			lines = append(lines, text)
+			if f.Pieces > 0 {
+				lines = append(lines, "    "+a.t("this side consists of %d pieces; panels cannot cross the seams", f.Pieces))
+			}
+			if x := f.Closer; x != nil {
+				lines = append(lines, "    "+a.t("with %s mm to the edges there is room for %d more; ask the installer whether that is enough", strconv.FormatFloat(x.Edge, 'f', -1, 64), x.More))
+			}
 			for _, row := range slices.Backward(f.Rows) {
 				lines = append(lines, "    "+a.t("row %d: columns %s", row.Row, strings.Trim(fmt.Sprint(row.Columns), "[]")))
 			}
@@ -81,6 +87,7 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 				lines = append(lines, f.ID+"  "+a.t("panels on this side of the roof were moved, so all of them keep their places"))
 			}
 		}
+		lines = append(lines, a.panelSides(list.Overview)...)
 		for _, name := range list.Unplaced {
 			lines = append(lines, a.t(planning.UnplacedText, name))
 		}
@@ -171,37 +178,35 @@ func (a *app) sun(s *planning.Sunshine) []string {
 			lines = append(lines, f.ID+"  "+a.t("too much to follow the shade; plan fewer panels"))
 			continue
 		}
-		lines = append(lines, f.ID+"  "+a.t("shade takes %s %% of the direct sun of a year; %d panels lose less than 20 %%", percent(f.Lost), f.Good))
+		lines = append(lines, f.ID+"  "+a.t("shade takes %s %% of the direct sun of a year; %d panels lose less than 20 %%", planning.Percent(a.lang, f.Lost), f.Good))
 		for _, p := range f.Shaded {
-			lines = append(lines, "    "+a.t("row %d, column %d loses %s %%", p.Row, p.Column, percent(p.Lost)))
+			lines = append(lines, "    "+a.t("row %d, column %d loses %s %%", p.Row, p.Column, planning.Percent(a.lang, p.Lost)))
 		}
 		for _, day := range f.Seasons {
 			var hours []string
 			for _, h := range day.Hours {
-				hours = append(hours, fmt.Sprintf("%d:00 %s %%", h.Hour, percent(h.Lost)))
+				hours = append(hours, fmt.Sprintf("%d:00 %s %%", h.Hour, planning.Percent(a.lang, h.Lost)))
 			}
 			lines = append(lines, "    "+seasons[day.Season]+": "+strings.Join(hours, ", "))
 		}
 	}
 	if len(s.Uncounted) > 0 {
-		lines = append(lines, a.t(planning.UncountedText, strings.Join(s.Uncounted, ", ")))
+		lines = append(lines, a.t(planning.UncountedText, planning.Names(a.lang, s.Uncounted)))
 	}
 	if len(s.Open) > 0 {
-		lines = append(lines, a.t(planning.OpenText, strings.Join(s.Open, ", ")))
+		lines = append(lines, a.t(planning.OpenText, planning.Names(a.lang, s.Open)))
 	}
 	if len(s.LeftOut) > 0 {
-		lines = append(lines, a.t(planning.LeftOutText, strings.Join(s.LeftOut, ", ")))
+		lines = append(lines, a.t(planning.LeftOutText, planning.Names(a.lang, s.LeftOut)))
 	}
 	if len(s.Guessed) > 0 {
-		lines = append(lines, a.t(planning.GuessedText, strings.Join(s.Guessed, ", ")))
+		lines = append(lines, a.t(planning.GuessedText, planning.Names(a.lang, s.Guessed)))
 	}
 	if s.NorthAssumed {
 		lines = append(lines, a.t(planning.AssumedNorth))
 	}
 	return append(lines, s.Note)
 }
-
-func percent(share float64) string { return strconv.FormatFloat(math.Round(share*100), 'f', 0, 64) }
 
 // applied is what a change did, and which other fields of solar panels it cost panels.
 type applied struct {
@@ -290,4 +295,33 @@ func plannedApplyCommand(a *app, _ *flag.FlagSet) func(context.Context, []string
 			return result{data: applied{done, losses}, lines: lines, next: "nosquare planned list"}, nil
 		})(ctx, args)
 	}
+}
+
+// panelSides are the panels of the whole building by the sides of its roofs, where there is more than one.
+func (a *app) panelSides(o *planning.Overview) []string {
+	if o == nil || len(o.Sides) < 2 {
+		return nil
+	}
+	sum := func(panels int, power string, yearly *float64, without int) string {
+		text := a.t("%d panels", panels) + ", " + power
+		if yearly != nil {
+			text += ", " + a.t("about %s kWh a year", planning.Number(a.lang, *yearly, 0))
+			if without > 0 {
+				text += " (" + a.t("for %d of %d panels: the others have no yield entered", panels-without, panels) + ")"
+			}
+		}
+		return text
+	}
+	lines := []string{"", a.t("All solar panels:") + " " + sum(o.Panels, o.PowerText(a.lang), o.Yearly, o.WithoutYearly)}
+	for _, s := range o.Sides {
+		text := "  " + s.Name + ": " + sum(s.Panels, s.PowerText(a.lang), s.Yearly, s.WithoutYearly)
+		if s.Share != nil {
+			text += ", " + planning.Percent(a.lang, *s.Share) + " %"
+		}
+		if s.Lost != nil {
+			text += ", " + a.t("shade takes %s %% of the direct sun", planning.Percent(a.lang, *s.Lost))
+		}
+		lines = append(lines, text)
+	}
+	return lines
 }

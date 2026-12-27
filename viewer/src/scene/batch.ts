@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from 'three';
 import type { P3, Solid } from '../contract.ts';
 import type { Mesh } from '../geometry/mesh.ts';
 import type { Entity } from '../model.ts';
+import type { Lath } from '../state.ts';
 
 export type Role =
   | 'wall' | 'slab' | 'floor' | 'ceiling' | 'roof' | 'stair' | 'element' | 'frame' | 'leaf-open' | 'leaf-closed' | 'glass' | 'node' | 'tube' | 'heated' | 'pattern' | 'void' | 'gutter' | 'shutter' | 'curtain'
@@ -42,8 +43,8 @@ export interface Part {
   panel?: string;
   /** The cross on a panel that loses much sun. */
   cross?: boolean;
-  /** Rafters below a field of solar panels, seen through it as long as it is selected. */
-  below?: boolean;
+  /** Rafters or battens below a field of solar panels, seen through it as long as it is selected. */
+  below?: 'rafters' | Lath;
   line?: P3[];
   /** Storey index per point of the line. */
   lineLevels?: number[];
@@ -101,7 +102,7 @@ export interface PartInput {
   bare?: string;
   panel?: string;
   cross?: boolean;
-  below?: boolean;
+  below?: Part['below'];
   outside?: boolean;
   dashed?: boolean;
   /** Place in a pattern of cells, two numbers per vertex: a fine line is drawn at every whole one when near enough. */

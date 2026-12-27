@@ -20,7 +20,12 @@ type bucket struct {
 }
 
 func newLimiter(perMinute int) *limiter {
-	return &limiter{perSec: float64(perMinute) / 60, burst: max(float64(perMinute)/5, 1), buckets: map[string]*bucket{}}
+	return newLimiterOf(perMinute, float64(perMinute)/5)
+}
+
+// newLimiterOf lets that many through at once.
+func newLimiterOf(perMinute int, burst float64) *limiter {
+	return &limiter{perSec: float64(perMinute) / 60, burst: max(burst, 1), buckets: map[string]*bucket{}}
 }
 
 func (l *limiter) allow(key string, now time.Time) bool {

@@ -1,7 +1,9 @@
 package plane
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"math"
 	"slices"
 
@@ -21,6 +23,16 @@ type Kit struct {
 	ctx   context.Context
 	place string
 	err   error
+	input bool // whether err says that the input is wrong
+
+	// Extra says that the whole stands without what is being computed: something too far away is no wrong input then.
+	Extra bool
+
+	// Defects are the panics that Try has caught. Nobody sees them otherwise.
+	Defects []*fault.Panic
+
+	// Probe is called before every operation. Tests let them fail with it, one after the other.
+	Probe func()
 }
 
 // NewKit returns a Kit that works until the context ends.
@@ -32,11 +44,46 @@ func (k *Kit) At(place string) { k.place = place }
 // Err returns the first failure.
 func (k *Kit) Err() error { return k.err }
 
-// Fail records a failure unless there is one already.
+// Fail records that the input is wrong, unless there is a failure already.
 func (k *Kit) Fail(err error) {
+	if k.err == nil {
+		k.err, k.input = err, true
+	}
+}
+
+// Broken records that something cannot be computed, unless there is a failure already. A Try around it goes on.
+func (k *Kit) Broken(err error) {
 	if k.err == nil {
 		k.err = err
 	}
+}
+
+// Try does something that may turn out impossible to compute without ending the rest. It returns what went wrong, and the
+// Kit goes on as if nothing had happened; whoever calls it drops what is unfinished and says so. The end of the context
+// stays an end, and so do a failure from before and one of the input.
+func (k *Kit) Try(do func()) error {
+	if k.stopped() {
+		return nil
+	}
+	defer func(place string) { k.place = place }(k.place)
+	defect := func() (err error) {
+		defer fault.Recover(&err)
+		do()
+		return nil
+	}()
+	if caught := new(fault.Panic); errors.As(defect, &caught) {
+		k.Defects = append(k.Defects, caught)
+	}
+	if ended := k.ctx.Err(); ended != nil {
+		k.err = ended
+		return nil
+	}
+	if k.input {
+		return nil
+	}
+	failed := k.err
+	k.err = nil
+	return cmp.Or(failed, defect)
 }
 
 // Stopped reports whether the context has ended or something has failed. Long loops without operations of the Kit ask it.
@@ -47,6 +94,12 @@ func (k *Kit) stopped() bool {
 		k.err = k.ctx.Err()
 	}
 	return k.err != nil
+}
+
+func (k *Kit) probe() {
+	if k.Probe != nil && k.err == nil {
+		k.Probe()
+	}
 }
 
 // Shape is a flat area: any number of polygons, with or without holes. The zero value is empty.
@@ -102,7 +155,7 @@ func (s Shape) Centroid() (P2, bool) {
 }
 
 func (k *Kit) run(operation func([]geom.Geometry) (geom.Geometry, error), inputs ...Shape) Shape {
-	if k.stopped() {
+	if k.probe(); k.stopped() {
 		return Shape{}
 	}
 	in := make([]geom.Geometry, len(inputs))
@@ -129,7 +182,7 @@ func (k *Kit) run(operation func([]geom.Geometry) (geom.Geometry, error), inputs
 		g, err = operation(in)
 	}
 	if err != nil {
-		k.err = fault.New(fault.Geometry, k.place, "outlines cannot be combined, probably one crosses itself: %.200s", err)
+		k.Broken(fault.New(fault.Geometry, k.place, "outlines cannot be combined, probably one crosses itself: %.200s", err))
 		return Shape{}
 	}
 	return Shape{g: snap(g), raw: true}
@@ -141,7 +194,12 @@ func (k *Kit) near(s Shape) bool {
 	if low[0] >= -farthest && low[1] >= -farthest && high[0] <= farthest && high[1] <= farthest {
 		return true
 	}
-	k.Fail(fault.New(fault.Geometry, k.place, "lies more than %d km from the datum", int(farthest/1e6)))
+	err := fault.New(fault.Geometry, k.place, "lies more than %d km from the datum", int(farthest/1e6))
+	if k.Extra {
+		k.Broken(err)
+	} else {
+		k.Fail(err)
+	}
 	return false
 }
 
@@ -293,7 +351,7 @@ func (k *Kit) WithoutHoles(s Shape) []Shape {
 				continue
 			}
 			if cuts++; cuts > maxHoles {
-				k.Fail(fault.New(fault.Limit, k.place, "an area has more than %d holes", maxHoles))
+				k.Broken(fault.New(fault.Limit, k.place, "an area has more than %d holes", maxHoles))
 				return nil
 			}
 			centre := throughHole(p)
@@ -531,6 +589,7 @@ func (s Shape) Gap(other Shape) float64 {
 
 // Sound is the area inside a ring. Of one that crosses itself, because of a wrong measurement, it is the largest part.
 func (k *Kit) Sound(r Ring) Shape {
+	k.probe()
 	s := Polygon(r)
 	inside := k.repair(s)
 	if s.g.Validate() == nil {

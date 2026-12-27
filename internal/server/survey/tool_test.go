@@ -3,12 +3,15 @@ package survey
 import (
 	"encoding/json"
 	"fmt"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/storage"
 )
 
 func asked(t *testing.T, p *Pool, files map[string][]byte, tool Tool) (map[string]any, *Result) {
@@ -152,6 +155,47 @@ func TestRefusedEdits(t *testing.T) {
 	}
 }
 
+// Walls that lean by nonsense cannot be taken apart for the panels above them. Every answer about such a building says
+// that something is missing, and those about a whole one say nothing.
+func TestAnswersSayThatPartsAreMissing(t *testing.T) {
+	p := pool(usual())
+	files := example(t, "detached-house")
+	tools := []Tool{{Name: ToolStatus, Args: []byte(`{}`)}, {Name: ToolQuantities, Args: []byte(`{}`)}, {Name: ToolHeat, Args: []byte(`{}`)}, {Name: ToolRoof, Args: []byte(`{}`)}}
+	for i := range tools {
+		tools[i].Language = "de"
+		if answer, _ := asked(t, p, files, tools[i]); answer["incomplete"] != nil {
+			t.Errorf("%s of a whole building: %v", tools[i].Name, answer["incomplete"])
+		}
+	}
+	files["observations/leaning.jsonl"] = leaning(t, files)
+	for _, tool := range tools {
+		answer, _ := asked(t, p, files, tool)
+		if text, _ := answer["incomplete"].(string); !strings.Contains(text, "Nicht alles ließ sich berechnen") || !strings.Contains(text, "w-bedroom-out-2") {
+			t.Errorf("%s: %q", tool.Name, text)
+		}
+	}
+}
+
+func leaning(t *testing.T, files map[string][]byte) []byte {
+	t.Helper()
+	b, err := building.Load(t.Context(), storage.NewMemory(files), building.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	random, rows := rand.New(rand.NewPCG(1, 7)), ""
+	for _, s := range b.Storeys {
+		for _, x := range s.Walls {
+			for _, f := range x.Faces {
+				if f.Room != "" {
+					rows += fmt.Sprintf(`{"id": "o-lean-%d", "kind": "level_reading", "length": 1000, "sigma": 1, "source": "survey", "target": {"wall": %q, "room": %q}, "value": %d}`+"\n",
+						strings.Count(rows, "\n")+1, x.ID, f.Room, random.IntN(601)-300)
+				}
+			}
+		}
+	}
+	return []byte(rows)
+}
+
 func TestMeasurementsThroughTools(t *testing.T) {
 	p := pool(usual())
 	files := example(t, "detached-house")
@@ -272,6 +316,20 @@ func TestObjectsAndProperties(t *testing.T) {
 
 	answer, _ = asked(t, p, r.Files, edits(`{"op":"place","id":"e-stool-1","place":{"sizes":{"width":"600"}}}`))
 	expect(t, answer, "difference.added", "[]", "difference.observations.added", 1)
+	// a new one can be planned at once, and arrives later
+	answer, planned := asked(t, p, files, edits(`{"op":"place","place":{"template":"bed","room":"r-study","wall":["1","2"],"distance":"0","sizes":{"width":"900"},"planned":true}}`))
+	id := pick(answer, "difference.added.0.id")
+	read := Tool{Name: ToolRead, Args: fmt.Appendf(nil, `{"part":"object","id":"%s"}`, id)}
+	bed, _ := asked(t, p, planned.Files, read)
+	expect(t, bed, "values.state", "planned")
+	for _, row := range bed["observations"].([]any) {
+		if pick(row, "source") == "survey" {
+			t.Errorf("a wish counts as measured: %v", row)
+		}
+	}
+	_, there := asked(t, p, planned.Files, edits(fmt.Sprintf(`{"op":"place","id":"%s","place":{"planned":false}}`, id)))
+	bed, _ = asked(t, p, there.Files, read)
+	expect(t, bed, "values.state", nil)
 	list, _ := asked(t, p, r.Files, Tool{Name: ToolRead, Args: []byte(`{"part":"objects"}`)})
 	if text := fmt.Sprint(list["templates"]); !strings.Contains(text, "corner-bench") || !strings.Contains(text, "own:true") {
 		t.Errorf("templates: %.300s", text)

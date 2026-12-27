@@ -143,7 +143,7 @@ func TestAMessageFromTheDraftToTheMail(t *testing.T) {
 		t.Fatalf("no code: %d %s", a.Status, a.Body)
 	}
 	letter := i.nextMail()
-	code := codePattern.FindString(letter.Body)
+	code := codeOf(letter)
 	if letter.To != "admin@example.org" || code == "" || strings.Contains(letter.Subject, code) || !strings.Contains(letter.Body, "Hello <b>") {
 		t.Fatalf("the mail with the code: %+v", letter)
 	}
@@ -218,7 +218,7 @@ func TestStopAMessage(t *testing.T) {
 	boss := i.signIn("admin@example.org")
 	here := boss.post("/admin/messages", message("service")...).Location
 	boss.post(here+"/confirm", "count", "2", "content", contentPattern.FindStringSubmatch(boss.get(here).Body)[1])
-	boss.post(here+"/send", "code", codePattern.FindString(i.nextMail().Body))
+	boss.post(here+"/send", "code", codeOf(i.nextMail()))
 	if a := boss.post(here + "/stop"); a.Location != here {
 		t.Fatalf("stop: %d %s", a.Status, a.Body)
 	}

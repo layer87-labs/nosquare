@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -131,6 +134,16 @@ func TestStackOfAPanicIsLogged(t *testing.T) {
 	if strings.Contains(log.String(), "name of a room") {
 		t.Error("what a panic was about can be content of a building")
 	}
+	if strings.Contains(a.Problems[0].Message, "name of a room") {
+		t.Errorf("somebody reads %q", a.Problems[0].Message)
+	}
+	// one that cost only a part of the building is no refusal, but it is in the log too
+	log.Reset()
+	whole := (&job{stack: "a part was lost here"}).answer(&Result{}, nil)
+	if _, err := p.outcome(context.Background(), whole, nil, false); err != nil {
+		t.Error(err)
+	}
+	holds(t, log.String(), "level=ERROR", "a part was lost here")
 }
 
 func TestMessagesNameWhatIsAllowed(t *testing.T) {
@@ -266,16 +279,34 @@ func TestPreviewOfPanels(t *testing.T) {
   - {id: "e-knot", name: "Barn", type: "core:neighbour", shade: {outline: [[-5000, 0], [-9000, 4000], [-5000, 4000], [-9000, 0]], height: 9000}}
 `)
 	answer, _ = asked(t, p, files, plan(`{"panels":{"roof":"e-roof","plane":"north","width":1134,"length":1762}}`))
-	if x, _ := pick(answer, "panels.sun_without.0").(string); !strings.Contains(x, "Barn casts no shade here") {
+	if x, _ := pick(answer, "panels.sun_without.0").(string); !strings.Contains(x, "No shade is counted from Barn") {
 		t.Errorf("the shade that is missing is not named: %v", pick(answer, "panels"))
+	}
+	var knots strings.Builder // with all names said, the reason at the end would be cut off
+	for n := range 14 {
+		fmt.Fprintf(&knots, "  - {id: \"e-knot-%d\", name: \"Barn %d %s\", type: \"core:neighbour\", shade: {outline: [[-5000, 0], [-9000, 4000], [-5000, 4000], [-9000, 0]], height: 9000}}\n", n, n, strings.Repeat("behind the lane ", 12))
+	}
+	files["model/elements/around.yaml"] = []byte("elements:\n" + knots.String())
+	answer, _ = asked(t, p, files, plan(`{"panels":{"roof":"e-roof","plane":"north","width":1134,"length":1762}}`))
+	if x, _ := pick(answer, "panels.sun_without.0").(string); !strings.Contains(x, "Barn 9") || strings.Contains(x, "Barn 10") || !strings.HasSuffix(x, "… and 4 more: the outline crosses itself") {
+		t.Errorf("of very many the first ten are named, and why: %q", x)
 	}
 	none := plan(`{"panels":{"roof":"e-roof","plane":"north","width":4900,"length":5000}}`)
 	holds(t, refusal(t, p, files, none), "no panel fits", "4900 mm along", "5000 mm up", "300 mm away")
+	var fields strings.Builder
+	for n := range 14 {
+		fmt.Fprintf(&fields, "  - {id: \"e-field-%d\", name: \"Field %d\", type: \"core:solar_panels\", state: \"planned\", panels: {roof: \"e-roof\", plane: \"north\", size: [300, 300], upright: true, gap: 20, edge: 100, clearance: 0, places: [[%d, 200]]}}\n", n, n, 500+n*400)
+	}
+	full := maps.Clone(files)
+	full["model/elements/fields.yaml"] = []byte("elements:\n" + fields.String())
+	if said := fmt.Sprint(refusal(t, p, full, none)); !strings.Contains(said, "and goes around") || !strings.Contains(said, "more") || strings.Contains(said, "Field 13") {
+		t.Errorf("of very many the first ten are named: %s", said)
+	}
 	none.Via = "browser" // its page says so beside the field and offers to change it
 	none.Confirmed = true
 	asked(t, p, files, none)
 	holds(t, refusal(t, p, files, plan(`{"panels":{"roof":"e-roof","plane":"north","width":1134,"length":1762,"take_away":[[1,1]]}}`)), "once the field is there")
-	holds(t, refusal(t, p, files, plan(`{"sky":{"latitude":50},"remove":["e-x"]}`)), "in a call")
+	holds(t, refusal(t, p, files, plan(`{"sky":{"latitude":50},"remove":["e-x"]}`)), "not several at once")
 }
 
 // A band is given as a whole, so what is left out of it goes; the answer says so. What stands next door keeps it.
@@ -490,4 +521,60 @@ func TestAWidthThatTheJambsDecide(t *testing.T) {
 	}
 	answer, _ = asked(t, p, files, row(int(math.Round(width))))
 	expect(t, answer, "values", nil)
+}
+
+// Other heights hold a floor as well as assumptions do, and the answer names the one that does.
+func TestHeightThatOtherHeightsHold(t *testing.T) {
+	p, files := patient(), example(t, "detached-house")
+	height := func(from, to string, value int, more string) string {
+		return fmt.Sprintf(`{"kind":"level_transfer","from":%q,"to":%q,"value":%d,"sigma":30,"source":"survey"%s}`, from, to, value, more)
+	}
+	add := func(row string) (map[string]any, *Result) {
+		t.Helper()
+		return asked(t, p, files, Tool{Name: ToolAdd, Language: "en", Args: []byte(`{"observations":[` + row + `]}`)})
+	}
+	const current = `,"replaces":"current"`
+	answer, r := add(strings.Replace(height("s-ground", "p-utility-1", -420, current), "survey", "statement", 1))
+	expect(t, answer, "needs_confirmation", false, "values.0.result.value", -420)
+	old := pick(answer, "observations.0.id").(string)
+	files = r.Files
+
+	// the same floor from the storey above, and from another room
+	for _, row := range []string{height("s-upper", "p-utility-3", -3100, current), height("p-hall-1", "p-utility-3", -300, current)} {
+		answer, _ = add(row)
+		expect(t, answer, "needs_confirmation", true, "values.0.held_by.0", old, "values.0.held_by.1", nil)
+		holds(t, fmt.Sprint(pick(answer, "doubtful")), "because "+old+" gives -420 mm from s-ground to p-utility-1", "supersedes")
+		if pick(answer, "values.0.result.value") == nil {
+			t.Error("the answer does not say what comes out")
+		}
+	}
+	// said and not measured: it can go
+	answer, _ = add(height("s-ground", "p-utility-3", -410, current))
+	expect(t, answer, "needs_confirmation", false, "values.0.no_longer_counts.0.id", old)
+	files = example(t, "detached-house")
+	answer, r = add(height("s-ground", "p-utility-1", -420, current))
+	old, files = pick(answer, "observations.0.id").(string), r.Files
+	// a measured height at another corner goes only when the person says so
+	answer, _ = add(height("s-ground", "p-utility-3", -410, current))
+	expect(t, answer, "needs_confirmation", true, "values.0.no_longer_counts.0.id", old, "values.0.result.value", -410)
+	holds(t, fmt.Sprint(pick(answer, "doubtful")), "measured at another corner", old)
+	answer, _ = add(height("s-ground", "p-utility-1", -410, current)) // the same corner once more
+	expect(t, answer, "needs_confirmation", false, "values.0.no_longer_counts.0.id", old)
+	answer, _ = add(height("s-ground", "p-utility-3", -410, "")) // both count
+	expect(t, answer, "needs_confirmation", false, "values.0.counts_beside.0.id", old)
+}
+
+// At a corner that two rooms share nobody knows which floor is meant.
+func TestHeightAtACornerOfTwoRooms(t *testing.T) {
+	p, files := patient(), example(t, "detached-house")
+	b, err := building.Load(t.Context(), storage.NewMemory(files), building.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ring, _ := json.Marshal(append(slices.Clone(b.Room("r-hall").Boundary), "p-utility-1"))
+	_, r := asked(t, p, files, Tool{Name: ToolEdit, Language: "en", Confirmed: true, Args: fmt.Appendf(nil, `{"operations":[{"op":"set","kind":"room","id":"r-hall","values":{"boundary":%s}}]}`, ring)})
+	row := `{"observations":[{"kind":"level_transfer","from":"s-ground","to":"p-utility-1","value":-420,"sigma":30,"source":"statement","replaces":"current"}]}`
+	answer, _ := asked(t, p, r.Files, Tool{Name: ToolAdd, Language: "en", Args: []byte(row)})
+	expect(t, answer, "needs_confirmation", true)
+	holds(t, fmt.Sprint(pick(answer, "doubtful")), "The corner belongs to", "r-hall", "r-utility")
 }

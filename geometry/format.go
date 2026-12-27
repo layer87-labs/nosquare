@@ -61,6 +61,9 @@ type Geometry struct {
 	// because the height of one of the two storeys is not known.
 	FoundOver []FoundBehind `json:"found_over,omitempty"`
 
+	// Broken is what could not be computed and is missing here or simpler than it is; the rest is as it should be.
+	Broken []*Broken `json:"broken,omitempty"`
+
 	Types     map[string]registry.Description         `json:"types"`
 	Materials map[string]registry.MaterialDescription `json:"materials"`
 

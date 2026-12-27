@@ -3,6 +3,7 @@ package web_test
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"os"
@@ -50,7 +51,8 @@ func TestSolarPanelsInTheBrowserAndByAnAI(t *testing.T) {
 		t.Errorf("stale: %d", a.Status)
 	}
 	page, head = read()
-	if strings.Count(page, `class="big"`) != 2 || !strings.Contains(page, "faces north-west") {
+	if strings.Count(page, `<section class="card" id="e-`) != 2 || strings.Count(page, `class="big"`) != 3 || // each field has its sum, and all panels together
+		!strings.Contains(page, "faces north-west") || !strings.Contains(page, "Fill another side") {
 		t.Fatalf("no second field: %s", page)
 	}
 	if a := ada.postForm(path, url.Values{"head": {head}, "do": {"single"}, "id": {"e-solar-1"}, "take": {"1,1", "1,2"}}); a.Status != http.StatusSeeOther {
@@ -147,6 +149,68 @@ func TestSolarPanelsInTheBrowserAndByAnAI(t *testing.T) {
 	if page, _ = read(); !strings.Contains(page, "25 panels") {
 		t.Error("the panels of the AI are not there")
 	}
+}
+
+// The drawing of one field is a button away, for everybody who may read, also where nobody has recorded rafters.
+func TestThePanelPlanAsPDF(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	button := regexp.MustCompile(`<a class="btn" href="(/buildings/[^"]*/drawings/pdf\?type=panels&amp;field=[^"]+)">Panel plan as PDF</a>`)
+	links := func(b *browser, house string) (all []string) {
+		for _, m := range button.FindAllStringSubmatch(b.get("/buildings/"+house+"/solar").Body, -1) {
+			all = append(all, html.UnescapeString(m[1]))
+		}
+		return all
+	}
+	pages := func(document []byte) int { return len(regexp.MustCompile(`/Type\s*/Page\b[^s]`).FindAll(document, -1)) }
+	lay := func(house, side string) {
+		head := regexp.MustCompile(`name="head" value="([^"]+)"`).FindStringSubmatch(ada.get("/buildings/" + house + "/solar").Body)[1]
+		if a := ada.post("/buildings/"+house+"/solar", "head", head, "do", "lay", "side", side, "width", "1000", "length", "1650", "edge", "250"); a.Status != http.StatusSeeOther {
+			t.Fatalf("%d %s", a.Status, a.Body)
+		}
+	}
+	house, _ := ada.create("detached-house")
+	lay(house, "e-roof north")
+	eve := i.join(ada, house, "viewer@example.org", "viewer")
+	found := links(eve, house)
+	if len(found) != 2 || !strings.HasSuffix(strings.Join(found, " "), "field=e-solar-1") {
+		t.Fatalf("no button for each of two fields: %v", found)
+	}
+	for _, link := range found {
+		if n := pages(eve.pdf(link)); n != 1 {
+			t.Errorf("%s has %d pages", link, n)
+		}
+	}
+	if n := pages(eve.pdf("/buildings/" + house + "/drawings/pdf?type=panels")); n != 2 {
+		t.Errorf("all fields on %d pages", n)
+	}
+	if view := eve.get("/buildings/" + house + "/view").Body; !strings.Contains(view, `panels-href="/buildings/`+house+`/drawings/pdf?type=panels&amp;field="`) {
+		t.Error("the 3D view does not know where the panel plan is")
+	}
+	if a := eve.get("/buildings/" + house + "/drawings/pdf?type=panels&field=e-none"); a.Status == http.StatusOK || a.Status >= 500 {
+		t.Errorf("a field that is not there: %d", a.Status)
+	}
+	// Threat: somebody else asks for the drawing.
+	if a := i.person("mallory@example.org").get(found[0]); a.Status != http.StatusNotFound {
+		t.Errorf("a stranger: %d", a.Status)
+	}
+	made := ada.connect(true, house).must("drawing_link", map[string]any{"building_id": house, "type": "panels", "field": "e-solar-1", "battens": true})
+	if link := made["link"].(string); !strings.Contains(link, "field=e-solar-1") || !strings.Contains(link, "battens=on") {
+		t.Errorf("drawing_link: %v", made)
+	}
+
+	bare := field(t, ada.api("POST", "/buildings?name=Row", archive(t, "terraced-house", nil), "Content-Type", "application/zip"), "building")
+	side := regexp.MustCompile(`<option value="(\S+ \S+)"`).FindStringSubmatch(ada.get("/buildings/" + bare + "/solar").Body)
+	if side == nil {
+		t.Fatal("no roof")
+	}
+	lay(bare, side[1])
+	page := ada.get("/buildings/" + bare + "/solar").Body
+	if found = links(ada, bare); len(found) != 1 || !strings.Contains(page, "Rafters: not entered") {
+		t.Fatalf("without rafters: %v %v", found, regexp.MustCompile(`[^>]*[Rr]afters[^<]*`).FindAllString(page, -1))
+	}
+	ada.pdf(found[0])
 }
 
 func TestMovePanelsAndChangeWhatStandsNextDoor(t *testing.T) {
@@ -457,5 +521,87 @@ func TestPagesNameWhatNobodyKnowsWithoutTheHeightOfAStorey(t *testing.T) {
 	other := "/buildings/" + field(t, ada.api("POST", "/buildings?name=Whole", archive(t, "detached-house", nil), "Content-Type", "application/zip"), "building")
 	if a := ada.get(other + "/solar"); strings.Contains(a.Body, "Nobody knows where in the roof") {
 		t.Error("all windows have a place")
+	}
+}
+
+// The page and the AI have the same sums over the whole building, and a page with one field has no sums.
+func TestAllPanelsOfABuilding(t *testing.T) {
+	i := start(t)
+	i.publish()
+	ada := i.person("ada@example.org")
+	house := field(t, ada.api("POST", "/buildings?name=Wings", archive(t, "../internal/houses/testdata/two-wings", nil), "Content-Type", "application/zip"), "building")
+	page := ada.get("/buildings/" + house + "/solar").Body
+	for _, want := range []string{"42 panels · 18.5 kWp", "The yield covers 28 of 42 panels", "Roof of the main house, faces south", "15 panels · 40° · ", "36 % · 6270 kWh", "Roof of the garage, flat roof",
+		`sel=e-solar-wing-west&amp;mark=e-solar-wing-west`, "PVGIS"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page does not say %q", want)
+		}
+	}
+	if strings.Count(page, "% shade") != 8 || !strings.Contains(page, "less than 1 % shade") {
+		t.Errorf("%d sides with their shade", strings.Count(page, "% shade"))
+	}
+	client := ada.connect(true, house)
+	all, _ := at(client.must("read_plan", map[string]any{"building_id": house}), "result.panels_overview").(map[string]any)
+	if fmt.Sprintf("%v %v %v %v", all["panels"], all["kilowatts"], all["yearly"], all["without_yearly"]) != "42 18.48 10960 14" || len(all["sides"].([]any)) != 8 {
+		t.Errorf("read_plan: %v", all)
+	}
+	// the picture of the house names the fields of all sides
+	_, answer := shown(t, client, map[string]any{"building_id": house})
+	seen := map[any]bool{}
+	for _, x := range at(answer, "result.planned").([]any) {
+		seen[at(x, "id")] = true
+	}
+	for _, side := range all["sides"].([]any) {
+		for _, id := range at(side, "fields").([]any) {
+			if !seen[id] {
+				t.Errorf("show_building does not name %v: %v", id, answer)
+			}
+		}
+	}
+
+	names := map[string]bool{}
+	for _, field := range []string{"e-solar-main-south", "e-solar-wing-east", "e-solar-gable-east"} {
+		a := ada.get("/buildings/" + house + "/drawings/pdf?type=panels&field=" + field)
+		names[a.Header.Get("Content-Disposition")] = a.Status == http.StatusOK
+	}
+	if len(names) != 3 || !names["attachment; filename*=UTF-8''Panel%20plan-faces-south-Wings.pdf"] {
+		t.Errorf("files with the plans of three sides: %v", names)
+	}
+	// Threat: a page that was open before names panels that are gone.
+	if a := ada.get("/buildings/" + house + "/drawings/pdf?type=panels&field=e-none"); a.Status != http.StatusUnprocessableEntity || !strings.Contains(a.Body, "This building no longer has these solar panels") || strings.Contains(a.Body, "do not fit together") {
+		t.Errorf("%d %s", a.Status, a.Body)
+	}
+
+	single, _ := ada.create("House")
+	if page = ada.get("/buildings/" + single + "/solar").Body; strings.Contains(page, `id="all"`) {
+		t.Error("sums although there is only one field")
+	}
+}
+
+// What the shade leaves out goes for the whole page, so it is said once, with a few names. Before, every field had a line
+// for every thing.
+func TestWhatTheShadeLeavesOutIsSaidOnce(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	const file = "model/elements/solar.yaml"
+	data, err := os.ReadFile("../../../examples/detached-house/" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	two := string(data) + `  - {id: "e-solar-2", type: "core:solar_panels", state: "planned", panels: {roof: "e-roof", plane: "north", size: [1134, 1762], upright: true, gap: 20, edge: 300, clearance: 200}}
+`
+	knots := "elements:\n"
+	for n := range 14 {
+		knots += fmt.Sprintf(`  - {id: "e-knot-%d", name: "Barn %d", type: "core:neighbour", shade: {outline: [[-5000, 0], [-9000, 4000], [-5000, 4000], [-9000, 0]], height: 9000}}
+`, n+1, n+1)
+	}
+	a := ada.api("POST", "/buildings?name=knots", archive(t, "detached-house", map[string]string{file: two, "model/elements/around.yaml": knots}), "Content-Type", "application/zip")
+	if a.Status != http.StatusCreated {
+		t.Fatalf("%d %.500s", a.Status, a.Body)
+	}
+	page := ada.get("/buildings/" + field(t, a, "building") + "/solar").Body
+	const said = "No shade is counted from Barn 1, Barn 2, Barn 3, Barn 4, Barn 5, Barn 6, Barn 7, Barn 8, Barn 9, Barn 10 and 4 more: the outline crosses itself."
+	if fields := strings.Count(page, `<section class="card" id="e-`); fields != 2 || strings.Count(page, "No shade is counted from") != 1 || !strings.Contains(page, said) {
+		t.Errorf("%d fields, said %d times: %v", fields, strings.Count(page, "No shade is counted from"), regexp.MustCompile("No shade is counted.*").FindString(page))
 	}
 }

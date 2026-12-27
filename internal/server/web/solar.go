@@ -42,6 +42,8 @@ type solarData struct {
 	Moved    string       // the field whose panels were just moved
 	Refused  solarRefusal // why they were not
 	Unplaced []string     // windows in the roof that the panels do not go around
+	All      *solarAll
+	Unsure   []string // what the numbers about shade leave out or only assume, once for all fields
 }
 
 // solarNext is something next door with what its form holds, in metres.
@@ -88,6 +90,7 @@ type solarField struct {
 	TooLarge     bool
 	Shaded       []string // row and column of those that lose much
 	Near         string   // what moved panels come too near to
+	Room         string   // for more panels, a little nearer to the edges
 	Refused      solarRefusal
 	Open         bool // the form for moving
 	Hours        []solarHour
@@ -157,7 +160,7 @@ func drawSide(p *planning.Picture) *solarDrawing {
 			if middle := (a[0] + b[0]) / 2; x.Lost != nil && *x.Lost >= planning.MuchShade {
 				d.Paths[len(d.Paths)-1].Class = "panel shaded"
 				d.Labels = append(d.Labels, solarLabel{middle, y - size*0.6, size, strconv.Itoa(x.Column), class},
-					solarLabel{middle, y + size*0.6, size * 0.72, "−" + percent(*x.Lost) + " %", class})
+					solarLabel{middle, y + size*0.6, size * 0.72, "−" + planning.Percent("", *x.Lost) + " %", class})
 			} else {
 				d.Labels = append(d.Labels, solarLabel{middle, y, size, strconv.Itoa(x.Column), class})
 			}
@@ -172,7 +175,26 @@ func drawSide(p *planning.Picture) *solarDrawing {
 	return d
 }
 
-func percent(share float64) string { return strconv.FormatFloat(math.Round(share*100), 'f', 0, 64) }
+func percent(language string, share float64) string { return planning.Percent(language, share) }
+
+// unsure says what is not in the numbers about shade, or only assumed.
+func unsure(language string, sun *planning.Sunshine) (result []string) {
+	if sun == nil || !slices.ContainsFunc(sun.Fields, func(f planning.FieldSun) bool { return !f.TooLarge }) {
+		return nil
+	}
+	for _, x := range []struct {
+		key   string
+		names []string
+	}{{"solar.uncounted", sun.Uncounted}, {"solar.see_through", sun.Open}, {"solar.left_out", sun.LeftOut}, {"solar.guessed", sun.Guessed}} {
+		if len(x.names) > 0 {
+			result = append(result, i18n.T(language, x.key, "name", line(planning.Names(language, x.names), 2000)))
+		}
+	}
+	if sun.NorthAssumed {
+		result = append(result, i18n.T(language, "solar.north_assumed"))
+	}
+	return result
+}
 
 // drawAround draws the house from above with the letters of its sides, what stands beside it, and north.
 func drawAround(a *survey.RoofAnswer) *solarDrawing {
@@ -310,13 +332,7 @@ func (s *Server) showSolar(w http.ResponseWriter, r *http.Request, c *call, stat
 		return err
 	}
 	number := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
-	local := func(v float64, digits int) string {
-		text := strconv.FormatFloat(v, 'f', digits, 64)
-		if c.language == "de" {
-			text = strings.ReplaceAll(text, ".", ",")
-		}
-		return text
-	}
+	local := func(v float64, digits int) string { return planning.Number(c.language, v, digits) }
 	sides := func(roof, plane string) []solarSide {
 		var result []solarSide
 		for _, x := range answer.Roofs {
@@ -347,9 +363,9 @@ func (s *Server) showSolar(w http.ResponseWriter, r *http.Request, c *call, stat
 			d.Latitude = local(*answer.Sun.Latitude, 1)
 		}
 	}
-	d.Unplaced = answer.Unplaced
+	d.Unplaced, d.All, d.Unsure = answer.Unplaced, allPanels(c.language, answer.Overview, local), unsure(c.language, answer.Sun)
 	for _, f := range answer.Panels {
-		x := solarField{Field: f, Title: line(f.Title(c.language), 2000), Around: strings.Join(f.KeptFree, ", "), Near: strings.Join(f.On, ", "), Open: f.ID == d.Moved}
+		x := solarField{Field: f, Title: line(f.Title(c.language), 2000), Around: planning.Names(c.language, f.KeptFree), Near: planning.Names(c.language, f.On), Open: f.ID == d.Moved}
 		if f.ID == refused.ID {
 			x.Refused, x.Open = refused, true
 		}
@@ -370,6 +386,9 @@ func (s *Server) showSolar(w http.ResponseWriter, r *http.Request, c *call, stat
 		}
 		if f.Kilowatts != nil && f.Count > 0 {
 			x.Total += " · " + local(*f.Kilowatts, 1) + " kWp"
+		}
+		if f.Closer != nil {
+			x.Room = i18n.T(c.language, "solar.closer", "edge", number(f.Closer.Edge), "n", strconv.Itoa(f.Closer.More))
 		}
 		if f.Known {
 			x.Basis = roofBasis(c.language, f.Basis)
@@ -445,7 +464,7 @@ func (x *solarField) shade(language string, sun planning.FieldSun) {
 	if x.TooLarge = sun.TooLarge; x.TooLarge {
 		return
 	}
-	x.Lost = i18n.T(language, "solar.lost", "n", percent(sun.Lost))
+	x.Lost = i18n.T(language, "solar.lost", "n", percent(language, sun.Lost))
 	if len(sun.Shaded) == 0 {
 		x.Sun = i18n.T(language, "solar.sun_all")
 	} else {
@@ -461,7 +480,7 @@ func (x *solarField) shade(language string, sun planning.FieldSun) {
 				lines[h.Hour] = &solarHour{Hour: strconv.Itoa(h.Hour) + ":00", Lost: [3]string{"–", "–", "–"}}
 			}
 			if i < 3 {
-				lines[h.Hour].Lost[i], lines[h.Hour].Heavy[i] = percent(h.Lost)+" %", h.Lost >= planning.MuchShade
+				lines[h.Hour].Lost[i], lines[h.Hour].Heavy[i] = percent(language, h.Lost)+" %", h.Lost >= planning.MuchShade
 			}
 		}
 	}
