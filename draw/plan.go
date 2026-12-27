@@ -408,6 +408,9 @@ func (p *plan) elements() {
 			cut = append(cut, cutLevel(s, p.z)...)
 		}
 		foot := m.footOf(e.Solids)
+		if !p.clip.Empty() && m.carries(e) { // on the sheet of a room the joists do not run on through the house
+			foot = k.Intersection(foot, p.clip)
+		}
 		switch {
 		case len(cut) > 0:
 			p.cutElement(e, m.joined(cut))
@@ -473,6 +476,13 @@ func (p *plan) beamLabel(e *geometry.Element, low float64) {
 	a, b := e.Axis[0].Plan(), e.Axis[1].Plan()
 	if a == b {
 		return
+	}
+	if !p.clip.Empty() { // beside what the sheet of the room shows of it
+		inside, _ := line{a, b}.Split(p.clip.Areas())
+		if len(inside) == 0 {
+			return
+		}
+		a, b = inside[0][0], inside[0][1]
 	}
 	angle := upright(angleOf(plane.Unit(a, b)))
 	floor := p.zero

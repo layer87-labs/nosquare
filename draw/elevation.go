@@ -61,6 +61,10 @@ func (v *standing) drawElevation() {
 			pen = "thin"
 		case "roof window", "solar", "solar planned":
 			pen = s.faces[x.face].tag
+		default:
+			if isTimber(s.faces[x.face].tag) {
+				pen = "timber"
+			}
 		}
 		lines[pen] = append(lines[pen], parts...)
 	}
@@ -70,7 +74,9 @@ func (v *standing) drawElevation() {
 	v.lines(dedupe(lines["roof window"]), ink("A-ROOF-WINDOW", "thin"))
 	v.lines(dedupe(lines["solar"]), ink("A-SOLAR", "thin"))
 	v.lines(dedupe(lines["solar planned"]), ink("A-SOLAR", "thin").dashed(plannedDash))
-	v.lines(v.m.thinOut(dedupe(lines["visible"]), v.mm(0.9)), ink("A-FACADE", "visible"))
+	// Of two lines as long as each other that are too close together, the one of the timber stays.
+	visible := append(dedupe(lines["timber"]), dedupe(lines["visible"])...)
+	v.lines(v.m.thinOut(visible, v.mm(0.9)), ink("A-FACADE", "visible"))
 	for _, x := range symbols {
 		v.lines(s.visible(x.p, x.q, x.plane, -1), ink("A-GLAZING-SYMBOL", "hatch").dashed("hidden").of(x.id))
 	}
