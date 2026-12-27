@@ -8,6 +8,8 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 - A roof that is only planned, or that is gone, no longer adds pieces of wall to the house as it is, in the worst case across a window. With the plan, a planned roof counts. Nothing is stored differently; the pieces are gone when a building is opened. (#267)
 - No narrow slot is left any more between a dormer and the roof below it where a side wall of the dormer is too low. (#267)
+- A dormer that stands ahead of the other attic walls is closed at the side from its front on, also where its side wall is missing, too low or only planned. (#281)
+- No strip of wall a few millimetres thick stands in front of a window any more, neither from the storey below a dormer nor where the walls lie slightly beside the outline of the house. (#279)
 
 ## 0.15.0 — 2026-12-27
 
