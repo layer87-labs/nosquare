@@ -183,6 +183,9 @@ func (w *work) cheeks(planned bool) (result map[*Roof][]Solid, lost map[*Roof]bo
 		solids := slices.DeleteFunc(slices.Clone(solids), func(s standing) bool { return !closes(s.state, upper.owner, planned) })
 		below := func(foot plane.Shape, lower roofSlope, soffit plane.Plane) {
 			for _, part := range w.freeOfWalls(w.Intersection(foot, outline), solids, lower.soffit, soffit) {
+				if w.Offset(part.shape, -5).Empty() && slices.ContainsFunc(solids, func(s standing) bool { return s.shape.Near(part.shape, 1) }) {
+					continue // a wall stands there, a few mm behind the outline of the house
+				}
 				ring := part.shape.Outline()
 				low := liftTo(ring, lower.soffit.Z)
 				if part.above != nil {
