@@ -365,8 +365,9 @@ func (p *Pool) admit(ctx context.Context, account string) (own *turn, leave func
 }
 
 // allOrNone takes the other places when the first one is taken, or gives it back and puts the one that is not free first,
-// to wait for that. A picture needs one place more than anything else, and whoever waited with some of them in hand would
-// hold up others: with its own turn the questions of the same account, with that of the pictures those of everybody.
+// to wait for that. It is for the turn of the pictures and that of the account: whoever waited for one with the other in
+// hand would hold up the questions of the same account or the pictures of everybody. For a worker a picture waits in line
+// with both, like everything else: whoever gave them back each time would never get one on a busy server.
 func allOrNone(places []chan struct{}) (taken int) {
 	for i := 1; i < len(places); i++ {
 		select {
@@ -430,8 +431,8 @@ func (p *Pool) wait(ctx context.Context, own *turn, c *call) (free func(), err e
 		select {
 		case places[taken] <- struct{}{}:
 			taken++
-			if c.isPicture() {
-				taken = allOrNone(places)
+			if c.isPicture() && taken == 1 {
+				taken = allOrNone(places[:2])
 			}
 		case <-answered:
 			free()

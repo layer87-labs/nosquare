@@ -96,9 +96,9 @@ func ends(t *testing.T, p *Pool) {
 	left := ""
 	for range 5000 {
 		p.mu.Lock()
-		left = fmt.Sprint(len(p.account), p.waiting, p.queued, p.fresh, len(p.young), len(p.slots))
+		left = fmt.Sprint(len(p.account), p.waiting, p.queued, p.fresh, len(p.young), len(p.pictures), len(p.slots))
 		p.mu.Unlock()
-		if left == "0 0 0 0 0 0" {
+		if left == "0 0 0 0 0 0 0" {
 			return
 		}
 		time.Sleep(time.Millisecond)

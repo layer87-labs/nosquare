@@ -2,10 +2,12 @@ package survey
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -231,4 +233,65 @@ func TestAWaitingPictureHoldsUpNobody(t *testing.T) {
 		t.Error(err)
 	}
 	ends(t, p)
+}
+
+// Threat: a picture needs one place more than anything else, and on a busy server one of them is always taken. It has to
+// wait in line like everybody and not begin anew each time.
+func TestAPictureGetsItsTurnOnABusyServer(t *testing.T) {
+	for name, ctx := range map[string]context.Context{"known": t.Context(), "new": AsNewcomer(t.Context())} {
+		for _, others := range []string{ToolStatus, ToolShow} {
+			t.Run(name+" "+others, func(t *testing.T) {
+				l := usual()
+				l.Workers, l.Queue, l.Wait = 2, 16, 20*time.Second
+				p := pool(l)
+				turnOf := func(account, tool string) error {
+					own, leave, err := p.admit(ctx, account)
+					if err != nil {
+						return err
+					}
+					defer leave()
+					free, err := p.wait(ctx, own, &call{Question: Question{Tool: Tool{Name: tool}}, done: make(chan struct{}), again: make(chan struct{}, 1)})
+					if err != nil {
+						return err
+					}
+					time.Sleep(5 * time.Millisecond) // it computes
+					free()
+					return nil
+				}
+				var all sync.WaitGroup
+				end := make(chan struct{})
+				endless := func(account, tool string) {
+					all.Go(func() {
+						for {
+							select {
+							case <-end:
+								return
+							default:
+							}
+							if err := turnOf(account, tool); err != nil {
+								t.Errorf("%s of %s: %v", tool, account, err)
+								return
+							}
+						}
+					})
+				}
+				for _, account := range []string{"bob", "carol"} {
+					endless(account, ToolStatus)
+					endless(account, others)
+				}
+				endless("ada", ToolStatus)
+				begin := time.Now()
+				for range 10 {
+					if err := turnOf("ada", ToolShow); err != nil {
+						t.Errorf("no turn for a picture: %v", err)
+						break
+					}
+				}
+				t.Logf("10 pictures after %v", time.Since(begin))
+				close(end)
+				all.Wait()
+				ends(t, p)
+			})
+		}
+	}
 }
