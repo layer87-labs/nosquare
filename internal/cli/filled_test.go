@@ -13,6 +13,7 @@ import (
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/observation"
 	"github.com/layer87-labs/nosquare/storage"
 	"github.com/layer87-labs/nosquare/survey"
@@ -91,6 +92,7 @@ func unfinished(t *testing.T, root string, rooms ...string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	houses.Sound(t, result)
 	var found []string
 	for _, r := range result.Geometry.Rooms {
 		if slices.Contains(rooms, r.ID) && !r.Determined {

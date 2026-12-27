@@ -16,6 +16,7 @@ import (
 	"github.com/layer87-labs/nosquare/check"
 	"github.com/layer87-labs/nosquare/draw"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/houses"
 	"github.com/layer87-labs/nosquare/quantity"
 	"github.com/layer87-labs/nosquare/storage"
 )
@@ -86,6 +87,7 @@ func opens(t *testing.T, files map[string][]byte) {
 	if err != nil {
 		t.Fatalf("does not open: %v", err)
 	}
+	houses.Sound(t, r)
 	g := r.Geometry
 	for _, x := range g.Broken {
 		t.Errorf("%s is missing: %s, %s", x.ID, x.Rule, x.Reason)

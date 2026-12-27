@@ -81,7 +81,6 @@ type work struct {
 	positions       map[string][]*observation.Observation
 	pointProvenance map[string]Provenance
 	skipped         []Skipped
-	defects         []*fault.Panic
 	partly          map[string]partly // of lines and trenches in the garden without a place
 
 	rings      map[string]plane.Ring // of rooms
@@ -145,7 +144,7 @@ func Derive(ctx context.Context, b *building.Building, options Options) (result 
 	if err := w.assemble(); err != nil {
 		return nil, err
 	}
-	return &Result{w.out, w.report(), plan, w.thickness, w.defects}, nil
+	return &Result{w.out, w.report(), plan, w.thickness, w.Defects}, nil
 }
 
 // Write stores a result in the building it was derived from.

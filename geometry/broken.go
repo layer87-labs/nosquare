@@ -160,9 +160,6 @@ func (w *work) lose(rule, id string, err error) {
 	if known := new(fault.Error); errors.As(err, &known) {
 		reason = known.Message
 	}
-	if defect := new(fault.Panic); errors.As(err, &defect) {
-		w.defects = append(w.defects, defect)
-	}
 	x := &Broken{ID: id, Rule: rule, Reason: reason}
 	x.Named, x.Type = w.called(id)
 	w.out.Broken = append(w.out.Broken, x)
