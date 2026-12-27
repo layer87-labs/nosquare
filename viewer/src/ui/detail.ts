@@ -11,7 +11,7 @@ import { type Batten, battensUnder } from '../battens.ts';
 import { linesOf, raftersUnder, spacing, weakest } from '../rafters.ts';
 import { panelGap, slabMaterial } from '../scene/parts.ts';
 import { PROVENANCE_COLORS, TOKENS, UNDER } from '../scene/styles.ts';
-import { shareOf } from '../shade.ts';
+import { shareOf, unsure } from '../shade.ts';
 import type { Lath } from '../state.ts';
 import type { Format } from '../units.ts';
 import { gutterFall, RAIN_PIPE, GUTTER, waterWay } from '../water.ts';
@@ -359,11 +359,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       h('p', {}, shaded.length ? w.shadeSome.replace('{n}', String(shaded.length)).replace('{all}', String(found.good + shaded.length)) : w.shadeNone),
       shaded.length > 8 ? h('details', {}, h('summary', {}, w.which), lost) : shaded.length ? lost : null,
       quiet(w.shadeAll.replace('{n}', percent(found.lost))),
-      ...(sun.uncounted ?? []).map((name) => h('p', { class: 'warn' }, w.uncounted.replace('{name}', name))),
-      ...(sun.open ?? []).map((name) => h('p', { class: 'warn' }, w.seeThrough.replace('{name}', name))),
-      ...(sun.left_out ?? []).map((name) => h('p', { class: 'warn' }, w.leftOut.replace('{name}', name))),
-      ...(sun.guessed ?? []).map((name) => h('p', { class: 'warn' }, w.guessed.replace('{name}', name))),
-      sun.north_assumed ? h('p', { class: 'warn' }, w.northAssumed) : null,
+      ...unsure(sun, w).map((text) => h('p', { class: 'warn' }, text)),
     ];
   };
 

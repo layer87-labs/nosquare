@@ -153,10 +153,14 @@ func (o *Overview) Shade(g *geometry.Geometry, sun *Sunshine) {
 	}
 }
 
-// Number is a number with so many digits, halves rounded up as somebody would by hand: the viewer writes the same.
+// Number is a number with so many digits, halves rounded up as somebody would by hand: the viewer writes the same. With -1
+// it has all the digits it needs and is not rounded.
 func Number(lang string, v float64, digits int) string {
-	unit := math.Pow10(digits)
-	text := strconv.FormatFloat(math.Round(plane.Round(v*unit, 6))/unit, 'f', digits, 64)
+	if digits >= 0 {
+		unit := math.Pow10(digits)
+		v = math.Round(plane.Round(v*unit, 6)) / unit
+	}
+	text := strconv.FormatFloat(v, 'f', digits, 64)
 	if lang == "de" {
 		text = strings.ReplaceAll(text, ".", ",")
 	}

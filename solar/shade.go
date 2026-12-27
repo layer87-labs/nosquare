@@ -1,9 +1,9 @@
 package solar
 
 import (
-	"cmp"
 	"context"
 	"math"
+	"slices"
 
 	"github.com/layer87-labs/nosquare/fault"
 )
@@ -59,6 +59,8 @@ var months = [12][2]int{{17, 31}, {47, 28}, {75, 31}, {105, 30}, {135, 31}, {162
 const (
 	step     = 0.5        // hours of sun time
 	maxTests = 60_000_000 // rays against a body or a triangle: a few seconds
+
+	clearly = 2.5 // times maxTests: what is expected to take at least as much is given up
 )
 
 // spots is how many places are looked at along each side of a panel: many panels need fewer to say the same.
@@ -73,10 +75,10 @@ func spots(panels int) int {
 }
 
 // Effort is what may be spent on several scenes together.
-type Effort struct{ tests, most int }
-
-// Half is an effort of half as much as usual, for a first try that another one may follow.
-func Half() Effort { return Effort{most: maxTests / 2} }
+type Effort struct {
+	tests   int
+	refused bool // one of them took too much, so the others are not followed either
+}
 
 // Shade follows the sun over a year. spent is nil for a single scene.
 func Shade(ctx context.Context, s Scene, spent *Effort) (*Result, error) {
@@ -88,12 +90,20 @@ func Shade(ctx context.Context, s Scene, spent *Effort) (*Result, error) {
 		return r, nil
 	}
 	t := newTracer(s)
-	t.tests, t.most = spent.tests, cmp.Or(spent.most, maxTests)
+	t.tests = spent.tests
 	defer func() { spent.tests = t.tests }()
-	tooMuch := fault.New(fault.Limit, "", "there is too much on and around this roof to follow the shade; look at fewer panels")
-	if t.tests > t.most {
-		return nil, tooMuch
+	tooMuch := func() error {
+		spent.refused = true
+		return fault.New(fault.Limit, "", "there is too much on and around this roof to follow the shade; look at fewer panels")
 	}
+	if spent.refused {
+		return nil, tooMuch()
+	}
+	type place struct {
+		direction Vector
+		weight    float64
+	}
+	var places []place
 	full, lost := 0.0, make([]float64, len(s.Panels))
 	for _, m := range months {
 		for hour := step / 2; hour < 24; hour += step {
@@ -103,17 +113,27 @@ func Shade(ctx context.Context, s Scene, spent *Effort) (*Result, error) {
 			if sun.Altitude <= 0 || face <= 0 {
 				continue
 			}
-			if err := ctx.Err(); err != nil {
-				return nil, err
-			}
-			weight := face * strength(sun.Altitude) * float64(m[1])
-			full += weight
-			for i, share := range t.shaded(direction) {
-				lost[i] += weight * share
-			}
-			if t.tests > t.most {
-				return nil, tooMuch
-			}
+			places = append(places, place{direction, face * strength(sun.Altitude) * float64(m[1])})
+			full += places[len(places)-1].weight
+		}
+	}
+	// Not in the order of the year, so that the first places already say what all of them will take.
+	shares := make([][]float64, len(places))
+	var expected forecast
+	for i, stride := 0, scattered(len(places)); i < len(places); i++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		at, before := i*stride%len(places), t.tests
+		shares[at] = slices.Clone(t.shaded(places[at].direction))
+		expected.add(t.tests - before)
+		if t.tests > maxTests || float64(spent.tests)+expected.least(len(places)) > clearly*maxTests {
+			return nil, tooMuch()
+		}
+	}
+	for i, at := range places {
+		for k, share := range shares[i] {
+			lost[k] += at.weight * share
 		}
 	}
 	if full > 0 {
@@ -137,15 +157,57 @@ func Shade(ctx context.Context, s Scene, spent *Effort) (*Result, error) {
 			}
 			row[n] = round(row[n])
 		}
-		if t.tests > t.most {
-			return nil, tooMuch
+		if t.tests > maxTests {
+			return nil, tooMuch()
 		}
 		r.Hours = append(r.Hours, row)
 	}
 	return r, nil
 }
 
-func round(share float64) float64 { return math.Round(share*1000) / 1000 }
+// scattered is a stride that visits every one of n places once and spreads the first ones over all of them.
+func scattered(n int) int {
+	common := func(a, b int) int {
+		for b != 0 {
+			a, b = b, a%b
+		}
+		return a
+	}
+	stride := max(1, n*618/1000)
+	for common(stride, n) > 1 {
+		stride++
+	}
+	return stride
+}
+
+// forecast says from some places of the sun what all of them will take. It counts tests and no time, so that every
+// computer gives up at the same place.
+type forecast struct{ count, sum, squares float64 }
+
+func (f *forecast) add(tests int) {
+	x := float64(tests)
+	f.count, f.sum, f.squares = f.count+1, f.sum+x, f.squares+x*x
+}
+
+// least is what n places will probably take at least: three standard errors below the mean. It can still be too much when
+// the first places are dear ones, which is why far more than the limit has to be expected before anything is given up. Where only a few of them take
+// nearly everything, as with a tower far away, it says little, and nothing is given up.
+func (f *forecast) least(n int) float64 {
+	if f.count < 8 {
+		return 0
+	}
+	mean := f.sum / f.count
+	variance := max(0, f.squares/f.count-mean*mean)
+	return float64(n) * (mean - 3*math.Sqrt(variance/f.count))
+}
+
+// round keeps three places. A little is not nothing: whoever shows it can say that there is some.
+func round(share float64) float64 {
+	if share > 0 && share < 0.001 {
+		return 0.001
+	}
+	return math.Round(share*1000) / 1000
+}
 
 // towards is the direction to the sun.
 func (s Scene) towards(sun Sun) Vector {
@@ -161,7 +223,6 @@ type tracer struct {
 	middle Vector // of all panels
 	reach  float64
 	tests  int
-	most   int // tests
 	shares []float64
 }
 
@@ -266,7 +327,7 @@ func (t *tracer) shaded(direction Vector) []float64 {
 		}
 	}
 	for i, all := range t.panels {
-		if t.tests > t.most {
+		if t.tests > maxTests {
 			break // whoever asked looks at the number and says so
 		}
 		hit := 0

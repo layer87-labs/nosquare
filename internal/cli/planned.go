@@ -60,12 +60,18 @@ func plannedListCommand(a *app, _ *flag.FlagSet) func(context.Context, []string)
 				text += " (" + a.t(planning.BasisText(f.Basis)) + ")"
 			}
 			if len(f.KeptFree) > 0 {
-				text += ", " + a.t("around %s", strings.Join(f.KeptFree, ", "))
+				text += ", " + a.t("around %s", planning.Names(a.lang, f.KeptFree))
 			}
 			if f.TooMany {
 				text = fmt.Sprintf("%s  %s: ", f.ID, f.Where) + a.t("no panels, because the building has more than the program can lay")
 			}
 			lines = append(lines, text)
+			if f.Pieces > 0 {
+				lines = append(lines, "    "+a.t("this side consists of %d pieces; panels cannot cross the seams", f.Pieces))
+			}
+			if x := f.Closer; x != nil {
+				lines = append(lines, "    "+a.t("with %s mm to the edges there is room for %d more; ask the installer whether that is enough", strconv.FormatFloat(x.Edge, 'f', -1, 64), x.More))
+			}
 			for _, row := range slices.Backward(f.Rows) {
 				lines = append(lines, "    "+a.t("row %d: columns %s", row.Row, strings.Trim(fmt.Sprint(row.Columns), "[]")))
 			}
@@ -185,16 +191,16 @@ func (a *app) sun(s *planning.Sunshine) []string {
 		}
 	}
 	if len(s.Uncounted) > 0 {
-		lines = append(lines, a.t(planning.UncountedText, strings.Join(s.Uncounted, ", ")))
+		lines = append(lines, a.t(planning.UncountedText, planning.Names(a.lang, s.Uncounted)))
 	}
 	if len(s.Open) > 0 {
-		lines = append(lines, a.t(planning.OpenText, strings.Join(s.Open, ", ")))
+		lines = append(lines, a.t(planning.OpenText, planning.Names(a.lang, s.Open)))
 	}
 	if len(s.LeftOut) > 0 {
-		lines = append(lines, a.t(planning.LeftOutText, strings.Join(s.LeftOut, ", ")))
+		lines = append(lines, a.t(planning.LeftOutText, planning.Names(a.lang, s.LeftOut)))
 	}
 	if len(s.Guessed) > 0 {
-		lines = append(lines, a.t(planning.GuessedText, strings.Join(s.Guessed, ", ")))
+		lines = append(lines, a.t(planning.GuessedText, planning.Names(a.lang, s.Guessed)))
 	}
 	if s.NorthAssumed {
 		lines = append(lines, a.t(planning.AssumedNorth))

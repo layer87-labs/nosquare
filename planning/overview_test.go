@@ -71,7 +71,7 @@ func TestAllPanelsAtAGlance(t *testing.T) {
 		return all
 	})
 	var little planning.Sunshine
-	for i, lost := range []float64{0.305, 0.285, 0.005, 0.0099, 0.0004, 0, 0.01, 0.015} {
+	for i, lost := range []float64{0.145, 0.285, 0.005, 0.0099, 0.0004, 0, 0.01, 0.015} {
 		little.Fields = append(little.Fields, planning.FieldSun{ID: r.Geometry.Solar[i].ID, Lost: lost})
 	}
 	some := changed(func(all []*geometry.SolarField) []*geometry.SolarField {
@@ -141,10 +141,10 @@ func TestAllPanelsAtAGlance(t *testing.T) {
 		}
 		names[x.Name] = true
 	}
-	if x := cases[4].Text["en"][0]; x.Power != "6.1 kWp" || x.Share != "31 %" || x.Lost != "31 %" {
+	if x := cases[4].Text["en"][0]; x.Power != "6.1 kWp" || x.Share != "31 %" || x.Lost != "15 %" {
 		t.Errorf("a half is rounded up: %+v", x)
 	}
-	if i := slices.IndexFunc(cases[4].Text["en"], func(x text) bool { return x.Power == "1.7 kWp" && x.Lost == "28 %" }); i < 0 {
+	if i := slices.IndexFunc(cases[4].Text["en"], func(x text) bool { return x.Power == "1.7 kWp" && x.Lost == "29 %" }); i < 0 {
 		t.Errorf("1.65 kWp are 1.7: %+v", cases[4].Text["en"])
 	}
 	if x := cases[4].Text["en"]; !slices.ContainsFunc(x, func(x text) bool { return x.Power == "1.5 kWp" && x.Lost == "less than 1 %" }) {
@@ -177,7 +177,7 @@ func TestNumberRoundsHalvesUp(t *testing.T) {
 			t.Fatalf("%d thousandths are %s", n, got)
 		}
 	}
-	if got := planning.Number("de", 10960, 0) + " " + planning.Number("de", 4.35, 1); got != "10960 4,4" {
+	if got := planning.Number("de", 10960, 0) + " " + planning.Number("de", 4.35, 1) + " " + planning.Number("de", 14, -1) + " " + planning.Number("de", 7.125, -1); got != "10960 4,4 14 7,125" {
 		t.Error(got)
 	}
 }

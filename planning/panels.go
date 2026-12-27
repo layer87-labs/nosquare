@@ -567,6 +567,10 @@ type Field struct {
 	Known     bool     `json:"known"`               // false: the roof has no place yet, or see TooMany
 	// TooMany is true when the field is not laid because the building has more panels than the program lays.
 	TooMany bool `json:"too_many,omitempty"`
+	// Pieces is how many planes make up this side of the roof, when it is more than one: no panel crosses a seam.
+	Pieces int `json:"pieces_of_side,omitempty"`
+	// Closer is a slightly smaller distance to the edges with which more panels fit. Whether it is enough nobody says here.
+	Closer *geometry.CloserEdge `json:"more_with_edge,omitempty"`
 	// Number tells fields of the same side and name apart, in the order of the files. 0: there is only one.
 	Number int `json:"number,omitempty"`
 	// Fixed is true when single panels were moved: all of them keep their places then.
@@ -843,7 +847,7 @@ func (f Field) Title(lang string) string {
 
 // fields are the planned fields of panels.
 func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Slope) []Field {
-	result := []Field{}
+	result, inRows := []Field{}, []string{}
 	for _, x := range b.Elements {
 		if !isField(x) || x.State != building.Planned {
 			continue
@@ -871,6 +875,9 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 			for _, panel := range derived.Without {
 				f.Without = append(f.Without, [2]int{panel.Row, panel.Column})
 			}
+			if p.Places == nil {
+				inRows = append(inRows, x.ID)
+			}
 			for _, k := range derived.KeptFree {
 				if name := nameOf(b, k.ID, lang); !slices.Contains(f.KeptFree, name) {
 					f.KeptFree = append(f.KeptFree, name)
@@ -896,6 +903,22 @@ func fields(b *building.Building, g *geometry.Geometry, lang string, slopes []Sl
 		}
 		f.TooMany = there && !f.Known // where a side is known, only the limit keeps panels away
 		result = append(result, f)
+	}
+	var sides []geometry.OnRoof
+	for _, f := range result {
+		if f.Known {
+			sides = append(sides, geometry.OnRoof{Roof: f.Roof, Plane: f.Plane})
+		}
+	}
+	pieces := g.Pieces(sides)
+	for i := range result {
+		if n := pieces[geometry.OnRoof{Roof: result[i].Roof, Plane: result[i].Plane}]; n > 1 && result[i].Known {
+			result[i].Pieces = n
+		}
+	}
+	for id, closer := range g.CloserEdges(inRows) {
+		i := slices.IndexFunc(result, func(f Field) bool { return f.ID == id })
+		result[i].Closer = &closer
 	}
 	type same struct{ name, roof, plane string }
 	all, count := map[same]int{}, map[same]int{}

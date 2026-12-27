@@ -35,14 +35,16 @@
 <details class="choice"><summary>{{$.T "solar.sums"}}</summary><p class="muted small more">{{$.T "solar.sums_about"}} {{$.T "solar.yield_where"}}</p></details>
 </section>{{end}}
 {{range .Data.Unplaced}}<p class="notice">{{$.T "solar.unplaced" "name" .}}</p>{{end}}
+{{range .Data.Unsure}}<p class="notice">{{.}}</p>{{end}}
 {{range .Data.Fields}}<section class="card" id="{{.ID}}"><h2>{{.Title}}</h2>
 <p class="big">{{.Total}}</p>
 {{if .TooMany}}<p class="notice">{{$.T "solar.too_many_about"}}</p>{{end}}
 {{with .Basis}}<p class="muted small">{{.}}</p>{{end}}
 {{if .Unmet}}<p class="notice">{{$.T "solar.unmet" "n" (print .Unmet)}}</p>{{end}}
 {{if .Near}}<p class="notice">{{$.T "solar.near" "name" .Near}}</p>{{end}}{{if .Beyond}}<p class="notice">{{$.T "solar.beyond"}}</p>{{end}}
+{{if .Pieces}}<p class="muted small">{{$.T "solar.pieces" "n" (print .Pieces)}}</p>{{end}}{{with .Room}}<p class="muted small">{{.}}</p>{{end}}
 {{with .Sun}}<p><strong>{{.}}</strong></p>{{end}}{{with .Lost}}<p class="muted small">{{.}}</p>{{end}}
-{{if .TooLarge}}<p class="notice">{{$.T "solar.too_large"}}</p>{{end}}{{if .Sun}}{{range $.Data.Sun.Uncounted}}<p class="notice">{{$.T "solar.uncounted" "name" .}}</p>{{end}}{{range $.Data.Sun.Open}}<p class="notice">{{$.T "solar.see_through" "name" .}}</p>{{end}}{{range $.Data.Sun.LeftOut}}<p class="notice">{{$.T "solar.left_out" "name" .}}</p>{{end}}{{range $.Data.Sun.Guessed}}<p class="notice">{{$.T "solar.guessed" "name" .}}</p>{{end}}{{end}}{{if and .Sun $.Data.Sun.NorthAssumed}}<p class="notice">{{$.T "solar.north_assumed"}}</p>{{end}}
+{{if .TooLarge}}<p class="notice">{{$.T "solar.too_large"}}</p>{{end}}
 {{with .Yearly}}<p>{{.}} <span class="muted small">{{$.T "solar.yearly_about"}}</span></p>{{end}}
 {{with .Around}}<p class="muted small">{{$.T "solar.around"}} {{.}}</p>{{end}}
 {{with .Picture}}{{if .Slides}}<div class="slides" tabindex="0" role="group" aria-label="{{$.T "solar.picture"}}">{{template "drawing" .}}</div>{{else}}{{template "drawing" .}}{{end}}<p class="muted small">{{$.T "solar.picture"}}{{if .Slides}} {{$.T "solar.picture_slides"}}{{end}}{{end}}{{if .Picture}}{{if .Shaded}} {{$.T "solar.picture_shaded"}}{{end}}</p>{{end}}

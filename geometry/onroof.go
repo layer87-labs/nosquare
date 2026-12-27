@@ -553,10 +553,41 @@ func rectangleOf(id string, c [2]Point2, clear float64) blocked {
 	return blocked{id: id, ring: plane.Ring{c[0], {c[1][0], c[0][1]}, c[1], {c[0][0], c[1][1]}}, low: c[0], high: c[1], clear: clear}
 }
 
+// crossings counts the pairs of rings whose boxes meet.
+func crossings(rings []plane.Ring) (pairs int) {
+	for i, a := range rings {
+		low, high := a.Bounds()
+		for _, b := range rings[:i] {
+			if from, to := b.Bounds(); from[0] <= high[0] && from[1] <= high[1] && to[0] >= low[0] && to[1] >= low[1] {
+				pairs++
+			}
+		}
+	}
+	return pairs
+}
+
+// notBelow is the part of an outline where one plane is not below another one.
+func notBelow(ring plane.Ring, fit, other plane.Plane) (result plane.Ring) {
+	for i, p := range ring {
+		q := ring[(i+1)%len(ring)]
+		a, b := fit.Z(p)-other.Z(p), fit.Z(q)-other.Z(q)
+		if a >= 0 {
+			result = append(result, p)
+		}
+		if (a >= 0) != (b >= 0) {
+			result = append(result, p.Add(a/(a-b), q.Sub(p)))
+		}
+	}
+	return result
+}
+
 // onSlope is what stands out of a slope: windows, chimneys, dormers, walls, devices, pipes, whatever else is recorded. Of
 // each only the part counts that is above the roof, and only where the roof is.
 func (w *work) onSlope(s *slope) []blocked {
-	const many = 64 // pieces of one thing that are not joined any more, which would take too long: each one counts by itself
+	const (
+		many = 64   // pieces of one thing that are not joined any more, which would take too long: each one counts by itself
+		most = 1000 // the same for pairs of pieces that touch, for all things on the slope together: gratings take longest
+	)
 	var order []string
 	found := map[string][]plane.Ring{}
 	own := plane.Polygon(s.ring)
@@ -641,6 +672,7 @@ func (w *work) onSlope(s *slope) []blocked {
 			}
 		}
 	}
+	under := plane.Fit(s.plane.Underside)
 	for _, r := range w.out.Roofs {
 		for i := range r.Planes {
 			x := &r.Planes[i]
@@ -651,18 +683,23 @@ func (w *work) onSlope(s *slope) []blocked {
 			if !own.Near(plane.Polygon(ring), 0) {
 				continue
 			}
+			glass := r.ID != s.roof.ID && r.Type != RoofWindowType && w.b.Registry.Describe(r.Type, "element").Appearance == "glass"
 			for _, part := range w.Parts(w.Intersection(own, w.Sound(ring))) {
 				higher := slices.ContainsFunc(part.Outline(), func(p Point2) bool { return fit.Z(p) > s.top.Z(p)+standsOut })
-				if part.Area() > speck && (higher || r.Type == RoofWindowType) {
+				if glass { // where it stands out, is level with the roof or lies a little deeper in it
+					add(r.ID, notBelow(part.Outline(), fit, under), speck)
+				} else if part.Area() > speck && (higher || r.Type == RoofWindowType) {
 					add(r.ID, part.Outline(), speck)
 				}
 			}
 		}
 	}
 	var result []blocked
+	pairs := 0
 	for _, id := range order {
 		rings := found[id]
-		if len(rings) <= many {
+		if len(rings) <= many && pairs+crossings(rings) <= most {
+			pairs += crossings(rings)
 			joined := w.addition(ShapeSimplified, id, func() {
 				var parts []plane.Shape
 				for _, ring := range found[id] {

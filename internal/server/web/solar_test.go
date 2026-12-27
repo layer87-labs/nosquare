@@ -563,3 +563,31 @@ func TestAllPanelsOfABuilding(t *testing.T) {
 		t.Error("sums although there is only one field")
 	}
 }
+
+// What the shade leaves out goes for the whole page, so it is said once, with a few names. Before, every field had a line
+// for every thing.
+func TestWhatTheShadeLeavesOutIsSaidOnce(t *testing.T) {
+	i := start(t)
+	ada := i.person("ada@example.org")
+	const file = "model/elements/solar.yaml"
+	data, err := os.ReadFile("../../../examples/detached-house/" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	two := string(data) + `  - {id: "e-solar-2", type: "core:solar_panels", state: "planned", panels: {roof: "e-roof", plane: "north", size: [1134, 1762], upright: true, gap: 20, edge: 300, clearance: 200}}
+`
+	knots := "elements:\n"
+	for n := range 14 {
+		knots += fmt.Sprintf(`  - {id: "e-knot-%d", name: "Barn %d", type: "core:neighbour", shade: {outline: [[-5000, 0], [-9000, 4000], [-5000, 4000], [-9000, 0]], height: 9000}}
+`, n+1, n+1)
+	}
+	a := ada.api("POST", "/buildings?name=knots", archive(t, "detached-house", map[string]string{file: two, "model/elements/around.yaml": knots}), "Content-Type", "application/zip")
+	if a.Status != http.StatusCreated {
+		t.Fatalf("%d %.500s", a.Status, a.Body)
+	}
+	page := ada.get("/buildings/" + field(t, a, "building") + "/solar").Body
+	const said = "No shade is counted from Barn 1, Barn 2, Barn 3, Barn 4, Barn 5, Barn 6, Barn 7, Barn 8, Barn 9, Barn 10 and 4 more: the outline crosses itself."
+	if fields := strings.Count(page, `<section class="card" id="e-`); fields != 2 || strings.Count(page, "No shade is counted from") != 1 || !strings.Contains(page, said) {
+		t.Errorf("%d fields, said %d times: %v", fields, strings.Count(page, "No shade is counted from"), regexp.MustCompile("No shade is counted.*").FindString(page))
+	}
+}

@@ -2688,7 +2688,7 @@
   "name": "halves and next to nothing",
   "sun": {
    "fields": [
-    {"good": 0, "id": "e-solar-main-south", "lost": 0.305, "seasons": [], "shaded": []},
+    {"good": 0, "id": "e-solar-main-south", "lost": 0.145, "seasons": [], "shaded": []},
     {"good": 0, "id": "e-solar-main-north", "lost": 0.285, "seasons": [], "shaded": []},
     {"good": 0, "id": "e-solar-wing-west", "lost": 0.005, "seasons": [], "shaded": []},
     {"good": 0, "id": "e-solar-wing-east", "lost": 0.0099, "seasons": [], "shaded": []},
@@ -2700,21 +2700,21 @@
   },
   "text": {
    "de": [
-    {"lost": "31 %", "name": "Dach Haupthaus, Seite nach Süden", "power": "6,1 kWp", "share": "31 %"},
+    {"lost": "15 %", "name": "Dach Haupthaus, Seite nach Süden", "power": "6,1 kWp", "share": "31 %"},
     {"lost": "weniger als 1 %", "name": "Dach Seitenflügel, Seite nach Westen", "power": "4,4 kWp", "share": "22 %"},
     {"lost": "1 %", "name": "Dach Seitenflügel, Seite nach Osten", "power": "3,7 kWp", "share": "18 %"},
     {"lost": "0 %", "name": "Dach Zwerchgiebel, Seite nach Osten", "power": "2,4 kWp", "share": "12 %"},
-    {"lost": "28 %", "name": "Dach Haupthaus, Seite nach Norden", "power": "1,7 kWp", "share": "8 %"},
+    {"lost": "29 %", "name": "Dach Haupthaus, Seite nach Norden", "power": "1,7 kWp", "share": "8 %"},
     {"lost": "weniger als 1 %", "name": "Dach Zwerchgiebel, Seite nach Westen", "power": "1,5 kWp", "share": "7 %"},
     {"lost": "1 %", "name": "Gaube, Seite nach Osten", "power": "0,4 kWp", "share": "2 %"},
     {"lost": "2 %", "name": "Dach Garage, Flachdach", "power": "0,1 kWp", "share": "weniger als 1 %"}
    ],
    "en": [
-    {"lost": "31 %", "name": "Roof of the main house, faces south", "power": "6.1 kWp", "share": "31 %"},
+    {"lost": "15 %", "name": "Roof of the main house, faces south", "power": "6.1 kWp", "share": "31 %"},
     {"lost": "less than 1 %", "name": "Roof of the side wing, faces west", "power": "4.4 kWp", "share": "22 %"},
     {"lost": "1 %", "name": "Roof of the side wing, faces east", "power": "3.7 kWp", "share": "18 %"},
     {"lost": "0 %", "name": "Roof of the gable, faces east", "power": "2.4 kWp", "share": "12 %"},
-    {"lost": "28 %", "name": "Roof of the main house, faces north", "power": "1.7 kWp", "share": "8 %"},
+    {"lost": "29 %", "name": "Roof of the main house, faces north", "power": "1.7 kWp", "share": "8 %"},
     {"lost": "less than 1 %", "name": "Roof of the gable, faces west", "power": "1.5 kWp", "share": "7 %"},
     {"lost": "1 %", "name": "Dormer, faces east", "power": "0.4 kWp", "share": "2 %"},
     {"lost": "2 %", "name": "Roof of the garage, flat roof", "power": "0.1 kWp", "share": "less than 1 %"}
@@ -2724,7 +2724,7 @@
    "kilowatts": 20,
    "panels": 42,
    "sides": [
-    {"faces": "faces south", "fields": ["e-solar-main-south"], "kilowatts": 6.1, "lost": 0.305, "name": "Roof of the main house, faces south", "panels": 15, "pitch_deg": 40, "plane": "south", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.305, "yearly": 5800},
+    {"faces": "faces south", "fields": ["e-solar-main-south"], "kilowatts": 6.1, "lost": 0.145, "name": "Roof of the main house, faces south", "panels": 15, "pitch_deg": 40, "plane": "south", "roof": "e-roof-main", "roof_name": "Roof of the main house", "share": 0.305, "yearly": 5800},
     {"faces": "faces west", "fields": ["e-solar-wing-west"], "kilowatts": 4.35, "lost": 0.005, "name": "Roof of the side wing, faces west", "panels": 7, "pitch_deg": 47.2, "plane": "west", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.217, "yearly": 3570},
     {"faces": "faces east", "fields": ["e-solar-wing-east"], "kilowatts": 3.65, "lost": 0.01, "name": "Roof of the side wing, faces east", "panels": 6, "pitch_deg": 47.2, "plane": "east", "roof": "e-roof-wing", "roof_name": "Roof of the side wing", "share": 0.183, "yearly": 2990},
     {"faces": "faces east", "fields": ["e-solar-gable-east"], "kilowatts": 2.35, "lost": 0, "name": "Roof of the gable, faces east", "panels": 2, "pitch_deg": 44.7, "plane": "east", "roof": "e-roof-gable", "roof_name": "Roof of the gable", "share": 0.118, "without_yearly": 2},
