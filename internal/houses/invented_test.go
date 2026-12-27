@@ -34,36 +34,14 @@ var (
 // place and not bigger than the mistake explains. They are logged and do not fail; everything else about the house still
 // counts. Each needs an issue, and a house in named that shows it. testdata/known.txt has every one of them for the houses
 // of a pull request, so that a new mistake cannot hide behind an old one there.
+//
+//	{300, "nothing twice", regexp.MustCompile(`^wall w-1-\d+ and roof e-wing`), func(d Design, f finding) bool { return d.WingWidth != 0 && f.size < 100 }},
 var known = []struct {
 	issue int
 	rule  string
 	line  *regexp.Regexp
 	when  func(Design, finding) bool
-}{
-	{243, "rooms empty", regexp.MustCompile(`^piece .* e-dormer stands in r-attic`), func(d Design, f finding) bool { return d.Dormer != "shed" && d.atDormer(f) }},
-	{243, "windows free", regexp.MustCompile(`^piece .* e-dormer stands in op-attic`), func(d Design, f finding) bool { return d.Dormer != "shed" && d.atDormer(f) }},
-	{243, "walls alone", regexp.MustCompile(`^piece .* e-dormer stands in front of wall w-attic`), func(d Design, f finding) bool { return d.Dormer != "shed" && d.atDormer(f) }},
-	{248, "nothing twice", regexp.MustCompile(`^wall (\S+) and wall (\S+) `), func(d Design, f finding) bool {
-		if f.part[1] != f.part[2] { // parts of one wall, as it is cut at the edge of a roof
-			return false
-		}
-		return d.atDormer(f) && f.size < litres(d.Wall, d.DormerTo-d.DormerFrom+2*d.DormerVerge, d.Height) ||
-			d.atWing(f) && strings.HasPrefix(f.part[1], "w-1-") && f.size < litres(d.Wall, d.Verge+d.Overhang, d.Height+d.WingRaise+1000)
-	}},
-	{248, "nothing twice", regexp.MustCompile(`^wall w-1-\d+ and roof e-wing`), func(d Design, f finding) bool {
-		return d.atWing(f) && f.size < litres(d.Wall, d.Verge+d.Overhang, 2*d.Thick)
-	}},
-	{248, "nothing twice", regexp.MustCompile(`^ceiling of r-attic`), func(d Design, f finding) bool {
-		return d.atDormer(f) && f.size < float64(d.DormerTo-d.DormerFrom+2*d.DormerVerge)*float64(d.Depth)/2e6
-	}},
-	{248, "windows free", regexp.MustCompile(`^wall .* op-attic`), func(d Design, f finding) bool { return d.DormerSetback > 0 && d.atDormer(f) }},
-	{256, "nothing twice", regexp.MustCompile(`^wall \S+ and piece .* e-roof`), func(d Design, f finding) bool { return d.WingRoof == "gable" && d.atWing(f) && f.size < 100 }},
-	{249, "walls alone", regexp.MustCompile(`^piece .* e-roof stands in front of wall w-[^1]`), func(d Design, _ finding) bool {
-		return d.WingWidth != 0 && slices.ContainsFunc(slices.Collect(maps.Keys(d.Walls)), d.besideWing)
-	}},
-	{249, "windows free", regexp.MustCompile(`^piece .* e-dormer stands in op-attic`), func(d Design, f finding) bool { return d.openFront() && d.atDormer(f) }},
-	{249, "dormer closed", regexp.MustCompile(``), func(d Design, f finding) bool { return d.openFront() && d.atDormer(f) }},
-}
+}{}
 
 // finding is a line that a rule gives: its place, its size in litres or m², and what the parentheses of a pattern found.
 type finding struct {
@@ -90,44 +68,6 @@ func newFinding(line string) finding {
 	return f
 }
 
-// litres of a box, a step of the grid of NothingTwice wider and longer: so much more it may count.
-func litres(wide, long, high int) float64 {
-	return float64((wide+80)*(long+80)*high) / 1e6
-}
-
-const beside = 50 // of a piece of a roof, or of the grid that a rule looks at
-
-func (d Design) atDormer(f finding) bool {
-	return d.Dormer != "" && f.x >= float64(d.DormerFrom-d.DormerVerge-beside) && f.x <= float64(d.DormerTo+d.DormerVerge+beside) && f.y < float64(d.Depth)/2
-}
-
-func (d Design) atWing(f finding) bool {
-	return d.WingWidth != 0 && f.x >= float64(d.Width-d.Wall-beside)
-}
-
-// bay reports whether the front of a dormer stands in front of the other walls of the attic.
-func (d Design) bay() bool { return d.Dormer != "" && d.DormerSetback < d.Setback }
-
-// openFront reports whether a wall in the front of the attic is missing or too low, beside the dormer or below it.
-func (d Design) openFront() bool {
-	front := []string{"2"}
-	if d.bay() {
-		front = []string{"1", "2", "3", "4", "5"}
-	} else if d.Split != 0 {
-		front = []string{"1", "5"}
-	}
-	return slices.ContainsFunc(front, func(n string) bool { return d.Walls["w-attic-"+n] != "" })
-}
-
-// besideWing reports whether this is the right wall of an upper storey.
-func (d Design) besideWing(id string) bool {
-	n := "3"
-	if d.Split != 0 || strings.HasPrefix(id, "w-attic-") && d.bay() {
-		n = "6"
-	}
-	return !strings.HasPrefix(id, "w-1-") && strings.HasSuffix(id, "-"+n)
-}
-
 // named are houses that once found a mistake, made as simple as possible. They stay here for good. issue is 0 as soon as
 // the mistake is corrected.
 var named = []struct {
@@ -142,17 +82,17 @@ var named = []struct {
 		attic(d)
 		d.Dormer, d.Setback, d.DormerSetback, d.DormerOverhang = "shed", 500, 500, 150
 	}, "windows free", 0},
-	{"gable dormer", func(d *Design) { attic(d); d.Dormer = "gable" }, "rooms empty", 243},
-	{"wall below a dormer", func(d *Design) { attic(d); d.Dormer = "shed" }, "nothing twice", 248},
+	{"gable dormer", func(d *Design) { attic(d); d.Dormer = "gable" }, "rooms empty", 0},
+	{"wall below a dormer", func(d *Design) { attic(d); d.Dormer = "shed" }, "nothing twice", 0},
 	{"wall in front of the window of a dormer", func(d *Design) {
 		attic(d)
 		d.Dormer, d.Setback, d.DormerSetback, d.DormerOverhang = "shed", 500, 500, 500
-	}, "windows free", 248},
-	{"wing below the overhang of the house", func(d *Design) { d.Storeys, d.WingWidth, d.WingDepth, d.Verge = 2, 3000, 4000, 500 }, "nothing twice", 248},
+	}, "windows free", 0},
+	{"wing below the overhang of the house", func(d *Design) { d.Storeys, d.WingWidth, d.WingDepth, d.Verge = 2, 3000, 4000, 500 }, "nothing twice", 0},
 	{"no wall beside a dormer", func(d *Design) {
 		attic(d)
 		d.Dormer, d.Setback, d.DormerVerge, d.Walls = "shed", 1000, 150, map[string]string{"w-attic-1": "removed"}
-	}, "dormer closed", 249},
+	}, "dormer closed", 0},
 	{"wing beside a house with a dormer flush with its front", func(d *Design) {
 		d.Depth, d.Storeys, d.WingWidth, d.WingDepth, d.Roof, d.Pitch = 10300, 2, 3250, 8480, "gable", 29
 		d.Attic, d.Knee, d.Setback, d.Dormer, d.DormerFrom, d.DormerTo = true, 710, 1500, "shed", 4660, 6990
@@ -168,19 +108,46 @@ var named = []struct {
 	{"gable wing below a hip", func(d *Design) {
 		d.Storeys, d.Roof, d.Pitch, d.Attic, d.Knee = 2, "hip", 47, true, 320
 		d.WingWidth, d.WingDepth, d.WingRoof = 3170, 2580, "gable"
-	}, "nothing twice", 256},
+	}, "nothing twice", 0},
 	{"no wall between two roofs", func(d *Design) {
 		d.Storeys, d.WingWidth, d.WingDepth, d.Roof, d.Pitch, d.Overhang = 2, 3000, 5000, "hip", 40, 800
 		d.Attic, d.Knee, d.Walls = true, 400, map[string]string{"w-attic-3": "low"}
-	}, "walls alone", 249},
+	}, "walls alone", 0},
 	{"a wall planned far from a closed dormer", func(d *Design) {
 		attic(d)
 		d.Dormer, d.DormerOverhang, d.DormerVerge, d.Walls = "shed", 300, 150, map[string]string{"w-1-4": "planned"}
 	}, "closed", 0},
+	{"lean-to that ends in the wall", func(d *Design) { d.Storeys, d.Lean, d.LeanInto, d.LeanAt = 2, 3000, 100, 2600 }, "as without", 0},
+	{"lean-to that ends at the back of the wall, above the upper floor", func(d *Design) {
+		attic(d)
+		d.Lean, d.LeanInto, d.LeanAt = 3000, 300, 2500
+	}, "as without", 0},
+	{"planned lean-to that ends in the wall", func(d *Design) { d.Storeys, d.Lean, d.LeanInto, d.LeanAt, d.LeanState = 2, 3000, 5, 3300, "planned" }, "as without", 0},
+	{"planned roof below the one that is there", func(d *Design) { attic(d); d.Dormer, d.Over, d.OverAt = "shed", "planned", 5200 }, "as without", 0},
+	{"roof that is gone, over the one that is there", func(d *Design) { attic(d); d.Dormer, d.Over, d.OverAt = "shed", "removed", 9000 }, "as without", 0},
+	{"roof that is gone, below the edge of the one that is there", func(d *Design) {
+		attic(d)
+		d.Verge, d.Lean, d.LeanInto, d.LeanAt, d.LeanState = 500, 2300, 200, 2300, "removed"
+		d.Walls = map[string]string{"w-attic-1": "planned"}
+	}, "as without", 0},
+	{"planned roof through a dormer", func(d *Design) {
+		attic(d)
+		d.Dormer, d.DormerOverhang, d.Over, d.OverAt = "shed", 600, "planned", 4500
+	}, "as without", 0},
+	{"side of a dormer that ends inside the roof below it", func(d *Design) {
+		attic(d)
+		d.Wall, d.Pitch, d.Thick, d.Knee, d.Setback = 220, 43, 210, 420, 1000
+		d.Dormer, d.DormerFrom, d.DormerTo, d.DormerVerge, d.Walls = "shed", 1330, 4160, 150, map[string]string{"w-attic-2": "low"}
+	}, "dormer closed", 0},
+	{"ridge of a dormer in the grid of the rule", func(d *Design) {
+		attic(d)
+		d.Wall, d.Pitch, d.Thick, d.Knee, d.Dormer, d.DormerFrom, d.DormerTo = 320, 37, 210, 750, "gable", 3030, 5490
+	}, "nothing twice", 0},
+	{"tower in a flat roof that nobody has cut out", func(d *Design) { d.Storeys, d.Height, d.Through = 2, 3200, 800 }, "as without", 0},
 	{"wall below a dormer too low", func(d *Design) {
 		attic(d)
 		d.Dormer, d.DormerOverhang, d.Walls = "shed", 150, map[string]string{"w-attic-2": "low"}
-	}, "dormer closed", 249},
+	}, "dormer closed", 0},
 }
 
 // attic puts one below a gable, with room for a dormer from 2500 to 5500.
@@ -192,17 +159,35 @@ func attic(d *Design) {
 // findings are the lines of every rule that does not hold.
 func findings(t *testing.T, d Design) map[string][]string {
 	t.Helper()
-	_, r := Fresh(t, d.Build(t))
+	files, err := d.Files()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := compute(files)
+	if err != nil {
+		t.Fatal(err)
+	}
 	found := map[string][]string{}
+	said := d.Through == 0
 	for _, s := range r.Report.Skipped {
-		found["nothing left out"] = append(found["nothing left out"], s.ID+": "+s.Rule)
+		if line := s.ID + ": " + s.Rule; line == "e-low: roof_through_storey" && d.Through != 0 {
+			said = true
+		} else {
+			found["nothing left out"] = append(found["nothing left out"], line)
+		}
+	}
+	if !said {
+		found["nothing left out"] = append(found["nothing left out"], "e-low goes through a storey, and nothing says so")
 	}
 	for _, rule := range Rules {
 		if lines := rule.Check(d, r.Geometry); len(lines) > 0 {
 			found[rule.Name] = lines
 		}
 	}
-	_, again := Fresh(t, d.Build(t))
+	again, err := compute(files)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !bytes.Equal(written(t, r), written(t, again)) {
 		found["same bytes"] = []string{"the same files gave another geometry.json"}
 	}

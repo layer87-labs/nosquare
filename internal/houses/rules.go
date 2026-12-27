@@ -4,13 +4,16 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/geometry"
 	"github.com/layer87-labs/nosquare/internal/plane"
+	"github.com/layer87-labs/nosquare/storage"
 )
 
 // Rule has to hold for every invented house. Check returns what is wrong, one line each, and nothing when all is well.
@@ -28,6 +31,7 @@ var Rules = []Rule{
 	{"windows free", WindowsFree},
 	{"walls alone", WallsAlone},
 	{"walls whole", WallsWhole},
+	{"as without", AsWithout},
 	{"measures kept", MeasuresKept},
 	{"panels on the roof", PanelsOnTheRoof},
 }
@@ -60,9 +64,44 @@ func (b body) at(p plane.P2) (span plane.Span, ok bool) {
 	return plane.Span{b.low.Z(p), b.high.Z(p)}, true
 }
 
-type kinds struct{ walls, missing, cheeks, slabs, roofs, openings bool }
+// kinds of solids. planned: of the house with the plan, so also what is only planned.
+type kinds struct{ walls, planned, cheeks, slabs, roofs, openings bool }
 
-// bodies are the solids of a house. missing: also walls that are only planned or removed.
+// here says whether something with this state is there, now or with the plan.
+func (k kinds) here(s building.State) bool { return stands(s) || k.planned && s == building.Planned }
+
+// plans are the two views of a house: as it is, and with the plan. A planned roof that cuts through the one that stays is
+// no plan to look at.
+func (k kinds) plans(d Design) []kinds {
+	if d.Over != "" {
+		return []kinds{k}
+	}
+	with := k
+	with.planned = true
+	return []kinds{k, with}
+}
+
+// cheeks are the pieces that close a roof. Asked by its name, as versions before 0.15 have no list for the plan.
+func cheeks(r *geometry.Roof, planned bool) []geometry.Solid {
+	if field := reflect.ValueOf(r).Elem().FieldByName("CheeksPlanned"); planned && field.IsValid() && !field.IsNil() {
+		return field.Elem().Interface().([]geometry.Solid)
+	}
+	return r.Cheeks
+}
+
+// add puts what one view shows beside what is there already.
+func add(result, more []string, view kinds) []string {
+	for _, line := range more {
+		if !view.planned {
+			result = append(result, line)
+		} else if !slices.Contains(result, line) {
+			result = append(result, line+", with the plan")
+		}
+	}
+	return result
+}
+
+// bodies are the solids of a house.
 func bodies(g *geometry.Geometry, want kinds) (result []body) {
 	add := func(id string, bottom, top []plane.P3) {
 		if b, ok := newBody(id, bottom, top); ok {
@@ -75,13 +114,16 @@ func bodies(g *geometry.Geometry, want kinds) (result []body) {
 		}
 	}
 	for _, w := range g.Walls {
-		if want.walls && (want.missing || stands(w.State)) {
+		if want.walls && want.here(w.State) {
 			solids("wall "+w.ID, w.Solids)
 		}
 	}
 	for _, r := range g.Roofs {
+		if !want.here(r.State) {
+			continue
+		}
 		if want.cheeks {
-			solids("piece below the edge of "+r.ID, r.Cheeks)
+			solids("piece below the edge of "+r.ID, cheeks(r, want.planned))
 		}
 		for _, p := range r.Planes {
 			if want.roofs {
@@ -117,9 +159,10 @@ func Closed(d Design, g *geometry.Geometry) []string {
 
 // DormerClosed looks for a way between the roof of a dormer and the one below it, also where walls are missing: there the
 // roof is closed at its edge or further in, up to where the wall would be. So only what lies behind the outer walls of the
-// dormer counts as its inside.
+// dormer counts as its inside. Where its roof goes as far as the eaves, nothing lies below its front edge that a piece could
+// stand on: without the wall there, the house is open.
 func DormerClosed(d Design, g *geometry.Geometry) []string {
-	if d.Dormer == "" {
+	if d.Dormer == "" || d.DormerSetback-d.DormerOverhang <= -d.Overhang && d.openFront() {
 		return nil
 	}
 	const closed = 50 // a piece is 40 mm thick
@@ -138,6 +181,17 @@ func DormerClosed(d Design, g *geometry.Geometry) []string {
 		}
 	}
 	return leaks(g, bodies(g, kinds{walls: true, cheeks: true, roofs: true, openings: true}), main.Z, above)
+}
+
+// openFront says whether a wall in the front of the attic, where the dormer stands, is missing or too low.
+func (d Design) openFront() bool {
+	front := []string{"2"}
+	if d.DormerSetback < d.Setback { // it stands in front of the others, and its corners belong to its sides
+		front = []string{"2", "3", "4"}
+	} else if d.Split != 0 {
+		front = []string{"1", "5"}
+	}
+	return slices.ContainsFunc(front, func(n string) bool { return d.Walls["w-attic-"+n] != "" })
 }
 
 // space is the inside of a room.
@@ -346,8 +400,29 @@ func RoomsEmpty(_ Design, g *geometry.Geometry) (result []string) {
 // slab reaches over the inner walls of the storey below, and pieces below the edge of a roof reach into the one below and
 // into each other at a corner. A ceiling has one part over each place too.
 func NothingTwice(d Design, g *geometry.Geometry) (result []string) {
+	for _, view := range (kinds{walls: true, cheeks: true, roofs: d.Dormer == ""}).plans(d) {
+		result = add(result, twice(bodies(g, view)), view)
+	}
+	kit := plane.NewKit(context.Background())
+	for _, r := range g.Rooms {
+		for i, a := range r.Ceiling.Facets {
+			for _, b := range r.Ceiling.Facets[:i] {
+				both := kit.Intersection(plane.Polygon(plane.PlanRing(a)), plane.Polygon(plane.PlanRing(b)))
+				if area := both.Area() / 1e6; area > 0.01 {
+					at := both.Outline()[0]
+					result = append(result, fmt.Sprintf("ceiling of %s has two parts one above the other, %.2f m² near x %.0f, y %.0f", r.ID, area, at[0], at[1]))
+				}
+			}
+		}
+	}
+	return result
+}
+
+func twice(all []body) (result []string) {
 	const step = 80.0
-	all := bodies(g, kinds{walls: true, cheeks: true, roofs: d.Dormer == ""})
+	all = slices.DeleteFunc(all, func(b body) bool {
+		return strings.HasPrefix(b.id, "roof e-low") || strings.HasPrefix(b.id, "roof e-lean") || strings.HasPrefix(b.id, "roof e-over")
+	})
 	for i, a := range all {
 		for _, b := range all[i+1:] {
 			if piece(a) && (piece(b) || strings.HasPrefix(b.id, "roof")) || piece(b) && strings.HasPrefix(a.id, "roof") {
@@ -371,37 +446,23 @@ func NothingTwice(d Design, g *geometry.Geometry) (result []string) {
 			}
 		}
 	}
-	for _, r := range spaces(g) {
-		low, high := r.Polygon.Bounds()
-		twice := 0
-		var where plane.P2
-		for y := low[1] + step/3; y < high[1]; y += step {
-			for x := low[0] + step/4; x < high[0]; x += step {
-				parts := 0
-				for _, b := range r.ceiling {
-					if _, ok := b.at(plane.P2{x, y}); ok {
-						parts++
-					}
-				}
-				if parts > 1 {
-					twice, where = twice+1, plane.P2{x, y}
-				}
-			}
-		}
-		if area := float64(twice) * step * step / 1e6; area > 0.2 {
-			result = append(result, fmt.Sprintf("ceiling of %s has two parts one above the other, %.1f m² near x %.0f, y %.0f", r.ID, area, where[0], where[1]))
-		}
-	}
 	return result
 }
 
 // WindowsFree looks straight through every window, from 300 mm in the room to 800 mm outside. One in a wall that has been
 // removed is gone with it.
-func WindowsFree(_ Design, g *geometry.Geometry) (result []string) {
-	all := bodies(g, kinds{walls: true, cheeks: true})
+func WindowsFree(d Design, g *geometry.Geometry) (result []string) {
+	for _, view := range (kinds{walls: true, cheeks: true}).plans(d) {
+		result = add(result, inWindows(g, view), view)
+	}
+	return result
+}
+
+func inWindows(g *geometry.Geometry, view kinds) (result []string) {
+	all := bodies(g, view)
 	gone := map[string]bool{}
 	for _, w := range g.Walls {
-		gone[w.ID] = w.State == building.Removed
+		gone[w.ID] = !view.here(w.State)
 	}
 	for _, o := range g.Openings {
 		if gone[o.Wall] {
@@ -432,8 +493,15 @@ func WindowsFree(_ Design, g *geometry.Geometry) (result []string) {
 
 // WallsAlone looks at every outer wall that is there for a second one in front of it. A roof is closed at its edge only
 // where no wall is.
-func WallsAlone(_ Design, g *geometry.Geometry) (result []string) {
-	walls, pieces := bodies(g, kinds{walls: true}), bodies(g, kinds{cheeks: true})
+func WallsAlone(d Design, g *geometry.Geometry) (result []string) {
+	for _, view := range (kinds{}).plans(d) {
+		result = add(result, before(g, view), view)
+	}
+	return result
+}
+
+func before(g *geometry.Geometry, view kinds) (result []string) {
+	walls, pieces := bodies(g, kinds{walls: true, planned: view.planned}), bodies(g, kinds{cheeks: true, planned: view.planned})
 	for _, s := range g.Storeys {
 		for i, a := range s.Outline {
 			b := s.Outline[(i+1)%len(s.Outline)]
@@ -464,44 +532,148 @@ func WallsAlone(_ Design, g *geometry.Geometry) (result []string) {
 }
 
 // WallsWhole looks for holes in the plan: between the outline of a storey and its rooms there is wall everywhere, also at
-// the corners. Storeys with a wall that is missing are not looked at.
+// the corners, up to the ceiling, and in the outer walls of full storeys up to the next floor or the roof. Storeys with a
+// wall that is missing are not looked at.
 func WallsWhole(d Design, g *geometry.Geometry) (result []string) {
 	const step = 100.0
-	all := bodies(g, kinds{walls: true})
-	for _, s := range g.Storeys {
+	all, roofs := bodies(g, kinds{walls: true}), bodies(g, kinds{roofs: true})
+	for i, s := range g.Storeys {
 		if !d.whole(s.ID[len("s-"):]) {
 			continue
 		}
 		floor := *s.Elevation.Value
-		var walls []body // those that reach this storey; above a window there is wall too
+		window := floor + head + 300 // above a window there is wall too
+		var walls []body             // those that reach this storey
 		for _, w := range all {
-			if slices.ContainsFunc(w.ring, func(p plane.P2) bool { return w.high.Z(p) > floor && w.low.Z(p) < floor+head+300 }) {
+			if slices.ContainsFunc(w.ring, func(p plane.P2) bool { return w.high.Z(p) > floor && w.low.Z(p) < window }) {
 				walls = append(walls, w)
 			}
 		}
 		rooms := slices.DeleteFunc(slices.Clone(g.Rooms), func(r *geometry.Room) bool { return r.Storey != s.ID })
 		low, high := s.Outline.Bounds()
-		holes := 0
-		var where plane.P2
+		holes, short := 0, 0
+		var hole, end plane.P2
 		for y := low[1] + step/3; y < high[1]; y += step {
 			for x := low[0] + step/4; x < high[0]; x += step {
 				p := plane.P2{x, y}
 				if !s.Outline.Contains(p) || slices.ContainsFunc(rooms, func(r *geometry.Room) bool { return r.Polygon.Contains(p) }) {
 					continue
 				}
-				if !slices.ContainsFunc(walls, func(w body) bool {
-					span, ok := w.at(p)
-					return ok && span[1] > floor && span[0] < floor+head+300
-				}) {
-					holes, where = holes+1, p
+				top := math.Inf(-1)
+				for _, w := range walls {
+					if span, ok := w.at(p); ok && span[1] > floor && span[0] < window {
+						top = max(top, span[1])
+					}
+				}
+				if math.IsInf(top, -1) {
+					holes, hole = holes+1, p
+				} else if i < d.Storeys && top < d.wallTop(s, roofs, floor, p)-5 {
+					short, end = short+1, p
 				}
 			}
 		}
 		if holes > 2 { // a point may lie on the edge between two parts
-			result = append(result, fmt.Sprintf("no wall at %d places of %s, the last one at x %.0f, y %.0f", holes, s.ID, where[0], where[1]))
+			result = append(result, fmt.Sprintf("no wall at %d places of %s, the last one at x %.0f, y %.0f", holes, s.ID, hole[0], hole[1]))
+		}
+		if short > 2 {
+			result = append(result, fmt.Sprintf("a wall too low at %d places of %s, the last one at x %.0f, y %.0f", short, s.ID, end[0], end[1]))
 		}
 	}
 	return result
+}
+
+// wallTop is how high a wall of a full storey has to reach at a place.
+func (d Design) wallTop(s *geometry.Storey, roofs []body, floor float64, p plane.P2) float64 {
+	ceiling := floor + float64(d.Height-300)
+	if _, away := s.Outline.Nearest(p); away > float64(d.Wall-10) {
+		return ceiling // between two rooms
+	}
+	top := floor + float64(d.Height)
+	for _, r := range roofs {
+		if span, ok := r.at(p); ok && span[0] > ceiling {
+			top = min(top, span[0])
+		}
+	}
+	return top
+}
+
+// AsWithout compares a house with the same one without a roof that must not change it: one that leans against a wall or
+// ends inside it, one that is only planned or gone, and one that nobody has cut out where a storey stands in it.
+func AsWithout(d Design, g *geometry.Geometry) (result []string) {
+	bare := d.Without()
+	if reflect.DeepEqual(bare, d) {
+		return nil
+	}
+	files, err := bare.Files()
+	if err != nil {
+		return []string{err.Error()}
+	}
+	r, err := compute(files)
+	if err != nil {
+		return []string{"without it, the house does not open: " + err.Error()}
+	}
+	// a lean-to that is there has something to close where the wall above it is too low
+	pieces := d.LeanState != "" || d.Over != "" || len(d.Walls) == 0
+	is, was := amounts(g, pieces), amounts(r.Geometry, pieces)
+	for _, name := range slices.Sorted(maps.Keys(is)) {
+		if math.Abs(is[name]-was[name]) > 0.005 {
+			result = append(result, fmt.Sprintf("%s has %.3f m³, without the other roof %.3f", name, is[name], was[name]))
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(was)) {
+		if _, there := is[name]; !there {
+			result = append(result, name+" is there only without the other roof")
+		}
+	}
+	return result
+}
+
+// amounts are the volumes of the walls that stand, of the pieces of each roof that is there and of the air below each ceiling.
+func amounts(g *geometry.Geometry, pieces bool) map[string]float64 {
+	result := map[string]float64{}
+	below := func(ring []plane.P3) float64 {
+		at := plane.PlanRing(ring)
+		c, _ := plane.Polygon(at).Centroid()
+		return math.Abs(at.DoubleArea()) / 2 * plane.Fit(ring).Z(c) / 1e9
+	}
+	solids := func(name string, all []geometry.Solid) {
+		for _, s := range all {
+			result[name] += below(s.Top) - below(s.Bottom)
+		}
+	}
+	for _, w := range g.Walls {
+		if stands(w.State) {
+			result["wall "+w.ID] = 0
+			solids("wall "+w.ID, w.Solids)
+		}
+	}
+	for _, r := range g.Roofs {
+		if pieces && stands(r.State) {
+			solids("pieces of "+r.ID, r.Cheeks)
+		}
+	}
+	for _, r := range g.Rooms {
+		for _, f := range r.Ceiling.Facets {
+			result["ceiling of "+r.ID] += below(f)
+		}
+	}
+	return result
+}
+
+// compute derives the geometry of files, with versions of the program from before this package too.
+func compute(files map[string][]byte) (*geometry.Result, error) {
+	b, err := building.Load(context.Background(), storage.NewMemory(files), building.Limits{})
+	if err != nil {
+		return nil, err
+	}
+	r, err := geometry.Derive(context.Background(), b, geometry.Options{})
+	if err != nil {
+		return nil, err
+	}
+	if defects := reflect.ValueOf(r).Elem().FieldByName("Defects"); defects.IsValid() && defects.Len() > 0 {
+		return nil, fmt.Errorf("a panic cost a part of the building: %v", defects.Index(0))
+	}
+	return r, nil
 }
 
 // MeasuresKept compares the result with what the house was made from: areas, outlines, windows and heights.

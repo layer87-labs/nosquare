@@ -52,6 +52,14 @@ type Design struct {
 
 	Panels int // width of the solar panels in front
 	Garden int // width of a plot around the house
+
+	Lean      int    // a roof on the left that leans against the house and is so wide
+	LeanInto  int    // its upper end lies so far in the wall
+	LeanAt    int    // height of that end
+	LeanState string // of it: planned, removed, or empty when it is there
+	Over      string // planned or removed: a flat roof over the whole house that is not there
+	OverAt    int    // its height
+	Through   int    // a flat roof runs through the last storey, as if this were a tower: nobody has cut it out; height above that floor
 }
 
 // Plain is a house with one room, a window and a flat roof.
@@ -159,9 +167,42 @@ func Invent(seed uint64) Design {
 			}
 		}
 		if d.Possible() {
+			other := d
+			switch random.IntN(8) {
+			case 0, 1:
+				other.Lean, other.LeanInto = between(1500, 4000), pick(0, 5, 99, 100, 101, 200, 300)
+				other.LeanAt = between(2300, max(2300, int(d.leanUnder())))
+				other.LeanState = []string{"", "", "planned", "removed"}[random.IntN(4)]
+			case 2:
+				other.Over, other.OverAt = []string{"planned", "removed"}[random.IntN(2)], between(2300, d.Storeys*d.Height+4000)
+			case 3:
+				other.Height = between(2700, 3500)
+				other.Through = between(500, max(500, other.Height-2100))
+			}
+			if other.Possible() {
+				return other
+			}
 			return d
 		}
 	}
+}
+
+// Without is the same house without what must not change it.
+func (d Design) Without() Design {
+	d.Lean, d.LeanInto, d.LeanAt, d.LeanState = 0, 0, 0, ""
+	d.Over, d.OverAt, d.Through = "", 0, 0
+	return d
+}
+
+// leanUnder is the height below which a roof on the left stays under that of the house everywhere.
+func (d Design) leanUnder() float64 {
+	least := math.Inf(1)
+	for _, s := range d.mainRoof() {
+		for _, p := range s.corners {
+			least = min(least, p[2])
+		}
+	}
+	return least - float64(d.Thick)*math.Hypot(1, d.tan()) - 100
 }
 
 // above is how much air there is at least between the roof of the wing and the underside of the roof of the house.
@@ -248,7 +289,14 @@ func (d Design) Possible() bool {
 		d.Roof == "hip" && d.Width < d.Depth+500,
 		d.Attic && (!pitched || d.Knee < 300 || d.Setback > d.Depth/5),
 		!d.Attic && (d.Knee != 0 || d.Setback != 0 || d.Dormer != ""),
-		d.Jambs != 0 && d.Window == 0:
+		d.Jambs != 0 && d.Window == 0,
+		d.Lean == 0 && (d.LeanInto != 0 || d.LeanAt != 0 || d.LeanState != ""),
+		d.Lean != 0 && (d.Lean < 1000 || d.LeanInto < 0 || d.LeanInto > wall || d.LeanAt < 2300 || float64(d.LeanAt) > d.leanUnder()),
+		(d.Over == "") != (d.OverAt == 0),
+		// window edges measured in front of the wall move its face, and without eaves it lies below the other roof alone
+		d.Lean+d.OverAt+d.Through != 0 && d.Jambs != 0 && d.Overhang == 0,
+		// a roof less than 500 mm above the floor is the one that the storey stands on, and below 2200 mm nobody could stand
+		d.Through != 0 && (d.Storeys < 2 || d.Attic || d.WingWidth != 0 || d.Through < 500 || d.Through > d.Height-2100):
 		return false
 	case d.Dormer != "":
 		front, slope, sides, ridge := d.dormer()
@@ -636,6 +684,26 @@ func (d Design) Files() (map[string][]byte, error) {
 	}
 	if d.WingWidth != 0 {
 		roof("e-wing", wingThick, d.wingRoof())
+	}
+	flat := func(id string, over, z float64) {
+		w, h := float64(d.Width), float64(d.Depth)
+		roof(id, wingThick, []slope{{"top", []plane.P3{{-over, -over, z}, {w + over, -over, z}, {w + over, h + over, z}, {-over, h + over, z}}}})
+	}
+	if d.Lean != 0 {
+		x1, x2, y1, y2 := -float64(d.Lean), float64(d.LeanInto), float64(d.Depth/4), float64(d.Depth*3/4)
+		high := float64(d.LeanAt)
+		low := high - (x2-x1)*0.1
+		roof("e-lean", wingThick, []slope{{"top", []plane.P3{{x1, y1, low}, {x2, y1, high}, {x2, y2, high}, {x1, y2, low}}}})
+		if d.LeanState != "" {
+			elements[len(elements)-1]["state"] = d.LeanState
+		}
+	}
+	if d.Over != "" {
+		flat("e-over", 500, float64(d.OverAt))
+		elements[len(elements)-1]["state"] = d.Over
+	}
+	if d.Through != 0 {
+		flat("e-low", 1000, float64((d.Storeys-1)*d.Height+d.Through+wingThick))
 	}
 	if d.Panels != 0 {
 		elements = append(elements, object{"id": "e-panels", "type": "core:solar_panels", "state": "planned", "panels": object{

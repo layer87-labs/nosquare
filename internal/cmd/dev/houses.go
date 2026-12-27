@@ -31,7 +31,7 @@ func houses(ctx context.Context, args []string) error {
 		defer cancel()
 		_ = step(ctx, "git", "worktree", "remove", "--force", dir)
 	}()
-	for _, name := range []string{"invent.go", "rules.go", "shared.go", "invented_test.go", "testdata/known.txt"} {
+	for _, name := range []string{"invent.go", "rules.go", "invented_test.go", "testdata/known.txt"} {
 		data, err := os.ReadFile(filepath.Join("internal", "houses", name))
 		if err != nil {
 			return err
