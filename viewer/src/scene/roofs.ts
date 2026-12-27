@@ -546,11 +546,16 @@ function ridge(mesh: Mesh, p: P3, q: P3, one: Slope, other: Slope, stepped: bool
   }
 }
 
-/** A sheet in a valley, on both sides of it. */
+/** A sheet in a valley, on both sides of it. It ends level, along the eaves and the ridge. */
 function valley(mesh: Mesh, p: P3, q: P3, one: Slope, other: Slope) {
+  const wide = 70;
+  const long = Math.hypot(...sub(q, p));
+  if (long < 50) return;
+  const along = scale(sub(q, p), 1 / long);
   for (const [d, n] of [one, other]) {
-    const x = (at: P3, away: number) => add(add(at, scale(d, away)), scale(n, LIFT + 2));
-    const ring = [x(p, 0), x(q, 0), x(q, 130), x(p, 130)];
+    const back = Math.abs(along[2]) > 0.1 ? Math.max(-long, Math.min(long, (-d[2] * wide) / along[2])) : 0;
+    const x = (at: P3, away: number, by: number) => add(add(add(at, scale(d, away)), scale(along, by)), scale(n, LIFT + 2));
+    const ring = [x(p, 0, 0), x(q, 0, 0), x(q, wide, back), x(p, wide, back)];
     pushRing(mesh, ring, 1, dot(ringNormal(ring), n) < 0);
   }
 }
