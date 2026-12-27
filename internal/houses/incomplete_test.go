@@ -31,7 +31,7 @@ func TestWhatIsMissingIsSaidEverywhere(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := m.Draw(t.Context(), draw.Request{Types: []string{"plan"}, Storey: "s-ground"}, draw.Meta{}, func(_ int, s *draw.Sheet) error {
+		if _, err := m.Draw(t.Context(), draw.Request{Types: []string{"plan"}, Storey: "s-ground"}, draw.Meta{}, func(_ int, s *draw.Sheet) error {
 			var paper strings.Builder
 			for _, item := range s.Paper.Flat() {
 				if text, ok := item.(draw.Text); ok {

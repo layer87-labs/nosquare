@@ -98,3 +98,16 @@ func TestRandomLinesAreKept(t *testing.T) {
 		}
 	}
 }
+
+// Each panic that is caught holds a stack. Of thousands only the first ones are kept.
+func TestOnlyTheFirstDefectsAreKept(t *testing.T) {
+	k := NewKit(t.Context())
+	for i := range 3 * MostDefects {
+		if err := k.Try(func() { panic(i) }); err == nil {
+			t.Fatal("a panic went by")
+		}
+	}
+	if len(k.Defects) != MostDefects || k.Err() != nil {
+		t.Errorf("%d are kept, %v", len(k.Defects), k.Err())
+	}
+}

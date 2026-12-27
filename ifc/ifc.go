@@ -17,6 +17,7 @@ import (
 	"github.com/layer87-labs/nosquare/building"
 	"github.com/layer87-labs/nosquare/fault"
 	"github.com/layer87-labs/nosquare/geometry"
+	"github.com/layer87-labs/nosquare/internal/i18n"
 	"github.com/layer87-labs/nosquare/internal/plane"
 )
 
@@ -40,6 +41,20 @@ type Count struct {
 	Elements int `json:"elements"`
 }
 
+// Lost is something whose shape could not be computed, or that is in a wall of which that is true. The file says so as well.
+type Lost struct {
+	ID     string `json:"id"`
+	Reason string `json:"reason"`         // in the language of the file
+	With   string `json:"with,omitempty"` // of what is only missing because this is
+}
+
+// Written says what is in a file.
+type Written struct {
+	Count
+	Lost    []Lost         // a room is there without its shape, everything else is missing
+	Defects []*fault.Panic // for the log
+}
+
 // elements are the classes of construction that are written; all have the attributes of a building element and a type.
 var elements = []string{
 	"IfcBeam", "IfcBuildingElementProxy", "IfcChimney", "IfcColumn", "IfcMember", "IfcRailing", "IfcRoof", "IfcTransportElement",
@@ -54,6 +69,7 @@ type writer struct {
 	kit      *plane.Kit
 	language string
 	count    Count
+	lost     []Lost
 
 	body, reference ref // representation contexts
 	building        product
@@ -71,14 +87,14 @@ type product struct {
 }
 
 // Write writes the building. The same building gives the same bytes.
-func Write(ctx context.Context, out io.Writer, g *geometry.Geometry, options Options) (Count, error) {
+func Write(ctx context.Context, out io.Writer, g *geometry.Geometry, options Options) (Written, error) {
 	w := &writer{
 		file: file{same: map[string]ref{}}, ctx: ctx, g: g, kit: plane.NewKit(ctx),
 		language: cmp.Or(options.Language, g.Locale), storey: map[string]product{}, parts: map[string][]ref{},
 		walls: map[string]product{}, layers: map[string][]ref{}, sets: map[string]ref{},
 	}
 	if err := w.check(); err != nil {
-		return Count{}, err
+		return Written{}, err
 	}
 	w.structure()
 	w.rooms()
@@ -87,17 +103,18 @@ func Write(ctx context.Context, out io.Writer, g *geometry.Geometry, options Opt
 	w.stairsAndElements()
 	w.contained()
 	if err := w.kit.Err(); err != nil {
-		return Count{}, err
+		return Written{}, err
 	}
 	if err := ctx.Err(); err != nil {
-		return Count{}, err
+		return Written{}, err
 	}
+	w.missing()
 	date := cmp.Or(options.Date, "1970-01-01") + "T00:00:00" // the format demands a time; without one the epoch says "unknown"
 	program := g.Generator.Tool + " " + g.Generator.Version
 	_, err := fmt.Fprintf(out, "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('ViewDefinition [ReferenceView_V1.2]'),'2;1');\n"+
 		"FILE_NAME(%s,%s,(''),(''),%s,%s,'');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n%sENDSEC;\nEND-ISO-10303-21;\n",
 		quoted(g.Building.ID+".ifc"), quoted(date), quoted(program), quoted(program), w.file.body.Bytes())
-	return w.count, err
+	return Written{w.count, w.lost, w.kit.Defects}, err
 }
 
 // check refuses what would become a wrong file without a word: a geometry.json may come from anywhere.
@@ -224,14 +241,22 @@ func (w *writer) aggregate(id string, whole ref, parts ...ref) {
 	}
 }
 
-// shape writes solids relative to a level. It is zero when nothing has a volume.
-func (w *writer) shape(context ref, solids []geometry.Solid, level float64) ref {
-	var items []ref
-	for _, s := range solids {
-		h := hullOf(w.ctx, s)
-		if len(h.faces) == 0 {
-			continue
+// shape writes solids relative to a level. It is zero when nothing has a volume, and when the shape cannot be computed: then
+// the object is lost.
+func (w *writer) shape(context ref, id string, solids func() []geometry.Solid, level float64) ref {
+	var hulls []hull // all before the first line, so that nothing half done gets into the file
+	if err := w.kit.Try(func() {
+		for _, s := range solids() {
+			if h := hullOf(w.ctx, s); len(h.faces) > 0 {
+				hulls = append(hulls, h)
+			}
 		}
+	}); err != nil {
+		w.lose(id, err)
+		return 0
+	}
+	var items []ref
+	for _, h := range hulls {
 		points := make([][]float64, len(h.points))
 		for i, p := range h.points {
 			points[i] = []float64{p[0], p[1], p[2] - level}
@@ -260,6 +285,40 @@ func (w *writer) shape(context ref, solids []geometry.Solid, level float64) ref 
 	}
 	return w.add("IFCPRODUCTDEFINITIONSHAPE", nil, nil,
 		[]ref{w.add("IFCSHAPEREPRESENTATION", context, kind, "Tessellation", items)})
+}
+
+// these are solids that are there already.
+func these(solids ...geometry.Solid) func() []geometry.Solid {
+	return func() []geometry.Solid { return solids }
+}
+
+func (w *writer) isLost(id string) bool {
+	return slices.ContainsFunc(w.lost, func(x Lost) bool { return x.ID == id })
+}
+
+func (w *writer) lose(id string, err error) {
+	if w.isLost(id) {
+		return // a hole and the window in it
+	}
+	said := i18n.M("%s", err.Error())
+	if known := new(fault.Error); errors.As(err, &known) {
+		said = known.Text()
+	}
+	w.lost = append(w.lost, Lost{ID: id, Reason: said.In(w.language)})
+}
+
+// missing says at the building what is not in the file as it should be. The remark that begins the file was written before
+// anybody knew.
+func (w *writer) missing() {
+	var lines []property
+	for _, x := range w.lost {
+		text := x.Reason
+		if x.With == "" {
+			text = i18n.T(w.language, "The shape could not be computed: %s", text)
+		}
+		lines = append(lines, property{x.ID, typed{"IFCTEXT", text}})
+	}
+	w.describe(w.building.entity, w.g.Building.ID, "Nosquare_Missing", lines...)
 }
 
 // property is one line of a set; those without a value are left out.
@@ -324,8 +383,13 @@ func (w *writer) rooms() {
 			continue
 		}
 		place := w.at(storey.place, 0)
-		body := w.shape(w.body, spaceOf(w.kit, r, storey.level), storey.level)
-		space := w.add("IFCSPACE", w.guid(r.ID), nil, r.ID, nil, nil, place, body, w.label(r.Named, r.Type), enum("ELEMENT"),
+		lost := len(w.lost)
+		body := w.shape(w.body, r.ID, func() []geometry.Solid { return spaceOf(w.kit, r, storey.level) }, storey.level)
+		var remark any
+		if len(w.lost) > lost {
+			remark = i18n.T(w.language, "The shape could not be computed: %s", w.lost[lost].Reason)
+		}
+		space := w.add("IFCSPACE", w.guid(r.ID), nil, r.ID, remark, nil, place, body, w.label(r.Named, r.Type), enum("ELEMENT"),
 			enum("INTERNAL"), nil)
 		spaces[r.Storey] = append(spaces[r.Storey], space)
 		w.count.Spaces++
@@ -367,7 +431,7 @@ func (w *writer) element(class, id, storey string, name any, solids []geometry.S
 
 // piece writes a part of the construction without saying what it belongs to.
 func (w *writer) piece(class, id string, in product, name any, solids []geometry.Solid, more ...any) (product, bool) {
-	body := w.shape(w.body, solids, in.level)
+	body := w.shape(w.body, id, these(solids...), in.level)
 	if body == 0 {
 		return product{}, false
 	}
@@ -444,6 +508,9 @@ func (w *writer) opening(o *geometry.Opening) {
 	for i, id := range walls {
 		wall, ok := w.walls[id]
 		if !ok {
+			if w.isLost(id) && !w.isLost(o.ID) { // it has no place without the wall
+				w.lost = append(w.lost, Lost{o.ID, i18n.T(w.language, "It is in %s, which could not be computed.", id), id})
+			}
 			continue
 		}
 		key := o.ID + "/hole"
@@ -452,7 +519,7 @@ func (w *writer) opening(o *geometry.Opening) {
 		}
 		place := w.at(wall.place, 0)
 		hole := w.add("IFCOPENINGELEMENT", w.guid(key), nil, w.label(o.Named, o.Type), nil, nil, place,
-			w.shape(w.reference, []geometry.Solid{between(o, 0, 1)}, wall.level), o.ID, enum("OPENING"))
+			w.shape(w.reference, o.ID, func() []geometry.Solid { return []geometry.Solid{between(o, 0, 1)} }, wall.level), o.ID, enum("OPENING"))
 		w.add("IFCRELVOIDSELEMENT", w.guid(key+"/of"), nil, nil, nil, wall.entity, hole)
 		w.count.Openings++
 		if i > 0 || class == "IfcOpeningElement" {

@@ -27,7 +27,7 @@ func TestColoursCannotBringMarkup(t *testing.T) {
 			g.Types[kind] = d
 		}
 		m := modelOf(t, g, "en", 0)
-		small, err := m.Previews(context.Background(), kinds...)
+		small, _, err := m.Previews(context.Background(), kinds...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -57,7 +57,7 @@ func TestAPictureThatIsTooFineSaysSo(t *testing.T) {
 		cable.Points = append(cable.Points, &geometry.FoundPoint{P: at, HeightKnown: true, Storey: "s-ground", Room: "r-living"})
 	}
 	pictures := func(language string) string {
-		out, err := modelOf(t, g, language, 0).Previews(context.Background(), "plan", "section")
+		out, _, err := modelOf(t, g, language, 0).Previews(context.Background(), "plan", "section")
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -113,6 +113,8 @@ type builder struct {
 	faces  []face
 	index  map[faceKey]int
 	gaps   []Gap
+	on     Gap             // what is worked on: it is left out when that cannot be computed
+	lost   map[string]bool // what has been left out
 }
 
 type faceKey struct{ kind, object, room, beside, other string }
@@ -121,8 +123,10 @@ type faceKey struct{ kind, object, room, beside, other string }
 type Gap struct {
 	Object string `json:"object"`
 	Name   string `json:"name"`
-	Why    string `json:"why"` // outline, elevation, room, rooms, or floor: it is in the areas, but its other level is not
-	Text   string `json:"text"`
+	// Why is outline, elevation, room, rooms, or floor: it is in the areas, but its other level is not. What could not be
+	// computed is lost, and lost_window for a window whose area counts as roof.
+	Why  string `json:"why"`
+	Text string `json:"text"`
 }
 
 // outdoors reports whether a storey is nothing but a terrace or a balcony. It has no walls of its own, so nothing is missing.
@@ -154,12 +158,34 @@ func (w *builder) add(f face) {
 
 // faces cuts the surface of all rooms of the house into pieces. Lengths are those of the outside of the house, inner walls
 // belong half to each side, and heights run from floor to floor.
-func faces(ctx context.Context, b *building.Building, g *geometry.Geometry) ([]face, []Gap, error) {
-	w := &builder{Kit: plane.NewKit(ctx), b: b, g: g, sides: planning.Sides(g, ""), index: map[faceKey]int{}}
-	for _, s := range g.Storeys {
-		if len(s.Rooms) == 0 {
+func faces(ctx context.Context, b *building.Building, g *geometry.Geometry) (*Surface, error) {
+	kit := plane.NewKit(ctx)
+	sides, lost := planning.Sides(g, ""), map[string]bool{}
+	var gaps []Gap
+	for {
+		w := &builder{Kit: kit, b: b, g: g, sides: sides, index: map[faceKey]int{}, lost: lost}
+		failed := kit.Try(w.all)
+		if err := kit.Err(); err != nil {
+			return nil, err
+		}
+		if failed == nil {
+			w.faces = slices.DeleteFunc(w.faces, func(f face) bool { return f.area < leastPart })
+			return &Surface{w.faces, append(w.gaps, gaps...), kit.Defects}, nil
+		}
+		// Storeys and rooms are cut out of each other, so everything is done again without the one that failed.
+		if w.on.Object == "" || lost[w.on.Object] {
+			return nil, failed
+		}
+		lost[w.on.Object], gaps = true, append(gaps, w.on)
+	}
+}
+
+func (w *builder) all() {
+	for _, s := range w.g.Storeys {
+		if len(s.Rooms) == 0 || w.lost[s.ID] {
 			continue
 		}
+		w.at(s.ID)
 		switch {
 		case w.outdoors(s):
 		case s.Elevation.Value == nil:
@@ -172,12 +198,12 @@ func faces(ctx context.Context, b *building.Building, g *geometry.Geometry) ([]f
 	}
 	slices.SortStableFunc(w.levels, func(a, b *level) int { return cmp.Compare(a.bottom, b.bottom) })
 	for i, l := range w.levels {
-		w.At(l.storey.ID)
+		w.at(l.storey.ID)
 		w.lidsOf(i)
 		w.measure(l)
 	}
 	for i, l := range w.levels {
-		w.At(l.storey.ID)
+		w.at(l.storey.ID)
 		w.upright(i)
 		w.between(i)
 		w.above(i)
@@ -185,11 +211,16 @@ func faces(ctx context.Context, b *building.Building, g *geometry.Geometry) ([]f
 		w.openings(i)
 	}
 	w.roofWindows()
-	if err := w.Err(); err != nil {
-		return nil, nil, err
+}
+
+// at names the storey or room that is worked on, until something fails: that one is left out.
+func (w *builder) at(id string) { w.working(id, "lost") }
+
+func (w *builder) working(id, why string) {
+	if w.Err() == nil {
+		w.At(id)
+		w.on = Gap{Object: id, Why: why}
 	}
-	w.faces = slices.DeleteFunc(w.faces, func(f face) bool { return f.area < leastPart })
-	return w.faces, w.gaps, nil
 }
 
 func (w *builder) together(cells []cell) plane.Shape {
@@ -209,7 +240,7 @@ func (w *builder) level(s *geometry.Storey) {
 	l.areas = l.outline.Areas()
 	sum := 0.0
 	for _, r := range w.g.Rooms {
-		if r.Storey != s.ID || r.State == building.Removed || w.b.Registry.Outdoor(r.Type) {
+		if r.Storey != s.ID || r.State == building.Removed || w.b.Registry.Outdoor(r.Type) || w.lost[r.ID] {
 			continue
 		}
 		if len(r.Polygon) < 3 {
@@ -221,14 +252,17 @@ func (w *builder) level(s *geometry.Storey) {
 		}) {
 			w.gaps = append(w.gaps, Gap{Object: r.ID, Why: "floor"})
 		}
+		w.at(r.ID)
 		if shape := w.Intersection(w.Sound(r.Polygon), l.outline); !shape.Empty() {
 			sum += shape.Area()
 			l.cells = append(l.cells, cell{r, shape})
 		}
 	}
+	w.at(s.ID)
 	all := w.together(l.cells)
 	if sum > all.Area()+1e3 { // two rooms in one place: the first one has it
 		for i := range l.cells {
+			w.at(l.cells[i].id())
 			for _, c := range l.cells[:i] {
 				if c.shape.Near(l.cells[i].shape, 0) {
 					l.cells[i].shape = w.Difference(l.cells[i].shape, c.shape)
@@ -236,6 +270,7 @@ func (w *builder) level(s *geometry.Storey) {
 			}
 		}
 	}
+	w.at(s.ID)
 	free := w.Difference(l.outline, all)
 	halves := make([][]plane.Shape, len(l.cells))
 	for _, x := range w.g.Walls {
@@ -267,6 +302,7 @@ func (w *builder) level(s *geometry.Storey) {
 	}
 	taken := make([]plane.Shape, len(l.cells)) // kept apart until the end: cutting each one out of all that is free takes long
 	for i := range l.cells {
+		w.at(l.cells[i].id())
 		half := w.Intersection(w.Union(halves[i]...), free)
 		for _, other := range taken[:i] {
 			if other.Near(half, 0) {
@@ -277,6 +313,7 @@ func (w *builder) level(s *geometry.Storey) {
 			l.cells[i].shape = w.Union(l.cells[i].shape, half)
 		}
 	}
+	w.at(s.ID)
 	free = w.Difference(free, w.Union(taken...))
 	// what is left are the places where walls meet, and parts without a room
 	for _, rest := range w.Parts(free) {
@@ -370,6 +407,7 @@ func level0(z float64) plane.Plane { return plane.Plane{C: z} }
 func (w *builder) lidsOf(i int) {
 	l := w.levels[i]
 	for n, c := range l.cells {
+		w.at(cmp.Or(c.id(), l.storey.ID))
 		add := func(s plane.Shape, x lid) {
 			x.cell = n
 			for _, a := range s.Areas() {
@@ -969,9 +1007,10 @@ func (l *level) onOutline(p plane.P2) (at, out plane.P2) {
 // roofWindows cuts the windows out of the slopes over rooms. One over a cold loft is no part of the heated house.
 func (w *builder) roofWindows() {
 	for _, e := range w.g.Elements {
-		if e.On == nil || e.Size[0] <= 0 || e.Size[1] <= 0 || e.State != "" && e.State != building.Existing && e.State != building.UnderConstruction {
+		if w.lost[e.ID] || e.On == nil || e.Size[0] <= 0 || e.Size[1] <= 0 || e.State != "" && e.State != building.Existing && e.State != building.UnderConstruction {
 			continue
 		}
+		w.working(e.ID, "lost_window")
 		var middle plane.P2
 		cut := false
 		for _, r := range w.g.Roofs {

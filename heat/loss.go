@@ -57,6 +57,7 @@ type Sum struct {
 	// Missing says why, with the area each reason holds for.
 	Missing []Missing `json:"missing,omitempty"`
 
+	lacks   string           // names of rooms and storeys that are not in it, for Text
 	step    float64          // Figure is rounded to multiples of it
 	rough   bool             // an estimated U-value is in it
 	exact   bool             // and a part with one value
@@ -141,6 +142,9 @@ func (s *Sum) words(lang string) {
 		s.Text = i18n.T(lang, "%s, estimated", s.Figure)
 	case s.exact && s.Estimated != 0:
 		s.Text = i18n.T(lang, "%s, about %s W of it estimated", s.Figure, figure(s.Estimated, 2, 0, lang))
+	}
+	if s.lacks != "" {
+		s.Text = i18n.T(lang, "%s, without %s", s.Text, s.lacks)
 	}
 }
 
@@ -283,7 +287,8 @@ func (e *Envelope) sum(lang string) {
 			losing -= p.Area
 		}
 	}
-	e.Partial = e.Total.Without > losing/2
+	e.Partial = e.Total.Without > losing/2 || len(e.without) > 0
+	e.Total.lacks = few(e.without, lang)
 	e.Total.finish(lang)
 	for i := range e.Rooms {
 		e.Rooms[i].finish(lang)

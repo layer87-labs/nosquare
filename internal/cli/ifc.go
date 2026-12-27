@@ -32,18 +32,27 @@ func exportIFCCommand(a *app, flags *flag.FlagSet) func(context.Context, []strin
 		if err := os.WriteFile(file, out.Bytes(), 0o644); err != nil {
 			return result{}, fault.Wrap(fault.IO, file, err)
 		}
+		var lost []string
+		for _, x := range count.Lost {
+			line := a.t("%s is missing in the file, or its shape is: %s", x.ID, x.Reason)
+			if x.With != "" {
+				line = x.ID + ": " + x.Reason
+			}
+			lost = append(lost, line)
+		}
 		return result{
 			data: struct {
-				File    string    `json:"file"`
-				Bytes   int       `json:"bytes"`
-				Objects ifc.Count `json:"objects"`
-			}{file, out.Len(), count},
-			lines: []string{
+				File    string     `json:"file"`
+				Bytes   int        `json:"bytes"`
+				Objects ifc.Count  `json:"objects"`
+				Lost    []ifc.Lost `json:"lost,omitempty"`
+			}{file, out.Len(), count.Count, count.Lost},
+			lines: append([]string{
 				a.t("wrote %s (%.1f MB)", file, float64(out.Len())/1e6),
 				a.t("%d storeys, %d rooms, %d walls, %d openings, %d slabs", count.Storeys, count.Spaces, count.Walls,
 					count.Openings, count.Slabs),
 				a.t("pipes, cables, furniture, the plot and what was made from a template (steps, partitions, shower screens, terrace roofs) are not in an IFC file yet"),
-			},
+			}, lost...),
 			next: "open the file in a BIM program or in a viewer for IFC",
 		}, nil
 	}

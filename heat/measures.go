@@ -275,6 +275,7 @@ func (e *Envelope) plan(values *valuer, g *geometry.Geometry, measures []buildin
 	if !covered[len(e.Groups)].Before.Known() {
 		r.Compared = covered[len(e.Groups)]
 	}
+	r.Before.lacks, r.After.lacks = few(e.without, lang), few(e.without, lang)
 	r.finish(lang)
 	for i := range r.Groups {
 		if x := covered[i]; x.Before.Area > 0 && !x.Before.Known() {
@@ -286,6 +287,12 @@ func (e *Envelope) plan(values *valuer, g *geometry.Geometry, measures []buildin
 	for _, m := range measures {
 		o := e.outcome(values, g, m, lang)
 		r.Measures = append(r.Measures, o)
+		if slices.ContainsFunc(m.Objects, e.Uncomputed) {
+			r.Open = append(r.Open, i18n.T(lang, "%s: some of what it covers could not be computed. Its area, its quantities and what it saves are too small here.", o.Name))
+			if o.Area == 0 {
+				continue // that is all there is to say
+			}
+		}
 		switch {
 		case o.Without > 0:
 			var why []string
