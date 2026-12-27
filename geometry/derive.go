@@ -90,6 +90,10 @@ type work struct {
 	voids      map[string]float64      // room -> ceiling to the far side of its void
 	leaning    map[string][]leaningFace
 	undersides []underside // of roofs
+	roofPlans  map[string]plane.Shape
+	nextBelow  map[roofOver]float64 // floor of the storey above one below the same roof
+	reachesIn  map[roofOver]bool    // roofs that end in the walls of a storey
+	through    map[through]bool
 	placed     map[string]*position
 	on         map[string][]string // points that give a node its place
 	spans      map[string][]hole   // wall -> openings of a storey below that reach into it
@@ -431,7 +435,7 @@ func (w *work) assemble() error {
 		do   func()
 	}{
 		{"roofs and stairs", w.roofsAndStairs}, {"openings in slabs", w.slabOpenings}, {"", w.storeys}, {"slabs", w.slabs},
-		{"what closes the gaps below roofs", w.cheeks}, {"houses and trees around", w.around}, {"cuts of the eaves", w.eavesCuts},
+		{"what closes the gaps below roofs", w.closeRoofs}, {"houses and trees around", w.around}, {"cuts of the eaves", w.eavesCuts},
 		{"objects and timbers", w.elements}, {"plot", w.site}, {linesStep, w.systems}, {"solar panels", w.solar},
 	} {
 		if x.name == "" { // each room, wall and window guards itself; without all of them there is no house, and all else points to them
@@ -476,7 +480,7 @@ func (w *work) afterwards() {
 	if w.b.Plot != nil {
 		id = w.b.Plot.ID
 	}
-	for _, step := range []func(){w.crossings, w.unplaced, w.foundLines, w.withoutWrongLevels, w.goneToo, w.siteBox} {
+	for _, step := range []func(){w.crossings, w.unplaced, w.foundLines, w.roofsThrough, w.withoutWrongLevels, w.goneToo, w.siteBox} {
 		w.guarded(id, step)
 	}
 }
@@ -648,7 +652,7 @@ func (w *work) summary() {
 	g.Types, g.Materials = map[string]registry.Description{}, map[string]registry.MaterialDescription{}
 	w.guarded(b.Info.ID, w.describe)
 	switch { // without anything new in it the file stays as it was
-	case g.eaves(), g.hasBuiltIn(), g.hasDoorGlass(), len(g.Broken) > 0:
+	case g.eaves(), g.hasBuiltIn(), g.hasDoorGlass(), len(g.Broken) > 0, slices.ContainsFunc(g.Roofs, func(r *Roof) bool { return r.CheeksPlanned != nil }):
 	case g.joists(), g.Site != nil && g.Site.Terrain.Outline != nil:
 		g.Version = "1.9"
 	case g.news():

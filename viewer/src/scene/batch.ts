@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from 'three';
 import type { P3, Solid } from '../contract.ts';
 import type { Mesh } from '../geometry/mesh.ts';
 import type { Entity } from '../model.ts';
+import type { Lath } from '../state.ts';
 
 export type Role =
   | 'wall' | 'slab' | 'floor' | 'ceiling' | 'roof' | 'stair' | 'element' | 'frame' | 'leaf-open' | 'leaf-closed' | 'glass' | 'node' | 'tube' | 'heated' | 'pattern' | 'void' | 'gutter' | 'shutter' | 'curtain'
@@ -28,6 +29,8 @@ export interface Part {
   when?: 'apart' | 'storey' | 'cut' | 'bones' | 'whole' | 'front' | 'lid';
   /** Hangs on the roof: 'with' is drawn as long as the roof is there, 'without' in its place when it is not. */
   roof?: 'with' | 'without';
+  /** Closes a roof only with the plan or only without it: a planned wall takes its place. */
+  plan?: 'with' | 'without';
   /** Ground below a paved surface of the building: 'under' makes room for it, 'without' is the ground as it is when that surface is not drawn. */
   paved?: { by: Pick<Part, 'entity' | 'role' | 'color' | 'levels' | 'state' | 'outside'>; ground: 'under' | 'without' };
   /** A member whose faces lie in the surface of a roof: 'covered' leaves them to the roof as long as that is solid, 'whole' is the member without it. */
@@ -36,8 +39,8 @@ export interface Part {
   panel?: string;
   /** The cross on a panel that loses much sun. */
   cross?: boolean;
-  /** Rafters below a field of solar panels, seen through it as long as it is selected. */
-  below?: boolean;
+  /** Rafters or battens below a field of solar panels, seen through it as long as it is selected. */
+  below?: 'rafters' | Lath;
   line?: P3[];
   /** Storey index per point of the line. */
   lineLevels?: number[];
@@ -85,11 +88,12 @@ export interface PartInput {
   lineLevels?: number[];
   when?: Part['when'];
   roof?: Part['roof'];
+  plan?: Part['plan'];
   paved?: Part['paved'];
   flush?: Part['flush'];
   panel?: string;
   cross?: boolean;
-  below?: boolean;
+  below?: Part['below'];
   outside?: boolean;
   dashed?: boolean;
   /** Place in a pattern of cells, two numbers per vertex: a fine line is drawn at every whole one when near enough. */
@@ -145,7 +149,7 @@ export class Batch {
       const part: Part = {
         entity: input.entity, role: input.role, color: input.color, layerColor: input.layerColor, levels, state: input.state ?? input.entity.status.state,
         solids: input.solids ?? [], line: input.line, lineLevels: input.lineLevels, when: input.when, outside: input.outside ?? false, vStart: vAt, vCount: count, eStart: eAt, eCount: edges.length * 2,
-        roof: input.roof, paved: input.paved, flush: input.flush, panel: input.panel, cross: input.cross, below: input.below,
+        roof: input.roof, plan: input.plan, paved: input.paved, flush: input.flush, panel: input.panel, cross: input.cross, below: input.below,
         box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], style: HIDDEN,
       };
       for (let i = 0; i < count; i++, vAt++) {

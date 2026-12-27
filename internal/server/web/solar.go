@@ -42,7 +42,8 @@ type solarData struct {
 	Moved    string       // the field whose panels were just moved
 	Refused  solarRefusal // why they were not
 	Unplaced []string     // windows in the roof that the panels do not go around
-	Unsure   []string     // what the numbers about shade leave out or only assume, once for all fields
+	All      *solarAll
+	Unsure   []string // what the numbers about shade leave out or only assume, once for all fields
 }
 
 // solarNext is something next door with what its form holds, in metres.
@@ -159,7 +160,7 @@ func drawSide(p *planning.Picture) *solarDrawing {
 			if middle := (a[0] + b[0]) / 2; x.Lost != nil && *x.Lost >= planning.MuchShade {
 				d.Paths[len(d.Paths)-1].Class = "panel shaded"
 				d.Labels = append(d.Labels, solarLabel{middle, y - size*0.6, size, strconv.Itoa(x.Column), class},
-					solarLabel{middle, y + size*0.6, size * 0.72, "−" + strconv.FormatFloat(math.Round(*x.Lost*100), 'f', 0, 64) + " %", class})
+					solarLabel{middle, y + size*0.6, size * 0.72, "−" + planning.Percent("", *x.Lost) + " %", class})
 			} else {
 				d.Labels = append(d.Labels, solarLabel{middle, y, size, strconv.Itoa(x.Column), class})
 			}
@@ -331,13 +332,7 @@ func (s *Server) showSolar(w http.ResponseWriter, r *http.Request, c *call, stat
 		return err
 	}
 	number := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
-	local := func(v float64, digits int) string {
-		text := strconv.FormatFloat(v, 'f', digits, 64)
-		if c.language == "de" {
-			text = strings.ReplaceAll(text, ".", ",")
-		}
-		return text
-	}
+	local := func(v float64, digits int) string { return planning.Number(c.language, v, digits) }
 	sides := func(roof, plane string) []solarSide {
 		var result []solarSide
 		for _, x := range answer.Roofs {
@@ -368,7 +363,7 @@ func (s *Server) showSolar(w http.ResponseWriter, r *http.Request, c *call, stat
 			d.Latitude = local(*answer.Sun.Latitude, 1)
 		}
 	}
-	d.Unplaced, d.Unsure = answer.Unplaced, unsure(c.language, answer.Sun)
+	d.Unplaced, d.All, d.Unsure = answer.Unplaced, allPanels(c.language, answer.Overview, local), unsure(c.language, answer.Sun)
 	for _, f := range answer.Panels {
 		x := solarField{Field: f, Title: line(f.Title(c.language), 2000), Around: planning.Names(c.language, f.KeptFree), Near: planning.Names(c.language, f.On), Open: f.ID == d.Moved}
 		if f.ID == refused.ID {

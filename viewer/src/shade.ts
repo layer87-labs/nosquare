@@ -12,8 +12,8 @@ export function someOf(names: string[], w: Words): string {
   return names.length > 10 ? w.andMore(said, names.length - 10) : said;
 }
 
-/** A share in percent. A little is not nothing. */
-export const shareOf = (v: number, w: Words, number: (v: number, digits: number) => string): string => (v > 0 && v < 0.01 ? w.lessThanOne : `${number(v * 100, 0)} %`);
+/** A share in percent. A little is not nothing, and a half is rounded up although 0.145 × 100 is a little less than 14.5. */
+export const shareOf = (v: number, w: Words, number: (v: number, digits: number) => string): string => (v > 0 && v < 0.01 ? w.lessThanOne : `${number(Number((v * 100).toFixed(6)), 0)} %`);
 
 /** What the numbers about shade leave out or only assume. */
 export const unsure = (sun: Sunshine, w: Words): string[] => [

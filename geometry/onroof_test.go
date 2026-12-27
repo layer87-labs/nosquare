@@ -210,6 +210,27 @@ func TestPanelsReachTheEdgeAndNotBeyond(t *testing.T) {
 	}
 }
 
+func TestPanelsKeepAwayFromAValley(t *testing.T) {
+	_, r := houses.TwoWings(t).Derive()
+	for _, id := range []string{"e-solar-main-south", "e-solar-main-north", "e-solar-wing-west"} {
+		f := r.Geometry.Solar[slices.IndexFunc(r.Geometry.Solar, func(f *geometry.SolarField) bool { return f.ID == id })]
+		_, x := r.Geometry.RoofSide(f.OnRoof)
+		lay, least := x.Flat(), math.Inf(1)
+		for _, p := range f.Panels {
+			for _, c := range p.Solid.Bottom {
+				for i, a := range x.Ring {
+					q, from, to := lay(c), lay(a), lay(x.Ring[(i+1)%len(x.Ring)])
+					run := to.Sub(from)
+					least = min(least, math.Abs(run[0]*(q[1]-from[1])-run[1]*(q[0]-from[0]))/math.Hypot(run[0], run[1]))
+				}
+			}
+		}
+		if len(f.Panels) == 0 || least < f.Edge-1 {
+			t.Errorf("%s: %d panels, the nearest %.0f mm from an edge of its side, want %v", id, len(f.Panels), least, f.Edge)
+		}
+	}
+}
+
 func TestTooManyPanelsAreLeftOutAndSaid(t *testing.T) {
 	h := houses.Example(t, "detached-house")
 	h.Edit("model/elements/solar.yaml", "size: [1134, 1762]", "size: [200, 200]")

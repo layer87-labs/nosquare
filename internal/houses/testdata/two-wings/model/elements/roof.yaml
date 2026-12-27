@@ -1,0 +1,126 @@
+points:
+  - {id: "p-roof-1", kind: "roof"}
+  - {id: "p-roof-2", kind: "roof"}
+  - {id: "p-roof-3", kind: "roof"}
+  - {id: "p-roof-4", kind: "roof"}
+  - {id: "p-roof-5", kind: "roof"}
+  - {id: "p-roof-6", kind: "roof"}
+  - {id: "p-roof-7", kind: "roof"}
+  - {id: "p-roof-8", kind: "roof"}
+  - {id: "p-roof-9", kind: "roof"}
+  - {id: "p-roof-10", kind: "roof"}
+  - {id: "p-roof-11", kind: "roof"}
+  - {id: "p-roof-12", kind: "roof"}
+  - {id: "p-roof-13", kind: "roof"}
+  - {id: "p-roof-14", kind: "roof"}
+  - {id: "p-roof-15", kind: "roof"}
+  - {id: "p-roof-16", kind: "roof"}
+  - {id: "p-roof-17", kind: "roof"}
+  - {id: "p-roof-18", kind: "roof"}
+  - {id: "p-roof-19", kind: "roof"}
+  - {id: "p-roof-20", kind: "roof"}
+  - {id: "p-roof-21", kind: "roof"}
+  - {id: "p-roof-22", kind: "roof"}
+  - {id: "p-roof-23", kind: "roof"}
+  - {id: "p-roof-24", kind: "roof"}
+  - {id: "p-roof-25", kind: "roof"}
+  - {id: "p-roof-26", kind: "roof"}
+  - {id: "p-rafter-1", kind: "structure"}
+  - {id: "p-rafter-2", kind: "structure"}
+  - {id: "p-rafter-3", kind: "structure"}
+  - {id: "p-rafter-4", kind: "structure"}
+  - {id: "p-rafter-5", kind: "structure"}
+  - {id: "p-rafter-6", kind: "structure"}
+  - {id: "p-jack-11", kind: "structure"}
+  - {id: "p-jack-12", kind: "structure"}
+  - {id: "p-jack-21", kind: "structure"}
+  - {id: "p-jack-22", kind: "structure"}
+  - {id: "p-jack-31", kind: "structure"}
+  - {id: "p-jack-32", kind: "structure"}
+  - {id: "p-jack-41", kind: "structure"}
+  - {id: "p-jack-42", kind: "structure"}
+  - {id: "p-valley-1", kind: "structure"}
+  - {id: "p-valley-2", kind: "structure"}
+elements:
+  - id: "e-roof-main"
+    name: "Roof of the main house"
+    names: {de: "Dach Haupthaus"}
+    type: "core:roof"
+    build_up: "b-main"
+    planes:
+      - {id: "south", points: ["p-roof-1", "p-roof-2", "p-roof-3", "p-roof-4"], material: "clay tiles"}
+      - {id: "north", points: ["p-roof-4", "p-roof-3", "p-roof-5", "p-roof-6"], material: "clay tiles"}
+  - id: "e-roof-wing"
+    name: "Roof of the side wing"
+    names: {de: "Dach Seitenflügel"}
+    type: "core:roof"
+    build_up: "b-wing"
+    planes:
+      - {id: "west", points: ["p-roof-8", "p-roof-9", "p-roof-3", "p-roof-2"], material: "clay tiles"}
+      - {id: "west-behind", points: ["p-roof-7", "p-roof-5", "p-roof-3", "p-roof-10"], material: "clay tiles"}
+      - {id: "east", points: ["p-roof-11", "p-roof-12", "p-roof-10", "p-roof-3", "p-roof-9"], material: "clay tiles"}
+  - id: "e-roof-gable"
+    name: "Roof of the gable"
+    names: {de: "Dach Zwerchgiebel"}
+    type: "core:roof"
+    planes:
+      - {id: "west", points: ["p-roof-13", "p-roof-14", "p-roof-15", "p-roof-16"], material: "clay tiles"}
+      - {id: "east", points: ["p-roof-17", "p-roof-18", "p-roof-16", "p-roof-15"], material: "clay tiles"}
+  - id: "e-dormer"
+    name: "Dormer"
+    names: {de: "Gaube"}
+    type: "core:roof"
+    planes:
+      - {id: "front", points: ["p-roof-19", "p-roof-20", "p-roof-21", "p-roof-22"], material: "clay tiles"}
+  - id: "e-roof-garage"
+    name: "Roof of the garage"
+    names: {de: "Dach Garage"}
+    type: "core:roof"
+    planes:
+      - {id: "top", points: ["p-roof-23", "p-roof-24", "p-roof-25", "p-roof-26"], material: "bitumen"}
+  - id: "e-rafters-left"
+    name: "Rafters of the main house, left"
+    names: {de: "Sparren Haupthaus, links"}
+    type: "core:rafter"
+    line: ["p-rafter-1", "p-rafter-2"]
+    ends: "plumb"
+    last: true
+    towards: "p-rafter-3"
+  - id: "e-rafters-right"
+    name: "Rafters of the main house, right"
+    names: {de: "Sparren Haupthaus, rechts"}
+    type: "core:rafter"
+    line: ["p-rafter-4", "p-rafter-5"]
+    ends: "plumb"
+    last: true
+    towards: "p-rafter-6"
+  - id: "e-jack-1"
+    name: "Jack rafter 1"
+    names: {de: "Schifter 1"}
+    type: "core:rafter"
+    line: ["p-jack-11", "p-jack-12"]
+    ends: "plumb"
+  - id: "e-jack-2"
+    name: "Jack rafter 2"
+    names: {de: "Schifter 2"}
+    type: "core:rafter"
+    line: ["p-jack-21", "p-jack-22"]
+    ends: "plumb"
+  - id: "e-jack-3"
+    name: "Jack rafter 3"
+    names: {de: "Schifter 3"}
+    type: "core:rafter"
+    line: ["p-jack-31", "p-jack-32"]
+    ends: "plumb"
+  - id: "e-jack-4"
+    name: "Jack rafter 4"
+    names: {de: "Schifter 4"}
+    type: "core:rafter"
+    line: ["p-jack-41", "p-jack-42"]
+    ends: "plumb"
+  - id: "e-valley-rafter"
+    name: "Valley rafter"
+    names: {de: "Kehlsparren"}
+    type: "core:rafter"
+    line: ["p-valley-1", "p-valley-2"]
+    ends: "plumb"

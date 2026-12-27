@@ -519,10 +519,10 @@ type versionView struct {
 }
 
 // kindsShown are the kinds of objects a person knows, the most telling first. Measurements are named besides.
-var kindsShown = []string{"room", "opening", "element", "board", "device", "segment", "node", "found line", "wall", "storey", "system", "control", "template", "plot"}
+var kindsShown = []string{"room", "opening", "element", "board", "device", "segment", "node", "found line", "wall", "storey", "system", "control", "template", "plot", "entry", "finding", "radio loss"}
 
 // kindsBehind belong to other objects, which tell more; they are named when a version has changed nothing else.
-var kindsBehind = []string{"building", "axis", "build_up", "point"}
+var kindsBehind = []string{"building", "axis", "build_up", "point", "other"}
 
 // Changes says what a version without a message has changed, e.g. "New: 2 rooms, 3 openings".
 func (v View) Changes(version versionView) string {
@@ -656,6 +656,14 @@ func (d buildingData) Roof() string {
 		return ""
 	}
 	return "/buildings/" + d.Building.ID + "/roof/layers?roof="
+}
+
+// Panels is the address of the drawing of a field of solar panels, but for its id. Drawings are of the present state only.
+func (d buildingData) Panels() string {
+	if !d.Head {
+		return ""
+	}
+	return "/buildings/" + d.Building.ID + "/drawings/pdf?type=" + survey.PanelsOnRoof + "&field="
 }
 
 // viewPage is the viewer alone, over the whole window.

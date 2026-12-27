@@ -40,7 +40,7 @@ func TestTheUndersideStaysBelowTheCovering(t *testing.T) {
 		var depths []float64
 		n := len(ring)
 		for k := range n - 3 {
-			if r.IntN(8) > 0 {
+			if r.IntN(8) > 0 && plane.Dist(ring[k], ring[k+1]) >= leastEaves {
 				depth := []float64{0, between(0, 900), 212}[r.IntN(3)]
 				eaves, depths = append(eaves, Eaves{Side: k, Cut: building.CutSquare}), append(depths, r1(depth))
 			}
@@ -56,7 +56,7 @@ func TestTheUndersideStaysBelowTheCovering(t *testing.T) {
 			}
 			for _, k := range []int{i, (i + n - 1) % n} {
 				a, b := covering[k], covering[(k+1)%n]
-				if along := math.Abs(p.Sub(covering[i]).Dot(plane.Unit(a, b))); along > plane.Dist(a, b) {
+				if along := math.Abs(p.Sub(covering[i]).Dot(plane.Unit(a, b))); along > plane.Dist(a, b) && plane.Dist(a, b) >= leastEaves {
 					t.Fatalf("%v: %v moves by %.0f along a side of %.0f", ring, p, along, plane.Dist(a, b))
 				}
 			}

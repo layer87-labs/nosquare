@@ -188,7 +188,7 @@ func cut(points []vector) []vector {
 }
 
 // fill visits the pixels inside a polygon, by crossings of their rows.
-func fill(ring []plane.P2, w, h int, visit func(x, y int)) {
+func fill(ring []plane.P2, w, h int, visit func(x, y int)) (effort int) {
 	low, high := math.Inf(1), math.Inf(-1)
 	for _, p := range ring {
 		low, high = min(low, p[1]), max(high, p[1])
@@ -203,11 +203,14 @@ func fill(ring []plane.P2, w, h int, visit func(x, y int)) {
 			}
 		}
 		slices.Sort(crossings)
+		effort += 8 + len(ring)
 		for i := 0; i+1 < len(crossings); i += 2 {
 			start, end := max(crossings[i]-0.5, 0), min(crossings[i+1]-0.5, float64(w-1))
+			effort += max(int(end-start), 0)
 			for x := int(math.Ceil(start)); float64(x) <= end; x++ {
 				visit(x, y)
 			}
 		}
 	}
+	return effort
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"syscall"
+	"time"
 )
 
 const itself = "/proc/self/exe" // the running program, also when the file has been replaced by a newer one
@@ -35,4 +36,13 @@ func Hide() error {
 		return code
 	}
 	return nil
+}
+
+// worked is how much time the processors have spent on this process.
+func worked() time.Duration {
+	var used syscall.Rusage
+	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &used); err != nil {
+		return 0
+	}
+	return time.Duration(used.Utime.Nano() + used.Stime.Nano())
 }

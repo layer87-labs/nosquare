@@ -1,0 +1,111 @@
+elements:
+  - id: "e-solar-main-south"
+    type: "core:solar_panels"
+    state: "planned"
+    panels:
+      roof: "e-roof-main"
+      plane: "south"
+      size: [1134, 1762]
+      power: 440
+      yield: 950
+      upright: true
+      gap: 20
+      edge: 300
+      clearance: 200
+  - id: "e-solar-main-north"
+    type: "core:solar_panels"
+    state: "planned"
+    panels:
+      clearance: 200
+      edge: 300
+      gap: 20
+      plane: "north"
+      power: 440
+      roof: "e-roof-main"
+      size: [1134, 1762]
+      upright: true
+      without: [[3843, 2046], [4997, 2046], [6151, 2046], [7305, 2046], [8459, 2046], [9613, 2046], [10767, 2046], [11921, 2046], [13075, 2046], [14229, 2046], [15383, 2046], [7305, 3828], [8459, 3828], [9613, 3828], [10767, 3828], [11921, 3828], [13075, 3828], [14229, 3828], [15383, 3828]]
+  - id: "e-solar-wing-west"
+    type: "core:solar_panels"
+    state: "planned"
+    panels:
+      clearance: 200
+      edge: 300
+      gap: 20
+      plane: "west"
+      power: 440
+      roof: "e-roof-wing"
+      size: [1134, 1762]
+      upright: true
+      yield: 820
+  - id: "e-solar-wing-east"
+    type: "core:solar_panels"
+    state: "planned"
+    panels:
+      clearance: 200
+      edge: 300
+      gap: 20
+      plane: "east"
+      power: 440
+      roof: "e-roof-wing"
+      size: [1134, 1762]
+      upright: true
+      yield: 820
+      without: [[889, 1683], [2043, 1683], [3197, 1683], [8967, 1683], [10121, 1683], [11275, 1683]]
+  - id: "e-solar-gable-west"
+    type: "core:solar_panels"
+    state: "planned"
+    panels:
+      roof: "e-roof-gable"
+      plane: "west"
+      size: [1134, 1762]
+      power: 440
+      upright: true
+      gap: 20
+      edge: 150
+      clearance: 200
+  - id: "e-solar-gable-east"
+    type: "core:solar_panels"
+    state: "planned"
+    panels:
+      roof: "e-roof-gable"
+      plane: "east"
+      size: [1134, 1762]
+      power: 440
+      upright: true
+      gap: 20
+      edge: 150
+      clearance: 200
+  - id: "e-solar-dormer"
+    type: "core:solar_panels"
+    state: "planned"
+    panels:
+      roof: "e-dormer"
+      plane: "front"
+      size: [1134, 1762]
+      power: 440
+      upright: false
+      gap: 20
+      edge: 200
+      clearance: 200
+  - id: "e-solar-garage"
+    type: "core:solar_panels"
+    state: "planned"
+    panels:
+      clearance: 200
+      edge: 300
+      gap: 20
+      plane: "top"
+      power: 440
+      roof: "e-roof-garage"
+      size: [1134, 1762]
+      upright: false
+      without:
+        - [4982, 1269]
+        - [4982, 2423]
+        - [1418, 3577]
+        - [3200, 3577]
+        - [4982, 3577]
+        - [1418, 4731]
+        - [3200, 4731]
+        - [4982, 4731]

@@ -9,7 +9,7 @@ import { PropertyColors, propertyKeys, propertyName, propertyText, REST } from '
 import { Engine, type Hit } from './scene/engine.ts';
 import { heightOver } from './scene/parts.ts';
 import { aroundShown, gardenShown, planHidden, type Theme, underRoof } from './scene/styles.ts';
-import { type Around, type Ceiling, type ColorBy, decodeState, encodeState, initialState, type Mode, type PlanShown, planShown, type Scope, scopeShown, type View, type ViewState } from './state.ts';
+import { type Around, type Ceiling, type ColorBy, decodeState, encodeState, initialState, LATHS, type Mode, type PlanShown, planShown, type Scope, scopeShown, type View, type ViewState } from './state.ts';
 import css from './styles.css?inline';
 import { disciplineGroups } from './disciplines.ts';
 import { DISCIPLINE_COLORS, disciplineName, disciplineShort, linesPanel } from './ui/lines.ts';
@@ -51,6 +51,7 @@ type Card = 'show' | 'more';
 type More = 'xray' | 'dims' | 'measure' | 'wire' | 'controls' | 'demo' | 'shutters' | 'home';
 /** Tells a hand on the keyboard from one on the screen; after Tab into an iframe only the release arrives. */
 const INPUT = ['keydown', 'keyup', 'pointerdown'] as const;
+const RELEASE = ['click', 'pointerup', 'pointercancel'] as const;
 
 /** A constructed style sheet works under a content policy without 'unsafe-inline'; a <style> element does not. */
 let sheet: CSSStyleSheet | null = null;
@@ -69,6 +70,7 @@ const styled = (root: ShadowRoot): ShadowRoot => {
  * Attributes: src, lang (en|de), theme (light|dark|auto), units (m|cm), embed, view (URL parameters of a view), full-href,
  * sun (address of the shade on planned solar panels; asked for when there are any),
  * walls-href (address of a drawing of the walls of a room; the id of the room is added),
+ * panels-href (address of the drawing of a field of solar panels; its id is added),
  * roof-href (address of the page with the layers of a roof; the id of the roof is added),
  * place (x,y,radius in mm, or empty: somebody chooses a place on the plot), still (a picture; what is inside the element
  * shows until it is there, and stays when there is none).
@@ -114,12 +116,27 @@ export class NosquareViewer extends HTMLElement {
     this.keys = e.type !== 'pointerdown';
     this.root.querySelector('.root')?.classList.toggle('keys', this.keys);
   };
+  /** A button of the card is held down. A new card in its place would swallow the click, so it waits until the click is through. */
+  private held = false;
+  private waiting = false;
+  private releasing = 0;
+  private readonly onRelease = (e: Event) => {
+    if (!this.held) return;
+    clearTimeout(this.releasing);
+    const release = () => {
+      this.held = false;
+      if (this.waiting) this.renderDetail();
+    };
+    this.releasing = window.setTimeout(release, 300); // after a tap the click comes a little later
+    if (e.type === 'click') this.held = false; // what it does is shown at once
+  };
   private readonly onCalm = () => this.engine && (this.engine.reducedMotion = this.calm.matches);
 
   connectedCallback() {
     this.dark.addEventListener('change', this.onScheme);
     this.calm.addEventListener('change', this.onCalm);
     for (const type of INPUT) addEventListener(type, this.onInput, true);
+    for (const type of RELEASE) addEventListener(type, this.onRelease, true);
     if (this.model && !this.engine) this.build();
     else if (!this.model) this.fetchSource();
   }
@@ -127,6 +144,8 @@ export class NosquareViewer extends HTMLElement {
     this.dark.removeEventListener('change', this.onScheme);
     this.calm.removeEventListener('change', this.onCalm);
     for (const type of INPUT) removeEventListener(type, this.onInput, true);
+    for (const type of RELEASE) removeEventListener(type, this.onRelease, true);
+    this.held = this.waiting = false;
     this.teardown();
   }
   attributeChangedCallback(name: string, before: string | null, now: string | null) {
@@ -511,6 +530,7 @@ export class NosquareViewer extends HTMLElement {
       h('header', {}, h('div', { class: 'grow' }, h('p', { class: 'eyebrow' }, t.structure), h('h2', {}, model.name(model.geo.building, this.language))), button('close', t.close, () => this.toggleSide())),
       h('div', { class: 'segmented tabs', role: 'tablist' }, tabs.tree, groups.size ? tabs.lines : null, tabs.layers), h('div', { class: 'scroll' }, tree, lines.el, layers.el));
     const detail = h('aside', { class: 'detail card', 'aria-label': t.details, hidden: true });
+    detail.addEventListener('pointerdown', () => { clearTimeout(this.releasing); this.held = true; });
     const section = this.createSection(model, format);
     const hint = h('div', { class: 'hint card', hidden: true, role: 'status' });
     const toast = h('div', { class: 'toast card', hidden: true, role: 'status' });
@@ -644,6 +664,7 @@ export class NosquareViewer extends HTMLElement {
     if (next.garden && model.order.get(next.storey ?? '') !== model.groundLevel) next.garden = false;
     if (opts.camera) this.planXray = false;
     if (before.sel !== next.sel) {
+      if (before.sel && before.mark.includes(before.sel) && !next.mark.includes(next.sel ?? '')) next.mark = []; // the side of a roof that was shown alone
       this.scope = 'run';
       if (next.sel && this.oneSheet) this.closeCard(); // the sheet of the object takes its place
       if (next.sel) engine.hidden.delete(next.sel);
@@ -656,7 +677,7 @@ export class NosquareViewer extends HTMLElement {
     const cut = next.cutZ !== null || !!next.cutV;
     if (cut) this.sectionOpen = true;
     else if (opts.camera) this.sectionOpen = false; // a view from outside without a cut
-    this.render(before.sel !== next.sel || before.room !== next.room || !!opts.camera);
+    this.render(before.sel !== next.sel || before.room !== next.room || before.battens !== next.battens || before.rafters !== next.rafters || before.mark !== next.mark || !!opts.camera);
     if (next.view !== 'walk') {
       if (opts.camera && next.cam) engine.setCameraMm(next.cam);
       else if (opts.home || opts.camera || before.view !== next.view) engine.home(opts.animate !== false);
@@ -1163,13 +1184,21 @@ export class NosquareViewer extends HTMLElement {
     ui.detail.hidden = !e;
     ui.root.classList.toggle('detail-open', !!e);
     if (!e) return ui.detail.replaceChildren();
-    const scroll = ui.detail.firstElementChild?.scrollTop ?? 0;
     const same = ui.detail.dataset.for === e.id;
+    this.waiting = this.held && same;
+    if (this.waiting) return;
+    const scroll = ui.detail.firstElementChild?.scrollTop ?? 0;
+    // what the person has just pressed or opened stays so when the card is drawn again
+    const held = (this.shadowRoot!.activeElement as HTMLElement | null)?.dataset.hold;
+    const opened = [...ui.detail.querySelectorAll<HTMLDetailsElement>('details[data-hold][open]')].map((x) => x.dataset.hold);
     ui.detail.dataset.for = e.id;
     ui.detail.replaceChildren(detailPanel(e, {
       model, format: ui.format, lang: this.language, room: state.room, storey: state.storey, trace: this.trace, scope: this.scope, spot: this.spot, lit: this.engine!.lit, shut: this.engine!.shut, live: this.now && { now: this.engine!.live.get(e.id) },
-      sun: this.sunshine, walls: this.getAttribute('walls-href'), roof: this.getAttribute('roof-href'),
+      sun: this.sunshine, walls: this.getAttribute('walls-href'), roof: this.getAttribute('roof-href'), panels: this.getAttribute('panels-href'), rafters: state.rafters, battens: state.battens, mark: state.mark,
       actions: {
+        side: (ids) => this.patch(ids.length ? { mark: ids, sel: ids.includes(state.sel!) ? state.sel : ids[0] } : { mark: [] }),
+        rafters: () => this.patch({ rafters: !state.rafters }),
+        batten: (kind) => this.patch({ battens: LATHS.filter((x) => state.battens.includes(x) !== (x === kind)) }),
         select: (id) => this.reveal(id),
         focus: (room) => (room ? this.focusRoom(room) : this.leaveRoom()),
         zoom: (id) => this.engine!.zoomTo(id),
@@ -1191,6 +1220,10 @@ export class NosquareViewer extends HTMLElement {
         },
       },
     }));
+    for (const x of ui.detail.querySelectorAll<HTMLElement>('[data-hold]')) {
+      if (x instanceof HTMLDetailsElement) x.open ||= opened.includes(x.dataset.hold);
+      if (x.dataset.hold === held) x.focus({ preventScroll: true });
+    }
     if (same && ui.detail.firstElementChild) ui.detail.firstElementChild.scrollTop = scroll;
   }
   private refreshOverlay() {

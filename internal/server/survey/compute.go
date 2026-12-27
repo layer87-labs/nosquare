@@ -77,7 +77,7 @@ type Result struct {
 	Preview   string // SVG
 	Summary   Summary
 	Answer    json.RawMessage // of a Tool; the other fields are empty when it only reads
-	Pictures  [][]byte        // PNG, of ToolArrange
+	Pictures  [][]byte        // PNG, of ToolArrange and ToolShow
 	Document  []byte          // of ToolSheet, ToolDraw, ToolCounted and ToolList
 }
 
@@ -283,8 +283,12 @@ func (j *job) limits() building.Limits {
 	return limits
 }
 
+func (j *job) load(ctx context.Context, files map[string][]byte) (*building.Building, error) {
+	return building.Load(ctx, storage.NewMemory(files), j.limits())
+}
+
 func (j *job) derive(ctx context.Context, files map[string][]byte) (*building.Building, *geometry.Result, error) {
-	b, err := building.Load(ctx, storage.NewMemory(files), j.limits())
+	b, err := j.load(ctx, files)
 	if err != nil {
 		return nil, nil, err
 	}

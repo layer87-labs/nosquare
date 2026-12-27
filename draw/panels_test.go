@@ -164,3 +164,141 @@ func TestNumbersOfRaftersDoNotLieOnEachOther(t *testing.T) {
 		}
 	}
 }
+
+func TestBattensBelowPanelsAreDrawnWhenAskedFor(t *testing.T) {
+	_, r := houses.TwoWings(t).Derive()
+	m := modelOf(t, r.Geometry, "en", 0)
+	named := func(battens bool, name string) *Sheet {
+		all := sheets(t, m, Request{Types: []string{"panels"}, Planned: true, Battens: battens})
+		i := slices.IndexFunc(all, func(s *Sheet) bool { return s.Name == name })
+		if i < 0 {
+			t.Fatalf("no sheet %s", name)
+		}
+		return all[i]
+	}
+	count := func(s *Sheet, layer string) (n int) {
+		for _, x := range s.Drawing.Items {
+			if o, ok := x.(Path); ok && o.Style.Layer == layer {
+				n++
+			}
+		}
+		return n
+	}
+	const south, east = "panels-solar-main-south", "panels-solar-wing-east"
+	if s := named(false, south); count(s, "S-BATTEN") > 0 || strings.Contains(onPaper(s), "Batten") {
+		t.Error("battens although nobody asked")
+	}
+	s := named(true, south)
+	if count(s, "S-BATTEN") < 8 || count(s, "S-COUNTER") < 8 {
+		t.Errorf("%d battens, %d counter battens", count(s, "S-BATTEN"), count(s, "S-COUNTER"))
+	}
+	if text := onPaper(s); !strings.Contains(text, "340 mm (measured)") || strings.Contains(text, "500 mm") {
+		t.Errorf("not the spacing of the battens outside: %s", text)
+	}
+	s = named(true, east)
+	if count(s, "S-BATTEN")+count(s, "S-COUNTER") > 0 {
+		t.Error("battens of unknown spacing are drawn")
+	}
+	if text := onPaper(s); !strings.Contains(text, "30 mm (assumed)") || !strings.Contains(text, "not entered") || !strings.Contains(text, "layers of the roof") {
+		t.Errorf("the sheet does not say what is missing: %s", text)
+	}
+}
+
+func TestASheetSaysWhatThePanelsGoAround(t *testing.T) {
+	_, r := houses.TwoWings(t).Derive()
+	all := sheets(t, modelOf(t, r.Geometry, "en", 0), Request{Types: []string{"panels"}, Planned: true, Field: "e-solar-main-south"})
+	outlines, names := 0, 0
+	for _, x := range all[0].Drawing.Items {
+		if n, ok := x.(Text); ok && n.Value == "Roof of the gable" {
+			names++
+		}
+		if p, ok := x.(Path); ok && p.Style.ID == "e-roof-gable" {
+			outlines++
+		}
+	}
+	if outlines == 0 || names != 1 {
+		t.Errorf("%d outlines of the gable with %d names", outlines, names)
+	}
+	// where the drawing has no room for a name, the notes have it
+	g := *r.Geometry
+	g.Solar = slices.Clone(g.Solar)
+	for i, f := range g.Solar {
+		if f.ID == "e-solar-main-south" {
+			small := *f
+			at := f.KeptFree[len(f.KeptFree)-1].Ring[0]
+			small.KeptFree = []geometry.KeptFree{{ID: "e-roof-gable", Ring: []geometry.Point3{at, {at[0] + 300, at[1], at[2]}, {at[0] + 300, at[1] + 300, at[2] + 250}, {at[0], at[1] + 300, at[2] + 250}}}}
+			g.Solar[i] = &small
+		}
+	}
+	all = sheets(t, modelOf(t, &g, "en", 0), Request{Types: []string{"panels"}, Planned: true, Field: "e-solar-main-south"})
+	if text := onPaper(all[0]); !strings.Contains(text, "The panels go around: Roof of the gable.") {
+		t.Errorf("a small thing has no name: %s", text)
+	}
+}
+
+func TestRaftersInAGapThatAreBelowNoPanel(t *testing.T) {
+	const remark = "more of them are recorded in between"
+	if text := onPaper(raftersSheet(t, "rafters shortened at a valley")); strings.Contains(text, remark) {
+		t.Errorf("no rafter is recorded in the gap: %s", text)
+	}
+	g, id := houses.RaftersBelowPanels(t, load(t, "detached-house"), "rafters shortened at a valley")
+	for _, e := range g.Elements {
+		if e.ID == "e-jack-1" { // one that ends above the gable, below no panel
+			x := *e
+			x.ID, x.Solids = "e-between", []geometry.Solid{movedAlong(e.Solids[0], 5000-12620)}
+			g.Elements = append(slices.Clone(g.Elements), &x)
+			break
+		}
+	}
+	all := sheets(t, modelOf(t, g, "en", 0), Request{Types: []string{"panels"}, Planned: true, Field: id})
+	if text := onPaper(all[0]); strings.Count(text, remark) != 1 {
+		t.Errorf("nothing says that there are rafters in the gap: %s", text)
+	}
+}
+
+func movedAlong(s geometry.Solid, x float64) geometry.Solid {
+	s.Bottom, s.Top = slices.Clone(s.Bottom), slices.Clone(s.Top)
+	for _, ring := range [][]geometry.Point3{s.Bottom, s.Top} {
+		for i := range ring {
+			ring[i][0] += x
+		}
+	}
+	return s
+}
+
+func TestAListOfVeryManyRaftersFitsOnASheet(t *testing.T) {
+	g, id := houses.RaftersBelowPanels(t, load(t, "detached-house"), "a single one")
+	g.Elements = slices.Clone(g.Elements)
+	for i, e := range g.Elements {
+		if e.ID == "e-one" {
+			x := *e
+			x.Solids, x.Count = nil, 488
+			for n := range x.Count {
+				x.Solids = append(x.Solids, movedAlong(e.Solids[0], float64(n%8)))
+			}
+			g.Elements[i] = &x
+		}
+	}
+	all := sheets(t, modelOf(t, g, "en", 0), Request{Types: []string{"panels"}, Planned: true, Field: id})
+	if text := onPaper(all[0]); !strings.Contains(text, "and 388 more") {
+		t.Errorf("the list does not say what it leaves out: %s", text)
+	}
+}
+
+func TestOneFieldOfPanelsAlone(t *testing.T) {
+	_, r := houses.TwoWings(t).Derive()
+	m := modelOf(t, r.Geometry, "de", 0)
+	if n := len(sheets(t, m, Request{Types: []string{"panels"}, Planned: true})); n != 8 {
+		t.Errorf("%d sheets for 8 fields", n)
+	}
+	all := sheets(t, m, Request{Types: []string{"panels"}, Planned: true, Field: "e-solar-wing-west"})
+	if len(all) != 1 || all[0].Name != "panels-solar-wing-west" {
+		t.Fatalf("%d sheets for one field", len(all))
+	}
+	if text := onPaper(all[0]); !strings.Contains(text, "Modulplan") || !strings.Contains(text, "nach Westen") || !strings.Contains(text, "nicht eingegeben") {
+		t.Errorf("the sheet does not say which side it is, or that nobody has entered rafters: %s", text)
+	}
+	if _, err := m.Count(Request{Types: []string{"panels"}, Planned: true, Field: "e-none"}); fault.CodeOf(err) != fault.Ref {
+		t.Errorf("a field that is not there: %v", err)
+	}
+}

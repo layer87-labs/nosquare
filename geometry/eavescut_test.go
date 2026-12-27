@@ -513,6 +513,19 @@ func TestDifferentCutsAtABend(t *testing.T) {
 	}
 }
 
+// A piece of a few centimetres at the verge says nothing about the cut of the whole eaves. It moves along with it.
+func TestAShortPieceDoesNotDecideTheCut(t *testing.T) {
+	for _, stub := range []struct{ x, out float64 }{{8260, -30}, {8290, -50}, {8300, -90}, {8280, 40}, {-290, -50}, {-240, 0}} {
+		x := roofPlanes(t, eavesHouse(t, eavesAt(900), bentAt(900, stub.x, stub.out)), "e-roof")[0]
+		if len(x.Eaves) != 1 || x.Eaves[0].Stops {
+			t.Errorf("%+v: %+v", stub, x.Eaves)
+			continue
+		}
+		near(t, fmt.Sprintf("%+v", stub), x.Eaves[0].Depth, 300/math.Sqrt2, 3)
+		belowCovering(t, x)
+	}
+}
+
 // A short piece of the eaves that bends off a little more or less is cut almost alike.
 func TestNoJumpWhereABendBecomesACorner(t *testing.T) {
 	before := 0.0

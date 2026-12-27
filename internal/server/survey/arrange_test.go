@@ -593,3 +593,22 @@ func TestTheAnswerSaysFromWhereTheRoomIsSeen(t *testing.T) {
 		}
 	}
 }
+
+// What nobody has yet nobody has measured either, also when it comes back with another size.
+func TestAPlannedPieceThatComesBackIsNoMeasurement(t *testing.T) {
+	p := pool(usual())
+	files := edited(t, p, rented(t, p), `{"op":"arrange","arrange":`+pieces(strings.TrimSuffix(bed, "}")+`,"planned":true}`)+`}`)
+	files = edited(t, p, files, `{"op":"arrange","arrange":{"without":["e-bed-1"]}}`)
+	files = edited(t, p, files, `{"op":"arrange","arrange":{"pieces":[{"id":"e-bed-1","x":2300,"y":1500,"sizes":{"width":"900"}}]}}`)
+	object, _ := asked(t, p, files, Tool{Name: ToolRead, Args: []byte(`{"part":"object","id":"e-bed-1"}`)})
+	expect(t, object, "values.state", "planned")
+	rows := object["observations"].([]any)
+	for _, row := range rows {
+		if pick(row, "source") == "survey" {
+			t.Errorf("a wish counts as measured: %v", row)
+		}
+	}
+	if len(rows) == 0 {
+		t.Error("no observations")
+	}
+}

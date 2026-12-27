@@ -5,11 +5,14 @@ import { cutEaves } from '../eaves.ts';
 import { dict, type Lang } from '../i18n.ts';
 import { type LiveState, liveRows } from '../live.ts';
 import { type Entity, isOutside, type Model, nodeOf, type Trace } from '../model.ts';
+import { overview, type PanelSide, sideTexts } from '../panels.ts';
 import { isInternal, propertyName, propertyText, propsOf } from '../properties.ts';
-import { linesOf, raftersUnder, weakest } from '../rafters.ts';
+import { type Batten, battensUnder } from '../battens.ts';
+import { linesOf, raftersUnder, spacing, weakest } from '../rafters.ts';
 import { panelGap, slabMaterial } from '../scene/parts.ts';
-import { PROVENANCE_COLORS } from '../scene/styles.ts';
+import { PROVENANCE_COLORS, TOKENS, UNDER } from '../scene/styles.ts';
 import { shareOf, unsure } from '../shade.ts';
+import type { Lath } from '../state.ts';
 import type { Format } from '../units.ts';
 import { gutterFall, RAIN_PIPE, GUTTER, waterWay } from '../water.ts';
 import { h, icon } from './dom.ts';
@@ -29,6 +32,12 @@ export interface DetailActions {
   /** Highlights lines and boxes through everything in front of them. */
   show(ids: string[]): void;
   setTrace(scope: 'run' | 'path'): void;
+  /** Shows counter battens or battens below solar panels, or hides them. */
+  batten(kind: Lath): void;
+  /** Shows the rafters below solar panels, or hides them. */
+  rafters(): void;
+  /** Shows the solar panels of one side of a roof alone, or all again. */
+  side(ids: string[]): void;
   /** Colours the building by a property. */
   colorBy(key: string): void;
 }
@@ -53,6 +62,13 @@ export interface DetailContext {
   walls: string | null;
   /** Where the page with the layers of a roof is; the id of the roof is added. */
   roof: string | null;
+  /** Where the drawing of a field of solar panels is; its id is added. */
+  panels: string | null;
+  /** Whether the rafters below solar panels are shown. */
+  rafters: boolean;
+  /** Which battens are shown below solar panels. */
+  battens: Lath[];
+  mark: string[];
   actions: DetailActions;
 }
 
@@ -222,18 +238,26 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       h('p', { class: 'muted' }, (found.length || near.length || lost.length ? t.buriedNote : t.buriedNone).replace('{d}', within)));
   };
 
+  // worked out once for the card
+  const worked = new Map<string, unknown>();
+  const once = <T>(key: string, work: () => T): T => {
+    if (!worked.has(key)) worked.set(key, work());
+    return worked.get(key) as T;
+  };
+  const rafterFacts = (d: SolarField) => once(`rafters ${d.id}`, () => raftersUnder(model, d));
+  const battenFacts = (d: SolarField) => once(`battens ${d.id}`, () => battensUnder(model, d, rafterFacts(d)));
   /** The recorded rafters below a field of panels, or how to measure them. */
   const rafters = (d: SolarField): (HTMLElement | null)[] => {
     const w = t.solar;
     const quiet = (text: string) => h('p', { class: 'muted' }, text);
-    const found = raftersUnder(model, d);
+    const found = rafterFacts(d);
     if (!found?.recorded) return [quiet(w.raftersMissing)];
     const lines = linesOf(found.under);
     if (!lines.length) return [quiet(found.askew.length ? w.raftersAskew : w.raftersBeside)];
     const roof = model.geo.roofs.find((r) => r.id === d.roof)!;
     const from = (...all: Provenance[]) => t.prov[weakest(...all)];
     const line = (name: string, value: string, source = '') => h('div', { class: 'row' }, h('dt', {}, name), h('dd', {}, source ? `${value}, ${source[0].toLowerCase()}${source.slice(1)}` : value));
-    const apart = found.rows.flatMap((r) => r.steps.slice(1, -1)).filter((s) => !s.between);
+    const { usual: apart, wide } = spacing(found.rows);
     const lengths = apart.map((s) => s.length);
     const range = [...new Set([Math.min(...lengths), Math.max(...lengths)].map((x) => format.length(x)))].join(' – ');
     const planned = lines.filter((l) => l.planned).length;
@@ -242,11 +266,80 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       h('dl', {},
         line(w.rafterCount, planned ? `${lines.length}, ${w.raftersPlanned.replace('{n}', String(planned))}` : String(lines.length)),
         apart.length ? line(w.rafterStep, range, from(...apart.map((s) => s.basis))) : null,
+        ...wide.map((s) => line(w.rafterOnce, format.length(s.length), t.prov[s.basis])),
         line(found.upwards ? w.rafterFirstUp : w.rafterFirst, format.length(lines[0].at), from(lines[0].basis, roof.determined ? roof.provenance : 'assumed'))),
+      wide.length ? quiet(w.rafterWide) : null,
       found.rows.length > 1 ? quiet(w.rafterRows.replace('{n}', String(found.rows.length))) : null,
       crooked ? quiet(w.raftersCrooked.replace('{n}', format.length(crooked))) : null,
       found.askew.length ? quiet(w.raftersMoreAskew) : null,
       quiet(w.raftersNote),
+    ];
+  };
+  /** All solar panels by the sides of the roofs, when this is not the only field. */
+  const allPanels = (d: SolarField): (HTMLElement | null)[] => {
+    const w = t.solar;
+    const all = overview(model, typeof c.sun === 'object' ? c.sun : null);
+    if (!all || all.sides.reduce((n, s) => n + s.fields.length, 0) < 2) return [];
+    const kwp = (v: number | null) => (v === null ? '' : `${format.number(v, 1)} kWp`);
+    const count = (n: number) => (n === 1 ? w.onePanel : w.nPanels.replace('{n}', String(n)));
+    const kwh = (v: number) => `${format.number(v, 0)} kWh`;
+    const only = (without: number, of: number, text: string) => (without && without < of ? text.replace('{n}', String(of - without)).replace('{all}', String(of)) : '');
+    const texts = sideTexts(model, all, lang);
+    const side = (s: PanelSide, i: number) => {
+      const text = texts[i];
+      const pressed = c.mark.includes(d.id) && s.fields.every((id) => c.mark.includes(id)) && s.fields.includes(d.id);
+      const facts = [count(s.panels), s.flat ? '' : s.pitch === null ? t.fallUnknown : `${format.number(s.pitch, 0)}°`, text.lost && w.sideLost.replace('{n}', text.lost)];
+      const sum = [text.share, s.yearly === null ? '' : kwh(s.yearly) + (s.withoutYearly ? ` ${w.forSome.replace('{n}', String(s.panels - s.withoutYearly)).replace('{all}', String(s.panels))}` : '')];
+      return h('li', {},
+        h('button', { class: 'roof-side', 'data-hold': `side-${s.roof}-${s.plane}`, 'aria-pressed': String(pressed), title: w.sideHint, onclick: () => actions.side(pressed ? [] : s.fields) },
+          h('span', {}, h('span', {}, text.name), h('span', { class: 'num' }, text.power)),
+          h('small', {}, h('span', {}, facts.filter(Boolean).join(' · ')), h('span', { class: 'num' }, sum.filter(Boolean).join(' · ')))),
+        pressed && s.fields.length > 1 ? h('ul', { class: 'items' }, ...s.fields.map((id) => h('li', {}, h('button', { class: 'item', onclick: () => actions.select(id) }, h('span', { class: 'grow' }, model.label(id, lang)), h('small', {}, count(model.geo.solar!.find((f) => f.id === id)!.panels.length)))))) : null);
+    };
+    return [
+      h('p', { class: 'sum' }, h('strong', {}, [count(all.panels), kwp(all.kilowatts)].filter(Boolean).join(' · ')), all.yearly === null ? null : h('span', {}, w.yearly.replace('{n}', kwh(all.yearly)))),
+      ...[only(all.withoutPower, all.panels, w.powerOnly), only(all.withoutYearly, all.panels, w.yearlyOnly), all.built && all.built < all.panels ? w.builtOf.replace('{n}', String(all.built)) : ''].filter(Boolean).map((x) => h('p', { class: 'muted' }, x)),
+      switches(d),
+      h('ul', { class: 'sides' }, ...all.sides.map(side)),
+      h('details', { 'data-hold': 'panels-more' }, h('summary', {}, w.moreAbout), h('p', { class: 'muted' }, `${w.aboutSums} ${w.yieldWhere}`)),
+    ];
+  };
+  /** What lies below a field of panels, each to be shown or not. What nobody has entered cannot be shown. */
+  const switches = (d: SolarField): HTMLElement => {
+    const w = t.solar;
+    const [under, laths] = [rafterFacts(d), battenFacts(d)];
+    const button = (kind: Lath | 'rafters', name: string, there: boolean, on: boolean, act: () => void) =>
+      h('button', { class: 'chip', 'data-hold': `below-${kind}`, 'aria-pressed': String(there && on), disabled: !there, title: there ? null : w.notThere, onclick: act }, h('span', { class: 'swatch', style: `background:${TOKENS[UNDER[kind]][0]}` }), name);
+    return h('div', { class: 'switches', role: 'group', 'aria-label': w.showBelow },
+      button('rafters', w.rafterCount, !!under?.under.length, c.rafters, actions.rafters),
+      button('counter', w.counter, !!laths?.counter?.solids.length, c.battens.includes('counter'), () => actions.batten('counter')),
+      button('battens', w.battens, !!laths?.battens?.solids.length, c.battens.includes('battens'), () => actions.batten('battens')));
+  };
+  /** The recorded counter battens and battens below a field of panels, with what nobody has entered. */
+  const battens = (d: SolarField): (HTMLElement | null)[] => {
+    const w = t.solar;
+    const quiet = (text: string) => h('p', { class: 'muted' }, text);
+    const found = battenFacts(d);
+    if (!found) return [quiet(w.raftersBeside)];
+    let missing = !found.layers;
+    const about = (kind: Lath, b: Batten | null) => {
+      const name = w[kind];
+      if (!b) return found.layers ? quiet(w.battensNone.replace('{name}', name)) : null;
+      const say = (q: Quantity | null, text: string, unknown: string) => {
+        missing ||= !q;
+        const source = q && t.prov[q.determined ? q.provenance : 'assumed'];
+        return source ? `${text.replace('{n}', format.number(q.value!, q.value! % 1 ? 1 : 0))} (${source[0].toLowerCase()}${source.slice(1)})` : unknown;
+      };
+      const words = [say(b.thickness, w.battenThick, w.noThickness), say(b.width, w.battenWide, w.noWidth)];
+      if (kind === 'battens' || b.spacing) words.push(say(b.spacing, w.battenApart, w.noSpacing));
+      const place = kind === 'counter' ? (b.placed ? w.onRafters : w.noRafters) : b.placed ? w.fromEaves : '';
+      return h('div', { class: 'laths' }, h('strong', {}, name),
+        h('p', { class: 'muted' }, `${words.join(', ')}. ${place}`));
+    };
+    const texts = [about('counter', found.counter), about('battens', found.battens)];
+    return [
+      ...(found.layers ? texts : [quiet(w.battensMissing)]),
+      missing ? h('p', { class: 'muted' }, w.battensEnter, ' ', c.roof ? h('a', { class: 'link', href: c.roof + encodeURIComponent(d.roof) }, w.battensWhere) : null) : null,
     ];
   };
   /** What shade takes from a field of planned panels. */
@@ -402,7 +495,10 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
       const gap = panelGap(model, d);
       if (gap !== null) row(t.solar.gap, t.solar.gapDrawn.replace('{n}', format.length(gap)));
       row(t.parts.roofs, link(d.roof));
-      section(t.solar.rafters, ...rafters(d));
+      const all = allPanels(d);
+      if (all.length) section(t.solar.all, ...all);
+      else section(t.solar.showBelow, switches(d));
+      sections.push(h('details', { class: 'more-below', 'data-hold': 'panels-below' }, h('summary', {}, t.solar.moreBelow), h('h3', {}, t.solar.rafters), ...rafters(d), h('h3', {}, t.solar.battensBelow), ...battens(d)));
       if (d.state === 'planned') section(t.solar.shade, ...shade(d.id));
       section(t.solar.about, h('p', { class: 'muted' }, t.solar.note));
       break;
@@ -594,6 +690,7 @@ export function detailPanel(e: Entity, c: DetailContext): HTMLElement {
     h('div', { class: 'actions' },
       e.kind === 'room' && h('button', { class: 'btn', onclick: () => actions.focus(c.room === e.id ? null : e.id) }, icon('target'), c.room === e.id ? t.unfocus : t.focus),
       e.kind === 'room' && c.walls && h('a', { class: 'btn', href: c.walls + encodeURIComponent(e.id), title: t.wallsHint }, icon('ruler'), t.walls),
+      e.kind === 'solar' && c.panels && e.data.state !== 'removed' && rafterFacts(e.data) && h('a', { class: 'btn', href: c.panels + encodeURIComponent(e.id) + (c.battens.length ? '&battens=on' : ''), title: t.solar.planHint }, icon('ruler'), t.solar.plan),
       e.kind === 'roof' && c.roof && s.state !== 'removed' && h('a', { class: 'btn', href: c.roof + encodeURIComponent(e.id), title: t.roofLayersHint }, icon('layers'), t.roofLayers),
       e.kind !== 'room' && h('button', { class: 'btn', onclick: () => actions.zoom(e.id) }, icon('target'), t.zoomTo),
       e.kind !== 'room' && h('button', { class: 'btn', onclick: () => actions.hide(e.id) }, icon('hide'), t.hideThis),
