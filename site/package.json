@@ -13,8 +13,8 @@
     "shots": "node scripts/shots.mjs"
   },
   "dependencies": {
-    "@astrojs/starlight": "0.43.2",
-    "astro": "7.5.0"
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.2"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0"
