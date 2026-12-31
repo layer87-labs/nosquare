@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
+{{if and (ne .Page "examples") (ne .Page "example")}}<meta name="robots" content="noindex">
+{{end -}}
 <title>{{block "title" .}}{{.Title}}{{end}} · {{.Instance}}</title>
 <link rel="icon" href="{{.Asset "icon.svg"}}">
 <link rel="stylesheet" href="{{.Asset "app.css"}}">

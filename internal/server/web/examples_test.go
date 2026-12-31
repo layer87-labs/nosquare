@@ -32,9 +32,14 @@ func TestExamplesNeedNoAccountAndNoDatabase(t *testing.T) {
 	if page := visitor.get("/examples"); page.Status != 200 || strings.Count(page.Body, `<svg class="plan"`) != 3 {
 		t.Fatalf("list: %d, %d drawings", page.Status, strings.Count(page.Body, `<svg class="plan"`))
 	}
+	// Search engines may list the examples, and nothing else of the server.
+	const hidden = `<meta name="robots" content="noindex">`
+	if strings.Contains(visitor.get("/examples").Body, hidden) || !strings.Contains(i.browser().get("/request-access").Body, hidden) {
+		t.Error("the list of examples is hidden from search engines, or the form to ask for access is not")
+	}
 	for _, name := range examples.Names {
-		if page := visitor.get("/examples/" + name); page.Status != 200 {
-			t.Errorf("%s: %d", name, page.Status)
+		if page := visitor.get("/examples/" + name); page.Status != 200 || strings.Contains(page.Body, hidden) {
+			t.Errorf("%s: %d, or hidden from search engines", name, page.Status)
 		}
 		want, err := examples.Geometry(name)
 		if err != nil {
