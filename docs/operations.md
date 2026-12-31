@@ -126,7 +126,7 @@ Only `NOSQUARE_BASE_URL` and `NOSQUARE_DATABASE_URL` are required. A wrong value
 | `NOSQUARE_CONTACT` | | shown in the footer and on error pages |
 | `NOSQUARE_PRIVACY_URL`, `NOSQUARE_IMPRINT_URL`, `NOSQUARE_TERMS_URL` | | links in the footer and beside the forms, the terms of use beside the sign-in only with open registration; the log warns with `W_LEGAL_LINKS` while the first two are missing |
 | `NOSQUARE_BACKUP_DAYS` | `30` | how long you keep backups; people are told so before they delete something. Set it to what is true |
-| `NOSQUARE_EXAMPLES` | `true` | three invented buildings under `/examples`, visible without an account |
+| `NOSQUARE_EXAMPLES` | `true` | three invented buildings under `/examples`, visible without an account; search engines may list these pages, with the name of the instance and the links in the footer, and `false` removes them |
 | `NOSQUARE_MCP` | `true` | AI clients can be connected at `/mcp`; `false` removes the endpoints |
 | `NOSQUARE_MCP_REGISTRATION` | `false` | clients that publish no document about themselves may register; for older programs, rate limited. The name such a client shows is not proven |
 | `NOSQUARE_TRUSTED_PROXIES` | | networks whose `X-Forwarded-For` is believed |

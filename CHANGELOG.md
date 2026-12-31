@@ -2,6 +2,12 @@
 
 What users notice, newest first. Versions follow [Semantic Versioning](https://semver.org/); before 1.0 a new minor version may change file formats, and says so here.
 
+## Unreleased
+
+### Fixes
+
+- Search engines may list the example pages (`/examples`). All other pages stay marked `noindex`. The examples are on by default: set `NOSQUARE_EXAMPLES=false` if your server should show none. (#308)
+
 ## 0.16.0 — 2026-12-27
 
 ### Features
