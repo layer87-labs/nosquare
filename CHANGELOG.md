@@ -6,7 +6,7 @@ What users notice, newest first. Versions follow [Semantic Versioning](https://s
 
 ### Fixes
 
-- Search engines may list the example pages (`/examples`). All other pages stay marked `noindex`. (#308)
+- Search engines may list the example pages (`/examples`). All other pages stay marked `noindex`. The examples are on by default: set `NOSQUARE_EXAMPLES=false` if your server should show none. (#308)
 
 ## 0.16.0 — 2026-12-27
 
